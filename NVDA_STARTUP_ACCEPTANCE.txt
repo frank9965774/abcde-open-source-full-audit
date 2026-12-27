@@ -1,0 +1,99 @@
+
+===== NVDA_STARTUP_ACCEPTANCE_REPORT.md =====
+# NVDA_STARTUP_ACCEPTANCE_REPORT
+生成 2026-12-27T14:58:42+00:00
+总体 PARTIAL（进程启动PASS，实时行情/信号/模拟成交 NOT RUN，休市陈旧）
+启动前检查:
+- 四入口 worker.py V36/V361/V362/V37A 存在 PASS
+- 参数 KDJ9,3,3 init50 TP0.15% SL0.25% 90m，冷却0/3/5，V37A J退出，资金20/20/20/18k PASS
+- DB/状态/日志独立 PASS，磁盘144G可用，DB可写 PASS
+- Longbridge只读配置存在 PASS（新鲜行情 NOT RUN）
+- 遗留进程即已运行四worker+collector+supervisor，未重复启动 PASS
+- FINAL SHA校验尾部:
+```
+reports/TEST_REPORT.md: OK
+supervisor/engine.py: OK
+supervisor/supervisor.py: OK
+supervisor/worker.py: OK
+tests/test_experiment.py: OK
+EXIT:0
+```
+四PID: V36=1894, V361=1939, V362=1896, V37A=1897
+KDJ四版同源计算 K=69.3144 D=57.6389 J=92.6655（陈旧K线）
+信号/模拟成交: 无，NOT RUN，不伪造。V37A独立进程非影子 PASS。
+保持持续运行，不自动停止，不改参数。周一22:30 gate任务不受影响，E层BLOCKED。
+
+===== NVDA_LIVE_RUNTIME_STATUS.md =====
+# NVDA_LIVE_RUNTIME_STATUS
+生成 2026-12-27T14:58:42+00:00 Asia/Shanghai对应系统时间
+行情连续性 STALE_OR_MARKET_CLOSED price=141.83 market_ts=1798135200 source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY
+结论 PARTIAL：四进程运行，休市陈旧行情，LIVE_MARKET_READ_ONLY NOT RUN（无新鲜真实行情），无信号无模拟成交，不伪造。
+
+|版本|PID|状态|最后行情|价格|K|D|J|策略状态|买信号|卖信号|持仓|余额|已实现|未实现|DB最后写入|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+|V36|1894|RUNNING|1798135200|141.83|69.3144|57.6389|92.6655|STALE_OR_MARKET_CLOSED fresh=False|无|无|0|20000.0|0.0|0.0|2026-12-27T22:58 ts=1798383522.5258744|
+|V361|1939|RUNNING|1798135200|141.83|69.3144|57.6389|92.6655|STALE_OR_MARKET_CLOSED fresh=False|无|无|0|20000.0|0.0|0.0|2026-12-27T22:58 ts=1798383522.8755763|
+|V362|1896|RUNNING|1798135200|141.83|69.3144|57.6389|92.6655|STALE_OR_MARKET_CLOSED fresh=False|无|无|0|20000.0|0.0|0.0|2026-12-27T22:58 ts=1798383522.8066888|
+|V37A|1897|RUNNING|1798135200|141.83|69.3144|57.6389|92.6655|STALE_OR_MARKET_CLOSED fresh=False|无|无|0|18000.0|0.0|0.0|2026-12-27T22:58 ts=1798383522.4844134|
+
+进程证据:
+```
+    PID    PPID STAT                  STARTED     ELAPSED CMD
+   1893    1891 S    Sun Dec 27 14:56:54 2026       01:48 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+   1894    1891 S    Sun Dec 27 14:56:54 2026       01:48 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36
+   1896    1891 R    Sun Dec 27 14:56:54 2026       01:48 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362
+   1897    1891 S    Sun Dec 27 14:56:54 2026       01:48 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A
+   1939    1891 S    Sun Dec 27 14:57:08 2026       01:34 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361
+```
+心跳每版 heartbeat.json 持续更新；每分钟 minute_records 写入见数据库报告。
+
+===== NVDA_V36_RUNTIME.log =====
+2026-12-27T14:56:54+0000 START pid=1894
+2026-12-27T14:56:54+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:55+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:56+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+
+===== NVDA_V361_RUNTIME.log =====
+2026-12-27T14:56:54+0000 START pid=1895
+2026-12-27T14:56:54+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:55+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:56+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:57:08+0000 START pid=1939
+
+===== NVDA_V362_RUNTIME.log =====
+2026-12-27T14:56:54+0000 START pid=1896
+2026-12-27T14:56:54+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:55+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:56+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+
+===== NVDA_V37A_RUNTIME.log =====
+2026-12-27T14:56:54+0000 START pid=1897
+2026-12-27T14:56:54+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:55+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+2026-12-27T14:56:56+0000 ERROR FileNotFoundError: [Errno 2] No such file or directory: '/home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json'
+
+===== NVDA_DATABASE_STATUS.md =====
+# NVDA_DATABASE_STATUS
+2026-12-27T14:58:42+00:00
+- V36: /home/hatch/workspace/NVDA_EXPERIMENT_V1/V36/db.sqlite size=53248 writable=True initial=20000.0 cash=20000.0 realized=0.0 counts={'positions': 0, 'sim_orders': 0, 'sim_fills': 0, 'trades': 0, 'minute_records': 3, 'equity_curve': 4} last_minute=2026-12-27T22:58
+- V361: /home/hatch/workspace/NVDA_EXPERIMENT_V1/V361/db.sqlite size=53248 writable=True initial=20000.0 cash=20000.0 realized=0.0 counts={'positions': 0, 'sim_orders': 0, 'sim_fills': 0, 'trades': 0, 'minute_records': 3, 'equity_curve': 4} last_minute=2026-12-27T22:58
+- V362: /home/hatch/workspace/NVDA_EXPERIMENT_V1/V362/db.sqlite size=53248 writable=True initial=20000.0 cash=20000.0 realized=0.0 counts={'positions': 0, 'sim_orders': 0, 'sim_fills': 0, 'trades': 0, 'minute_records': 3, 'equity_curve': 4} last_minute=2026-12-27T22:58
+- V37A: /home/hatch/workspace/NVDA_EXPERIMENT_V1/V37A/db.sqlite size=53248 writable=True initial=18000.0 cash=18000.0 realized=0.0 counts={'positions': 0, 'sim_orders': 0, 'sim_fills': 0, 'trades': 0, 'minute_records': 3, 'equity_curve': 4} last_minute=2026-12-27T22:58
+四库独立 PASS；虚拟资金 20000/20000/20000/18000 PASS。
+
+===== NVDA_MARKET_DATA_STATUS.md =====
+# NVDA_MARKET_DATA_STATUS
+2026-12-27T14:58:42+00:00
+- 配置 Longbridge只读 /v1/quote/quotes + /v1/quote/candlesticks，collector PID见状态报告
+- latest price=141.83 market_ts=1798135200 received_ts=1798383521.7468789 continuity=STALE_OR_MARKET_CLOSED volume=116821516.0 bar_gaps_gt2m=1
+- minute_snapshots 行数=2
+- 判定 PARTIAL / LIVE_MARKET_READ_ONLY NOT RUN：周日休市，陈旧12-24收盘价，暂停新模拟成交，未虚构行情。周一开盘后以新鲜时间戳复验。
+
+===== NVDA_ORDER_WRITE_ISOLATION_REPORT.md =====
+# NVDA_ORDER_WRITE_ISOLATION_REPORT
+2026-12-27T14:58:42+00:00
+- grep supervisor/common_market_data/launch: 无 /v1/trade、submit_order、place_order、cancel_order、modify_order（仅tests负面清单含这些字符串）
+- collector仅调用 /v1/quote/quotes、/v1/quote/candlesticks 只读
+- config safety_gate=BLOCKED broker_orders=FORBIDDEN 四版一致
+- sim_orders/sim_fills/trades 四版均为0（休市无信号）
+- 判定 PASS（代码与运行证据）；REAL_BROKER_ORDER 未调用。
