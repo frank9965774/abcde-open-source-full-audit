@@ -1,0 +1,475 @@
+===== NVDA_EXPERIMENT_V1/reports/NVDA_P0_P1_REPAIR_REPORT.md =====
+# NVDA P0/P1 定点修复报告 (2026-12-27 23:43-23:46 Beijing)
+依据 NVDA_FOUR_VERSION_FINAL_AUDIT.md。SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN, 无券商订单, 未重置资金/清库/重装, 未改正式Executor, 策略参数不变。
+## 备份 (修复前)
+backups/p0p1_pre_20261227_154322/ 全目录tar SHA256 8a68ae99cde6732de2cbe247c670e222d8c7456a346e5cd46fd1f538660169cf; 四DB副本+PRE_SHA256SUMS.txt (85088998...)。engine修前 1583ee405491d1b2eb6cc0ac5d8cfdbc41811aa807df21fda9a9e2b7ab8f4160, 修后 8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6。
+## P0手续费 PASS(MOCK/LOCAL)
+四config fee_buy_usd=2.1 fee_sell_usd=2.1 fee_round_trip_usd=4.2; engine买入cash扣fill*qty+2.10、qty预算预留买费、sim_fills BUY fee=2.1、positions.buy_fee; 卖出cash加fill*qty-2.10、SELL fee=2.1; trades新增pnl_gross/fee_buy/fee_sell, pnl_net=gross-4.20; V37A J提前净盈利门扣滑点+4.20 (fee_round_trip)。engine启动断言三费值。不重复扣。历史0成交未回填。
+## P1独立录像 PASS(MOCK/LOCAL)+LIVE记录中
+新增second_records append-only表(触发器禁UPDATE/DELETE): 每秒ts/market_ts/price/KDJ/prev/金叉死叉/signal/fresh/data_gap/pos/cash/equity。signal_events补SELL_SIGNAL/SELL_SIM_FILL, worker启动写PROCESS_RESTART。已有: minute OHLCV/KDJ, 金叉死叉, 订单/成交/费, MFE/MAE, 退出原因, post_1/3/5/10/15m, DATA_GAP/断线/恢复事件。每版独立DB。线上重启后second_records各68-69条/约70秒, minute 32->34, PROCESS_RESTART各1。
+## P1分钟覆盖 PASS
+minute_records ON CONFLICT保留已有signal/signal_price/reason/fill_price/golden/death (CASE WHEN signal非空保留), 行情快照字段可向前更新, 历史事件append-only不覆盖。
+## P0进程稳定性 PARTIAL
+根因: VM/systemd 2026-12-27 15:39 UTC重启 (uptime/last reboot证据), 无自动拉起, 四套全死。修复: systemd系统单元nvda-experiment.service (Restart=always, WantedBy=multi-user, enabled+active实测, supervisor2256/collector2258/V36 2259/V361 2260/V362 2261/V37A 2262); launch/watchdog.sh幂等复活; supervisor单worker死亡告警audit_logs/alerts.log+退避重启、心跳>60s告警; collector断线时fresh=False禁成交(既有+测试)。未验证: /etc/systemd在VM替换后是否保留 NOT VERIFIED (单元源文件在launch/可重装); 下次真实VM重启自动恢复 NOT RUN。
+## 测试
+29 tests OK EXIT0 (新test_p0p1 7 + 旧22; 旧fee断言按确认口径2.10+2.10更新)。原始日志 P0P1_TEST_RAW_LOG.txt。LIVE真实时段信号/成交 NOT RUN (休市陈旧141.83 fresh=False禁成交)。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_FEE_REPAIR_TEST.md =====
+# 手续费修复测试
+四套test_fee_all_four PASS: BUY fee=2.10 cash=initial-fill*qty-2.10; SELL fee=2.10; 合计4.20; pnl_net=pnl_gross-4.20; cash=initial+pnl_net; realized=pnl_net。V37A J门: 100.10净<=0不退, 100.14净>0退 (test_j_net_profit_gate, 费4.20口径仍过)。历史0成交不回填。MOCK/LOCAL, REAL_BROKER NOT RUN/禁止。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_INDEPENDENT_RECORDING_TEST.md =====
+# 独立录像测试
+test_independence_and_recording PASS: V36买卖后其余三套fills=0 cash=initial不变; second_records>=2且append-only触发器拒UPDATE/DELETE; events含GOLDEN_CROSS/BUY_SIGNAL/BUY_SIM_FILL/SELL_SIGNAL/SELL_SIM_FILL/TAKE_PROFIT。线上: 四DB integrity ok, second各68-69, minute各34, PROCESS_RESTART各1, orders/fills/trades各0(休市)。post价格/MFE/MAE/毛净字段已建, 真实交易样本 NOT RUN。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_MINUTE_APPEND_ONLY_TEST.md =====
+# 分钟不覆盖测试
+test_minute_signal_not_overwritten PASS: 同分钟BUY后无信号tick更新快照, signal/fill_price保留。signal_events/second_records触发器append-only。历史32条minute未删, 现34条。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_PROCESS_RECOVERY_TEST.md =====
+# 进程恢复测试
+根因VM 15:39UTC重启。systemd unit enabled/active, Restart=always; watchdog幂等OK supervisor pid=2256; supervisor PROCESS_DEAD告警+退避单重启(旧test_process_control_local单worker崩只重启该worker PASS); collector断线禁成交test_collector_disconnect_bans_fills PASS; 引擎重开持仓/现金不重置test_restart_recovery PASS。心跳age约0.9s。真实VM再重启恢复 NOT RUN, /etc持久性 NOT VERIFIED。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_FINAL_GO_NO_GO.md =====
+# NVDA FINAL GO/NO-GO
+修复: P0手续费 PASS(MOCK/LOCAL); P0进程自动恢复 PARTIAL(systemd已启用运行, 真实再重启NOT RUN); P1录像/分钟覆盖 PASS。
+门禁: 四套运行中(supervisor2256 collector2258 V36 2259 V361 2260 V362 2261 V37A 2262), DB独立integrity ok, 资金20000/20000/20000/18000未重置, 行情陈旧fresh=False禁模拟成交, SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN无订单代码。
+结论: CONDITIONAL GO 周一22:25/22:30门禁 (market_ts更新+continuity=OK+fresh=True才本地模拟); 现在 LIVE NO-GO (休市)。券商订单功能未启动、禁止。
+未验证: LIVE信号/成交、VM再重启恢复、spread/滑点实测、KDJ跨日口径确认。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_FINAL_SHA256SUMS.txt =====
+8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6  supervisor/engine.py
+bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044  supervisor/worker.py
+e31bd0ba7772d3e2aa2fd1d20561621883da84dffbde39032667263a4731d169  supervisor/supervisor.py
+2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f  launch/watchdog.sh
+c2b45ba05cc858bad18c16eab6d952e8deddd702f53ef6b639cc3eea65161974  launch/nvda-experiment.service
+ad8b783ef1389b1dab2612a5dbc2f2bafeca2f0f55f027fb41bf61d2627f456c  tests/test_p0p1.py
+b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec  V36/config.json
+4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85  V361/config.json
+77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19  V362/config.json
+a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26  V37A/config.json
+fa1645a14d3728ceabe68883a2b3d8b44f8b2458f001a3d11d9fc3454577f00b  NVDA_EXPERIMENT_V1/V36/config.json
+b575b2bc957a268976323a7832681e920b81d8c9f78c61f003898d44a2a6dccf  NVDA_EXPERIMENT_V1/V361/config.json
+7715934b446ca3fa953e181fd0bf024fa72b7dde0552b561a6ef1ac5331e9779  NVDA_EXPERIMENT_V1/V362/config.json
+ffe9d6b9208554e92cab4551ad61459aab33777efa3f5a6c764631139e241e10  NVDA_EXPERIMENT_V1/V37A/config.json
+6e51ad024aaf823d4fa6f2da2bcddb5b9749b8eeec4366578ad979f51a4bd750  NVDA_EXPERIMENT_V1/backups/final_patch_20261227_152929/V36/config.json
+2307ffc500067c24eb460c33c3ee1f0cac8014851922d8411cf6f67c9b1b00d7  NVDA_EXPERIMENT_V1/backups/final_patch_20261227_152929/V361/config.json
+62c1ee641e78e225282de10ad291e1c2233282f48bc8d1dd048a3bfc59a8dcc0  NVDA_EXPERIMENT_V1/backups/final_patch_20261227_152929/V362/config.json
+aa6e9d97fd3e05071e3defa5150e77b567db22a8be941b47a8b04167a68a08a5  NVDA_EXPERIMENT_V1/backups/final_patch_20261227_152929/V37A/config.json
+f518ae5d8fe1b026fe1fd29008359b8b80f9cee20044bcda730af8a6bccee628  NVDA_EXPERIMENT_V1/backups/final_patch_20261227_152929/supervisor/engine.py
+6e51ad024aaf823d4fa6f2da2bcddb5b9749b8eeec4366578ad979f51a4bd750  NVDA_EXPERIMENT_V1/backups/phase2_1_pre_20261227_151427/V36/config.json
+2307ffc500067c24eb460c33c3ee1f0cac8014851922d8411cf6f67c9b1b00d7  NVDA_EXPERIMENT_V1/backups/phase2_1_pre_20261227_151427/V361/config.json
+62c1ee641e78e225282de10ad291e1c2233282f48bc8d1dd048a3bfc59a8dcc0  NVDA_EXPERIMENT_V1/backups/phase2_1_pre_20261227_151427/V362/config.json
+aa6e9d97fd3e05071e3defa5150e77b567db22a8be941b47a8b04167a68a08a5  NVDA_EXPERIMENT_V1/backups/phase2_1_pre_20261227_151427/V37A/config.json
+f063e0364dc435a89225a28ab419a05fb9e1d928333d326868f77e81a7b47320  NVDA_EXPERIMENT_V1/backups/phase2_1_pre_20261227_151427/engine.py
+6e51ad024aaf823d4fa6f2da2bcddb5b9749b8eeec4366578ad979f51a4bd750  NVDA_EXPERIMENT_V1/backups/phase2_pre_20261227_145914/V36/config.json
+2307ffc500067c24eb460c33c3ee1f0cac8014851922d8411cf6f67c9b1b00d7  NVDA_EXPERIMENT_V1/backups/phase2_pre_20261227_145914/V361/config.json
+62c1ee641e78e225282de10ad291e1c2233282f48bc8d1dd048a3bfc59a8dcc0  NVDA_EXPERIMENT_V1/backups/phase2_pre_20261227_145914/V362/config.json
+aa6e9d97fd3e05071e3defa5150e77b567db22a8be941b47a8b04167a68a08a5  NVDA_EXPERIMENT_V1/backups/phase2_pre_20261227_145914/V37A/config.json
+dd97edfd1240a3dd8c6c9dbcc3aee7b49597909b23195731eb0cb0acc9655cfa  NVDA_EXPERIMENT_V1/backups/phase2_pre_20261227_145914/engine.py
+1583ee405491d1b2eb6cc0ac5d8cfdbc41811aa807df21fda9a9e2b7ab8f4160  NVDA_EXPERIMENT_V1/supervisor/engine.py
+
+===== NVDA_EXPERIMENT_V1/reports/P0P1_TEST_RAW_LOG.txt =====
+test_collector_disconnect_bans_fills (tests.test_p0p1.P0P1.test_collector_disconnect_bans_fills) ... ok
+test_db_integrity_and_minute_continuity (tests.test_p0p1.P0P1.test_db_integrity_and_minute_continuity) ... ok
+test_fee_all_four (tests.test_p0p1.P0P1.test_fee_all_four) ... ok
+test_independence_and_recording (tests.test_p0p1.P0P1.test_independence_and_recording) ... ok
+test_minute_signal_not_overwritten (tests.test_p0p1.P0P1.test_minute_signal_not_overwritten) ... ok
+test_restart_recovery_position_persists (tests.test_p0p1.P0P1.test_restart_recovery_position_persists) ... ok
+test_watchdog_and_unit_exist (tests.test_p0p1.P0P1.test_watchdog_and_unit_exist) ... ok
+test_four_buy_sell_isolation (tests.test_experiment.T.test_four_buy_sell_isolation) ... ok
+test_j_exit (tests.test_experiment.T.test_j_exit) ... ok
+test_kdj_seed (tests.test_experiment.T.test_kdj_seed) ... ok
+test_no_broker_order_code (tests.test_experiment.T.test_no_broker_order_code) ... ok
+test_restart_no_duplicate (tests.test_experiment.T.test_restart_no_duplicate) ... ok
+test_stale_no_fill (tests.test_experiment.T.test_stale_no_fill) ... ok
+test_stop_cooldown_differs (tests.test_experiment.T.test_stop_cooldown_differs) ... ok
+test_collector_snapshot_once_source (tests.test_phase2.Phase2.test_collector_snapshot_once_source) ... ok
+test_ledger_fee_once_and_isolation (tests.test_phase2.Phase2.test_ledger_fee_once_and_isolation) ... ok
+test_minute_one_row_equity_once_no_backward (tests.test_phase2.Phase2.test_minute_one_row_equity_once_no_backward) ... ok
+test_process_control_local (tests.test_phase2.Phase2.test_process_control_local) ... ok
+test_signal_events_append_only (tests.test_phase2.Phase2.test_signal_events_append_only) ... ok
+test_dst_preclose_winter_summer (tests.test_phase2_1.Phase21.test_dst_preclose_winter_summer) ... ok
+test_dst_session_open (tests.test_phase2_1.Phase21.test_dst_session_open) ... ok
+test_latest_startup_race (tests.test_phase2_1.Phase21.test_latest_startup_race) ... ok
+test_preclose_exit_both_seasons (tests.test_phase2_1.Phase21.test_preclose_exit_both_seasons) ... ok
+test_stale_disconnect_no_fill_then_recover (tests.test_phase2_1.Phase21.test_stale_disconnect_no_fill_then_recover) ... ok
+test_collector_uses_readonly (tests.test_final_patch.T.test_collector_uses_readonly) ... ok
+test_data_gap_bans_buy_and_sell_then_recovers (tests.test_final_patch.T.test_data_gap_bans_buy_and_sell_then_recovers) ... ok
+test_data_gap_variants (tests.test_final_patch.T.test_data_gap_variants) ... ok
+test_j_net_profit_gate (tests.test_final_patch.T.test_j_net_profit_gate) ... ok
+test_readonly_whitelist (tests.test_final_patch.T.test_readonly_whitelist) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 20.459s
+
+OK
+
+===== NVDA_EXPERIMENT_V1/supervisor/engine.py =====
+"""NVDA experiment engine. KDJ formula copied from existing strategy.py kdj_j():
+RSV on latest 9 1m bars incl forming bar, K=2/3K+1/3RSV, D=2/3D+1/3K, J=3K-2D, K=D=50 seed.
+Only kgolden logic retained; old regime/opening/rsi/vwap paths in source were unreachable
+(loop was for method in ("kgolden",)) and are NOT carried into experiment. No broker order code."""
+import json, sqlite3, time, os, sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from market_time import is_preclose
+from data_gap import check_bars
+def kdj(bars):
+    k=d=50.0; j=50.0
+    for i,b in enumerate(bars):
+        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
+        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
+    return k,d,j
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY CHECK(id=1),initial REAL,cash REAL,realized REAL);
+CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY,entry_ts REAL,entry_price REAL,qty INTEGER,jpeak REAL,mfe REAL,mae REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_orders(id TEXT PRIMARY KEY,ts REAL,side TEXT,reason TEXT,signal_price REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_fills(id TEXT PRIMARY KEY,order_id TEXT,ts REAL,side TEXT,price REAL,qty INTEGER,fee REAL,slippage_pct REAL,spread REAL,assumption TEXT);
+CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY,entry_ts REAL,exit_ts REAL,entry_price REAL,exit_price REAL,qty INTEGER,reason TEXT,pnl_net REAL,duration_min REAL,mfe REAL,mae REAL,post_1m REAL,post_3m REAL,post_5m REAL,post_10m REAL,post_15m REAL);
+CREATE TABLE IF NOT EXISTS minute_records(minute TEXT PRIMARY KEY,ts REAL,o REAL,h REAL,l REAL,c REAL,v REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,signal_price REAL,reason TEXT,fill_price REAL,pos_qty INTEGER,pos_cost REAL,realized REAL,unrealized REAL,cash REAL,equity REAL,ret_pct REAL,market_ts REAL,source TEXT,continuity TEXT);
+CREATE TABLE IF NOT EXISTS equity_curve(ts REAL,equity REAL,cash REAL,unrealized REAL);
+CREATE TABLE IF NOT EXISTS signal_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,version TEXT NOT NULL,event_timestamp REAL NOT NULL,market_timestamp REAL,price REAL,k REAL,d REAL,j REAL,event_type TEXT NOT NULL,reason TEXT,simulated_order_id TEXT,simulated_fill_id TEXT);
+CREATE TRIGGER IF NOT EXISTS signal_events_no_update BEFORE UPDATE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+CREATE TABLE IF NOT EXISTS second_records(id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,market_ts REAL,price REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,reason TEXT,fresh INTEGER,data_gap INTEGER,pos_qty INTEGER,cash REAL,equity REAL,continuity TEXT);
+CREATE TRIGGER IF NOT EXISTS second_records_no_update BEFORE UPDATE ON second_records BEGIN SELECT RAISE(ABORT,'second_records append-only'); END;
+CREATE TRIGGER IF NOT EXISTS second_records_no_delete BEFORE DELETE ON second_records BEGIN SELECT RAISE(ABORT,'second_records append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signal_events_no_delete BEFORE DELETE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+"""
+class Engine:
+    def __init__(self,root,version):
+        self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+        assert self.cfg.get("safety_gate")=="BLOCKED" and self.cfg.get("broker_orders")=="FORBIDDEN", "safety config mismatch"
+        assert self.cfg.get("preclose_exit_et")=="15:58", "preclose config must be 15:58 ET (04:58 Beijing winter / 03:58 summer)"
+        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+        for tbl,col,typ in [("trades","pnl_gross","REAL"),("trades","fee_buy","REAL"),("trades","fee_sell","REAL"),("positions","buy_fee","REAL")]:
+            cols2={r[1] for r in self.db.execute(f"PRAGMA table_info({tbl})")}
+            if col not in cols2: self.db.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {typ}")
+        assert abs(self.cfg.get("fee_buy_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_sell_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_round_trip_usd",0)-4.2)<1e-9, "fee config must be buy 2.10 + sell 2.10 = 4.20"
+        if not self.db.execute("SELECT 1 FROM account").fetchone():
+            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+        self.db.commit()
+    def get(self,k,default=None):
+        r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+    def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+    def event(self,now,market,price,k,d,j,event_type,reason="",oid=None,fid=None):
+        self.db.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          (self.version,now,market.get("market_ts"),price,k,d,j,event_type,reason,oid,fid))
+    def log(self,msg):
+        with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+    def tick(self,market,now=None):
+        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+        if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+        k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+        if k<=d: wait=False
+        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+        received=float(market.get("received_ts") or market.get("market_ts") or 0)
+        gap_ok,gap_reason=check_bars(bars)
+        fresh=gap_ok and market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
+        prev_fresh=self.get("prev_fresh")
+        if prev_fresh is not False and not fresh: self.event(now,market,price,k,d,j,"MARKET_STALE",str(market.get("continuity"))+" "+gap_reason)
+        elif prev_fresh is False and fresh: self.event(now,market,price,k,d,j,"MARKET_RECOVERED","continuity OK and timestamps fresh")
+        self.set("prev_fresh",fresh)
+        prev_gap=self.get("prev_data_gap")
+        if not gap_ok and prev_gap is not True: self.event(now,market,price,k,d,j,"DATA_GAP",gap_reason+" sim buy/sell banned")
+        elif gap_ok and prev_gap is True: self.event(now,market,price,k,d,j,"DATA_RECOVERED","recent 1m bars continuous")
+        self.set("prev_data_gap",not gap_ok)
+        if golden: self.event(now,market,price,k,d,j,"GOLDEN_CROSS","prev K<=D, current K>D")
+        if death: self.event(now,market,price,k,d,j,"DEATH_CROSS","prev K>=D, current K<D")
+        acct=self.db.execute("SELECT * FROM account WHERE id=1").fetchone(); cash,realized=acct["cash"],acct["realized"]
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        signal=""; reason=""; fill_price=None
+        slip=self.cfg["slippage_assumption_pct"]
+        if pos:
+            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+            jpeak=pos["jpeak"]
+            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
+            self.db.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,jpeak,pos["id"]))
+            held=(now-pos["entry_ts"])/60
+            exit_reason=None
+            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
+            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
+            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and (price*(1-slip)-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]>0: exit_reason="J_EARLY_EXIT"  # net of sell slippage + full round-trip fee; entry_price already includes buy slippage
+            elif held>=90: exit_reason="MAX_HOLD_90M"
+            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
+            if exit_reason and fresh:
+                oid=f"{self.version}-SELL-{int(pos['entry_ts'])}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1-slip); fee_sell=self.cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else self.cfg["fee_buy_usd"]
+                    pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
+                    self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",exit_reason,price))
+                    self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                    self.db.execute("UPDATE positions SET status='CLOSED' WHERE id=?",(pos["id"],))
+                    self.db.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",(pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],exit_reason,pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
+                    cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
+                    self.db.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
+                    wait=True; signal="SELL"; reason=exit_reason
+                    ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+                    self.event(now,market,price,k,d,j,"SELL_SIGNAL",exit_reason,oid,None)
+                    self.event(now,market,fill_price,k,d,j,"SELL_SIM_FILL",exit_reason,oid,oid+"-F")
+                    self.event(now,market,price,k,d,j,ev,exit_reason,oid,oid+"-F")
+                    if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                        self.set("cooldown_until",now+self.cfg["cooldown_min_after_stop"]*60)
+                    pos=None
+        if not pos and golden and not wait and fresh:
+            if now < (self.get("cooldown_until",0) or 0):
+                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+            else:
+                oid=f"{self.version}-BUY-{int(market.get('market_ts') or now)}-{int(k*1000)}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1+slip); fee_buy=self.cfg["fee_buy_usd"]; budget=min(self.cfg["budget_usd"],cash); qty=int((budget-fee_buy)//fill_price)
+                    if qty>0:
+                        self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY","NEW_GOLDEN_CROSS",price))
+                        self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee_buy,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                        self.db.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",(now,fill_price,qty,j if j>=90 else None,fee_buy))
+                        cash-=fill_price*qty+fee_buy; self.db.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+                        signal="BUY"; reason="NEW_GOLDEN_CROSS"
+                        self.event(now,market,price,k,d,j,"BUY_SIGNAL",reason,oid,None)
+                        self.event(now,market,fill_price,k,d,j,"BUY_SIM_FILL",reason,oid,oid+"-F")
+        elif golden and not signal: signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
+        self.set("prev_kd",[k,d]); self.set("wait_reset",wait)
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        unreal=((price-pos["entry_price"])*pos["qty"]) if pos else 0.0
+        equity=cash+((price*pos["qty"]) if pos else 0)
+        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600)); b=bars[-1]
+        cols=[r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")]
+        vals=(minute,now,b["o"],b["h"],b["l"],b["c"],b.get("v",0),k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/self.cfg["budget_usd"]-1)*100,market.get("market_ts"),market.get("source"),market.get("continuity"))
+        if "received_ts" in cols: vals=vals+(received,market.get("data_quality") or market.get("continuity"))
+        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
+        preserve={"golden","death","signal","signal_price","reason","fill_price"}
+        updates=",".join((f"{c}=CASE WHEN minute_records.signal IS NOT NULL AND minute_records.signal<>'' THEN minute_records.{c} ELSE excluded.{c} END" if c in preserve else f"{c}=excluded.{c}") for c in cols[1:len(vals)])
+        # One row per natural minute (PK); within-minute refresh only forward in time, never backward overwrite.
+        self.db.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
+        # post-trade marks
+        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
+            self.db.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+        self.db.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          (now,market.get("market_ts"),price,k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,reason,int(fresh),int(not gap_ok),pos["qty"] if pos else 0,cash,equity,market.get("continuity")))
+        if self.get("last_equity_minute")!=minute:
+            self.db.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal)); self.set("last_equity_minute",minute)
+        self.db.commit()
+        return {"ok":True,"k":k,"d":d,"j":j,"golden":golden,"signal":signal,"reason":reason,"fresh":fresh,"data_gap":not gap_ok,"gap_reason":gap_reason,"equity":equity,"pos_qty":pos["qty"] if pos else 0}
+
+===== NVDA_EXPERIMENT_V1/supervisor/worker.py =====
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from engine import Engine
+from latest_io import read_latest, write_json_atomic
+root=Path(__file__).resolve().parent.parent; version=sys.argv[1]
+eng=Engine(root,version); eng.log(f"START pid={os.getpid()}")
+try:
+    eng.event(time.time(),{},0,0,0,0,"PROCESS_RESTART",f"worker start pid={os.getpid()}"); eng.db.commit()
+except Exception as e: eng.log(f"RESTART_EVENT_ERROR {e}")
+while True:
+    try:
+        m=read_latest(root/"common_market_data"/"latest.json")
+        if m is None:
+            # Startup race / collector not yet published: wait, heartbeat alive, no fills.
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":{"ok":False,"reason":"waiting_latest_json","fresh":False,"pos_qty":0},"market_ts":None,"continuity":"WAITING_LATEST"})
+        else:
+            r=eng.tick(m)
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":r,"market_ts":m.get("market_ts"),"continuity":m.get("continuity")})
+            if r.get("signal"): eng.log(str(r))
+    except Exception as e:
+        eng.log(f"ERROR {type(e).__name__}: {e}")
+    time.sleep(1)
+
+===== NVDA_EXPERIMENT_V1/supervisor/supervisor.py =====
+import subprocess,sys,time,os,signal,fcntl,json
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+procs={}; stopping=False
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    print("SUPERVISOR_ALREADY_RUNNING",flush=True); sys.exit(0)
+(root/"supervisor"/"supervisor.pid").write_text(str(os.getpid()))
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def alert(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} ALERT {msg}\n"
+    with open(root/"audit_logs"/"alerts.log","a") as f: f.write(line)
+    print(line.strip(),flush=True)
+restarts={}
+def start(name):
+    out=open(root/"audit_logs"/f"{name}.out","a")
+    p=subprocess.Popen([sys.executable]+cmd_for(name),stdout=out,stderr=subprocess.STDOUT)
+    procs[name]=p; (root/"supervisor"/f"{name}.pid").write_text(str(p.pid)); print(name,p.pid,flush=True)
+def on_term(sig,frm):
+    global stopping; stopping=True
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+start("collector")
+for v in ["V36","V361","V362","V37A"]: start(v)
+last_hb_alert={}
+while not stopping:
+    for name,p in list(procs.items()):
+        if p.poll() is not None and not stopping:
+            restarts[name]=restarts.get(name,0)+1
+            alert(f"PROCESS_DEAD {name} pid={p.pid} exit={p.returncode} restart#{restarts[name]}")
+            time.sleep(min(30,2**min(restarts[name],5)))  # backoff, other workers unaffected
+            if not stopping: start(name)
+    for v in ["V36","V361","V362","V37A"]:
+        try:
+            hb=json.loads((root/v/"heartbeat.json").read_text()); age=time.time()-float(hb.get("ts") or 0)
+            if age>60 and time.time()-last_hb_alert.get(v,0)>300:
+                last_hb_alert[v]=time.time(); alert(f"HEARTBEAT_STALE {v} age={age:.0f}s pid={hb.get('pid')}")
+        except Exception: pass
+    time.sleep(1)
+# Ordered shutdown: restart behaviour already disabled; workers first, collector last. No kill -9 first.
+print("STOPPING ordered workers then collector",flush=True)
+for name in ["V36","V361","V362","V37A","collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None: p.terminate()
+deadline=time.time()+15
+for name,p in procs.items():
+    try: p.wait(timeout=max(0,deadline-time.time()))
+    except subprocess.TimeoutExpired:
+        print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True); p.kill(); p.wait()
+    print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+print("SUPERVISOR_STOPPED",flush=True)
+
+===== NVDA_EXPERIMENT_V1/launch/watchdog.sh =====
+#!/bin/bash
+# Idempotent watchdog: revive supervisor after VM/systemd reboot or supervisor death.
+cd "$(dirname "$0")/.." || exit 1
+pid=""; [ -f supervisor/supervisor.pid ] && pid=$(cat supervisor/supervisor.pid 2>/dev/null)
+if [ -n "$pid" ] && [ -d "/proc/$pid" ] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "supervisor/supervisor.py"; then
+  echo "OK supervisor pid=$pid"; exit 0
+fi
+echo "$(date -Is) ALERT supervisor dead/missing pid=$pid reviving" >> audit_logs/alerts.log
+exec "$(dirname "$0")/start.sh"
+
+===== NVDA_EXPERIMENT_V1/launch/nvda-experiment.service =====
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target
+
+===== NVDA_EXPERIMENT_V1/tests/test_p0p1.py =====
+import sys,unittest,time,json,sqlite3,pathlib,shutil,tempfile,os,signal,subprocess
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent.parent/"supervisor"))
+from engine import Engine
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+def rising(price):
+    return [{"ts":int(time.time())-60*(30-i),"o":price-3+i*0.1,"h":price-3+i*0.1+0.05,"l":price-3+i*0.1-0.05,"c":price-3+i*0.1,"v":1000} for i in range(30)]
+def flat(price):
+    return [{"ts":int(time.time())-60*(30-i),"o":price,"h":price+1,"l":price-1,"c":price,"v":1000} for i in range(30)]
+class P0P1(unittest.TestCase):
+    def setUp(self):
+        self.tmp=pathlib.Path(tempfile.mkdtemp())
+        for v in ["V36","V361","V362","V37A"]:
+            (self.tmp/v).mkdir(); shutil.copy(ROOT/v/"config.json",self.tmp/v/"config.json")
+    def market(self,price,bs=None,cont="OK",ts=None):
+        t=ts or time.time()
+        return {"price":price,"bars":bs or rising(price),"market_ts":t,"received_ts":t,"source":"MOCK","continuity":cont,"data_quality":cont}
+    def buy_sell(self,v):
+        e=Engine(self.tmp,v); e.set("prev_kd",[10,20]); e.db.commit()
+        r=e.tick(self.market(100)); self.assertEqual(r["signal"],"BUY",v)
+        pos=e.db.execute("SELECT qty,entry_price,buy_fee FROM positions WHERE status='OPEN'").fetchone()
+        cash_buy=e.db.execute("SELECT cash FROM account").fetchone()[0]
+        init=e.cfg["budget_usd"]
+        self.assertAlmostEqual(cash_buy,init-pos[0]*pos[1]-2.1,places=6,msg=v+" buy fee cash")
+        self.assertAlmostEqual(pos[2],2.1)
+        r=e.tick(self.market(100.3,flat(100.3))); self.assertEqual(r["signal"],"SELL",v)
+        fills=e.db.execute("SELECT side,price,qty,fee FROM sim_fills ORDER BY ts,rowid").fetchall()
+        self.assertEqual([f[0] for f in fills],["BUY","SELL"])
+        self.assertAlmostEqual(fills[0][3],2.1); self.assertAlmostEqual(fills[1][3],2.1)
+        self.assertAlmostEqual(fills[0][3]+fills[1][3],4.2)
+        tr=e.db.execute("SELECT pnl_gross,pnl_net,fee_buy,fee_sell,mfe,mae,reason FROM trades").fetchone()
+        self.assertAlmostEqual(tr[0],(fills[1][1]-fills[0][1])*fills[0][2],places=6)
+        self.assertAlmostEqual(tr[1],tr[0]-4.2,places=6)
+        self.assertAlmostEqual(tr[2],2.1); self.assertAlmostEqual(tr[3],2.1)
+        acct=e.db.execute("SELECT cash,realized FROM account").fetchone()
+        self.assertAlmostEqual(acct[0],init+tr[1],places=6); self.assertAlmostEqual(acct[1],tr[1],places=6)
+        return e
+    def test_fee_all_four(self):
+        for v in ["V36","V361","V362","V37A"]: self.buy_sell(v)
+    def test_independence_and_recording(self):
+        e=self.buy_sell("V36")
+        for v in ["V361","V362","V37A"]:
+            o=Engine(self.tmp,v)
+            self.assertEqual(o.db.execute("SELECT COUNT(*) FROM sim_fills").fetchone()[0],0,v)
+            self.assertEqual(o.db.execute("SELECT cash FROM account").fetchone()[0],o.cfg["budget_usd"],v)
+        # second_records + events recorded, append-only
+        self.assertGreaterEqual(e.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0],2)
+        ev=[r[0] for r in e.db.execute("SELECT event_type FROM signal_events")]
+        for t in ["GOLDEN_CROSS","BUY_SIGNAL","BUY_SIM_FILL","SELL_SIGNAL","SELL_SIM_FILL","TAKE_PROFIT"]: self.assertIn(t,ev)
+        with self.assertRaises(sqlite3.IntegrityError): e.db.execute("UPDATE second_records SET price=0")
+        e.db.rollback()
+        with self.assertRaises(sqlite3.IntegrityError): e.db.execute("DELETE FROM second_records")
+        e.db.rollback()
+    def test_minute_signal_not_overwritten(self):
+        e=Engine(self.tmp,"V36"); e.set("prev_kd",[10,20]); e.db.commit(); now=time.time()
+        e.tick(self.market(100,ts=now),now=now)
+        row=e.db.execute("SELECT signal,fill_price FROM minute_records").fetchone(); self.assertEqual(row[0],"BUY")
+        e.tick(self.market(100.05,flat(100.05),ts=now+1),now=now+1)  # same minute, no signal
+        row2=e.db.execute("SELECT signal,fill_price,c FROM minute_records").fetchone()
+        self.assertEqual(row2[0],"BUY"); self.assertAlmostEqual(row2[1],row[1])  # evidence preserved
+    def test_collector_disconnect_bans_fills(self):
+        e=Engine(self.tmp,"V36"); e.set("prev_kd",[10,20]); e.db.commit()
+        r=e.tick(self.market(100,cont="DISCONNECT")); self.assertNotEqual(r["signal"],"BUY")
+        self.assertEqual(e.db.execute("SELECT COUNT(*) FROM sim_orders").fetchone()[0],0)
+    def test_restart_recovery_position_persists(self):
+        e=Engine(self.tmp,"V362"); e.set("prev_kd",[10,20]); e.db.commit(); e.tick(self.market(100))
+        cash=e.db.execute("SELECT cash FROM account").fetchone()[0]; e.db.close()
+        e2=Engine(self.tmp,"V362")  # reopen = restart recovery, no reset
+        self.assertEqual(e2.db.execute("SELECT COUNT(*) FROM positions WHERE status='OPEN'").fetchone()[0],1)
+        self.assertAlmostEqual(e2.db.execute("SELECT cash FROM account").fetchone()[0],cash)
+        self.assertEqual(e2.db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+    def test_db_integrity_and_minute_continuity(self):
+        for v in ["V36","V361","V362","V37A"]:
+            e=Engine(self.tmp,v); now=time.time()
+            for i in range(3): e.tick(self.market(100,flat(100),ts=now+i*60),now=now+i*60)
+            mins=[r[0] for r in e.db.execute("SELECT minute FROM minute_records ORDER BY minute")]
+            self.assertEqual(len(mins),3,v); self.assertEqual(len(set(mins)),3,v)
+            self.assertEqual(e.db.execute("PRAGMA integrity_check").fetchone()[0],"ok",v)
+    def test_watchdog_and_unit_exist(self):
+        self.assertIn("supervisor dead", (ROOT/"launch"/"watchdog.sh").read_text())
+        unit=(ROOT/"launch"/"nvda-experiment.service").read_text()
+        self.assertIn("Restart=always",unit); self.assertIn("WantedBy=multi-user.target",unit)
+        sup=(ROOT/"supervisor"/"supervisor.py").read_text()
+        self.assertIn("PROCESS_DEAD",sup); self.assertIn("alerts.log",sup); self.assertIn("HEARTBEAT_STALE",sup)
+if __name__=="__main__": unittest.main(verbosity=2)
+
+===== NVDA_EXPERIMENT_V1/V36/config.json =====
+{
+ "version": "V36",
+ "source_dir": "v36",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 0,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
+
