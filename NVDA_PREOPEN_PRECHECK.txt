@@ -1,0 +1,230 @@
+===== NVDA_PREOPEN_PRECHECK.md =====
+# NVDA四版本开盘前预检与端到端模拟执行测试
+
+时间：2026-12-28 00:16-00:19 Asia/Shanghai（美股休市，周一22:30开盘）
+结论：**系统预检 PASS（本地/MOCK端到端）+ 真实行情链路已修复；开盘门禁 NOT READY（休市 fresh=False），周一22:25/22:30须复检。**
+SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN，无券商订单，未重装、未重置资金、未改策略规则。
+
+## 关键发现与修复：Collector断线（P0，已修复）
+- 预检发现 collector 自重启后持续 `URLError SSL WRONG_VERSION_NUMBER`，latest.json 停在15:37 UTC，minute_snapshots 为 DISCONNECT。
+- 根因：systemd 服务环境无代理变量；本机出网须经 hatch-egress-proxy:3128 + CA bundle。直连只读接口在带代理环境下实测 code=0。
+- 修复：备份 `backups/preopen_20261228_0016/` 后，launch 与 /etc/systemd/system/nvda-experiment.service 增加 Environment https/http_proxy 与 SSL_CERT_FILE，daemon-reload 后优雅 restart。
+- 修复后：latest.json received_ts 持续更新（00:17:17、00:18:17…），price141.83 market_ts=1798135200（12-24收盘），continuity=STALE_OR_MARKET_CLOSED（休市正确），gap_reason=OK，bars390。
+- 未验证：VM重启后代理/CA路径是否仍有效 NOT RUN；周一门禁须查 collector.log 无新 ERROR 且 received_ts 更新。
+
+## 盘前预检
+1. 进程 PASS：supervisor3732 collector3734 V36=3735 V361=3736 V362=3737 V37A=3738，心跳age约0.2-1.1s。
+2. systemd PASS：enabled + active，/etc 与 launch 一致（含代理环境）。
+3. 只读连接 PASS（休市数据）：quotes+candlesticks 白名单实测 code=0，price141.83；任意path拒绝（既有测试）。
+4. 行情新鲜度 NOT READY：market_ts为12-24收盘，fresh=False，禁模拟成交（正确）。
+5. 1m连续性：390 bars，388个60s间隔 + 1个63060s隔夜session break，gap_reason=OK；最近窗口无缺失/重复/倒退。
+6. KDJ PASS：K69.3144 D57.6389 J92.6655 四套一致（同源），金叉识别端到端验证。
+7. DB PASS：四套独立 integrity ok，60秒 second_records +56/+56/+55/+55，minute 57→58各+1。
+8. 资金/持仓/订单：20000/20000/20000/18000，持仓0，订单0，fee_buy2.10 fee_sell2.10往返4.20。
+9. 记录增长 PASS：每秒+每分钟持续（见上）。
+10. 时区 PASS：冬15:58ET=04:58北京、夏=03:58；冬开盘22:30、夏21:30，America/New_York自动。
+
+## 端到端模拟执行测试（独立临时DB，MOCK bars）
+新增 `tests/test_preopen_e2e.py`，5 tests OK EXIT0，原始日志 `reports/PREOPEN_E2E_RAW_LOG.txt`：
+- 四套止盈路径：金叉买入→买费2.10→持仓/现金→止盈卖出→卖费2.10→净盈亏=gross-4.20→事件/分钟追溯。
+- 四套止损+冷却：V36/V37A无冷却，V361冷却180s、V362冷却300s且冷却内金叉VOID不补单。
+- 四套90分钟MAX_HOLD退出。
+- V37A J峰值回落3净盈利提前退出（扣滑点+4.20后净>0）。
+- 四套重启恢复：重开DB持仓/现金保留、买单不重复、integrity ok、重启后可退出。
+回归：preopen+experiment+p0p1+final_patch+phase2_1 共29 tests OK。
+
+## V362数据库锁专项
+- journal_mode=delete（非WAL，未改），integrity ok。
+- 此前 snapshotA 锁读失败来源：worker每秒写事务期间外部只读查询撞锁（delete模式读写互斥），非DB损坏、四套DB独立互不影响。
+- 本轮60秒快照A/B四套均读成功，V362快速只读20次0失败；写入持续+55/60s，未影响实际写入。
+- 残余风险：外部审计读可能偶发 locked，须timeout+重试（本轮脚本已用timeout=2+重试）；未删DB、未关WAL、未忽略异常。
+
+## 开盘门禁（周一2026-12-28 22:25查进程/DB，22:30查行情）
+当前四套均为 **NOT READY**（休市 fresh=False，continuity=STALE_OR_MARKET_CLOSED）。
+READY条件：进程健康 + fresh=True + market_ts持续更新 + continuity=OK + DB正常 + BLOCKED。
+单套不合格只暂停该套（engine fresh/data_gap 门逐套生效），不影响其他套。
+开盘后无真实信号不制造正式成交；端到端已在临时DB完成。
+
+## 未通过/未验证
+- LIVE fresh行情/信号/模拟成交 NOT RUN（休市）。
+- VM重启后systemd+代理环境恢复 NOT RUN。
+- spread/真实滑点 UNVERIFIED（假设0.05%/边）。
+- collector休市30s轮询，开盘1s轮询待周一实测。
+
+===== tests/test_preopen_e2e.py =====
+"""Pre-open end-to-end simulation test. Independent temp DBs only; MOCK bars,
+never touches formal experiment DBs, never calls broker order APIs."""
+import pathlib, shutil, sqlite3, sys, tempfile, unittest
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "supervisor"))
+from engine import Engine
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+NOW = 1798462800.0  # 2026-12-28 15:00 UTC = 10:00 ET, regular session, not preclose
+VERSIONS = ["V36", "V361", "V362", "V37A"]
+
+def rising(price, now):
+    return [{"ts": int(now) - 60 * (30 - i), "o": price - 3 + i * 0.1,
+             "h": price - 3 + i * 0.1 + 0.05, "l": price - 3 + i * 0.1 - 0.05,
+             "c": price - 3 + i * 0.1, "v": 1000} for i in range(30)]
+
+def flat(price, now):
+    return [{"ts": int(now) - 60 * (30 - i), "o": price, "h": price + 1,
+             "l": price - 1, "c": price, "v": 1000} for i in range(30)]
+
+class PreopenE2E(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="nvda_preopen_e2e_"))
+        for v in VERSIONS:
+            (self.tmp / v).mkdir()
+            shutil.copy(ROOT / v / "config.json", self.tmp / v / "config.json")
+
+    def market(self, price, now, bs=None):
+        return {"price": price, "bars": bs or rising(price, now), "market_ts": now,
+                "received_ts": now, "source": "MOCK_PREOPEN_E2E",
+                "continuity": "OK", "data_quality": "OK"}
+
+    def buy(self, v, now=NOW):
+        e = Engine(self.tmp, v)
+        e.set("prev_kd", [10, 20]); e.db.commit()
+        r = e.tick(self.market(100, now), now=now)
+        self.assertEqual(r["signal"], "BUY", v)
+        self.assertTrue(r["fresh"], v)
+        pos = e.db.execute("SELECT qty,entry_price,buy_fee FROM positions WHERE status='OPEN'").fetchone()
+        self.assertIsNotNone(pos, v)
+        self.assertAlmostEqual(pos[2], 2.10, msg=v)
+        cash = e.db.execute("SELECT cash FROM account").fetchone()[0]
+        self.assertAlmostEqual(cash, e.cfg["budget_usd"] - pos[0] * pos[1] - 2.10, places=6, msg=v)
+        ev = [x[0] for x in e.db.execute("SELECT event_type FROM signal_events")]
+        for t in ("GOLDEN_CROSS", "BUY_SIGNAL", "BUY_SIM_FILL"):
+            self.assertIn(t, ev, v)
+        return e, pos
+
+    def assert_sell_ledger(self, e, v, reason_part):
+        fills = e.db.execute("SELECT side,price,qty,fee FROM sim_fills ORDER BY rowid").fetchall()
+        self.assertEqual([f[0] for f in fills], ["BUY", "SELL"], v)
+        self.assertAlmostEqual(fills[0][3], 2.10, msg=v)
+        self.assertAlmostEqual(fills[1][3], 2.10, msg=v)
+        tr = e.db.execute("SELECT reason,pnl_gross,pnl_net,fee_buy,fee_sell,mfe,mae FROM trades").fetchone()
+        self.assertIn(reason_part, tr[0], v)
+        self.assertAlmostEqual(tr[1], (fills[1][1] - fills[0][1]) * fills[0][2], places=6, msg=v)
+        self.assertAlmostEqual(tr[2], tr[1] - 4.20, places=6, msg=v)
+        self.assertAlmostEqual(tr[3] + tr[4], 4.20, msg=v)
+        acct = e.db.execute("SELECT cash,realized FROM account").fetchone()
+        self.assertAlmostEqual(acct[0], e.cfg["budget_usd"] + tr[2], places=6, msg=v)
+        self.assertAlmostEqual(acct[1], tr[2], places=6, msg=v)
+        self.assertGreaterEqual(e.db.execute("SELECT COUNT(*) FROM minute_records").fetchone()[0], 1, v)
+        self.assertGreaterEqual(e.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0], 2, v)
+        ev = [x[0] for x in e.db.execute("SELECT event_type FROM signal_events")]
+        for t in ("SELL_SIGNAL", "SELL_SIM_FILL"):
+            self.assertIn(t, ev, v)
+        return tr
+
+    def test_all_four_take_profit(self):
+        for v in VERSIONS:
+            e, _ = self.buy(v)
+            r = e.tick(self.market(100.30, NOW + 60, flat(100.30, NOW + 60)), now=NOW + 60)
+            self.assertEqual(r["signal"], "SELL", v)
+            self.assert_sell_ledger(e, v, "TAKE_PROFIT")
+            e.db.close()
+
+    def test_all_four_stop_loss_and_cooldown(self):
+        for v, cool in [("V36", 0), ("V361", 180), ("V362", 300), ("V37A", 0)]:
+            e, _ = self.buy(v)
+            r = e.tick(self.market(99.60, NOW + 60, flat(99.60, NOW + 60)), now=NOW + 60)
+            self.assertEqual(r["signal"], "SELL", v)
+            self.assert_sell_ledger(e, v, "STOP_LOSS")
+            until = e.get("cooldown_until", 0) or 0
+            if cool:
+                self.assertAlmostEqual(until - (NOW + 60), cool, places=3, msg=v)
+                # reset wait, then immediate golden must be void in cooldown
+                e.set("wait_reset", False); e.set("prev_kd", [10, 20]); e.db.commit()
+                r = e.tick(self.market(100, NOW + 120), now=NOW + 120)
+                self.assertEqual(r["signal"], "GOLDEN_IN_COOLDOWN_VOID", v)
+                self.assertEqual(e.db.execute("SELECT COUNT(*) FROM positions WHERE status='OPEN'").fetchone()[0], 0, v)
+            else:
+                self.assertEqual(until, 0, v)
+            e.db.close()
+
+    def test_all_four_max_hold_exit(self):
+        for v in VERSIONS:
+            e, _ = self.buy(v)
+            e.db.execute("UPDATE positions SET entry_ts=? WHERE status='OPEN'", (NOW - 91 * 60,))
+            e.db.commit()
+            r = e.tick(self.market(100.05, NOW + 60, flat(100.05, NOW + 60)), now=NOW + 60)
+            self.assertEqual(r["signal"], "SELL", v)
+            self.assert_sell_ledger(e, v, "MAX_HOLD")
+            e.db.close()
+
+    def test_v37a_j_early_exit_net_profit(self):
+        e, _ = self.buy("V37A")
+        e.db.execute("UPDATE positions SET jpeak=99 WHERE status='OPEN'"); e.db.commit()
+        r = e.tick(self.market(100.14, NOW + 60, flat(100.14, NOW + 60)), now=NOW + 60)
+        self.assertEqual(r["reason"], "J_EARLY_EXIT")
+        tr = self.assert_sell_ledger(e, "V37A", "J_EARLY_EXIT")
+        self.assertGreater(tr[2], 0)
+        e.db.close()
+
+    def test_restart_recovery_all_four(self):
+        for v in VERSIONS:
+            e, pos = self.buy(v)
+            cash = e.db.execute("SELECT cash FROM account").fetchone()[0]
+            e.db.close()
+            e2 = Engine(self.tmp, v)  # reopen same temp DB = restart, no reset
+            self.assertEqual(e2.db.execute("SELECT COUNT(*) FROM positions WHERE status='OPEN'").fetchone()[0], 1, v)
+            self.assertAlmostEqual(e2.db.execute("SELECT cash FROM account").fetchone()[0], cash, msg=v)
+            self.assertEqual(e2.db.execute("SELECT COUNT(*) FROM sim_orders WHERE side='BUY'").fetchone()[0], 1, v)
+            self.assertEqual(e2.db.execute("PRAGMA integrity_check").fetchone()[0], "ok", v)
+            # exit still works after restart
+            r = e2.tick(self.market(100.30, NOW + 60, flat(100.30, NOW + 60)), now=NOW + 60)
+            self.assertEqual(r["signal"], "SELL", v)
+            self.assert_sell_ledger(e2, v, "TAKE_PROFIT")
+            e2.db.close()
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+===== PREOPEN_E2E_RAW_LOG.txt =====
+test_all_four_max_hold_exit (tests.test_preopen_e2e.PreopenE2E.test_all_four_max_hold_exit) ... ok
+test_all_four_stop_loss_and_cooldown (tests.test_preopen_e2e.PreopenE2E.test_all_four_stop_loss_and_cooldown) ... ok
+test_all_four_take_profit (tests.test_preopen_e2e.PreopenE2E.test_all_four_take_profit) ... ok
+test_restart_recovery_all_four (tests.test_preopen_e2e.PreopenE2E.test_restart_recovery_all_four) ... ok
+test_v37a_j_early_exit_net_profit (tests.test_preopen_e2e.PreopenE2E.test_v37a_j_early_exit_net_profit) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.128s
+
+OK
+
+===== PREOPEN_GROWTH_LOCK_RAW.txt =====
+A 1798388258.6224234 {'V36': ('delete', 'ok', (1263, 1798388257.906769), (57, '2026-12-28T00:17'), (20000.0, 20000.0, 0.0), 0, 0), 'V361': ('delete', 'ok', (1266, 1798388258.104991), (57, '2026-12-28T00:17'), (20000.0, 20000.0, 0.0), 0, 0), 'V362': ('delete', 'ok', (1266, 1798388258.4907784), (57, '2026-12-28T00:17'), (20000.0, 20000.0, 0.0), 0, 0), 'V37A': ('delete', 'ok', (1264, 1798388258.498982), (57, '2026-12-28T00:17'), (18000.0, 18000.0, 0.0), 0, 0)}
+B 1798388318.6275766 {'V36': ('delete', 'ok', (1319, 1798388318.3669696), (58, '2026-12-28T00:18'), (20000.0, 20000.0, 0.0), 0, 0), 'V361': ('delete', 'ok', (1322, 1798388318.3744168), (58, '2026-12-28T00:18'), (20000.0, 20000.0, 0.0), 0, 0), 'V362': ('delete', 'ok', (1321, 1798388318.2664173), (58, '2026-12-28T00:18'), (20000.0, 20000.0, 0.0), 0, 0), 'V37A': ('delete', 'ok', (1319, 1798388318.3745136), (58, '2026-12-28T00:18'), (18000.0, 18000.0, 0.0), 0, 0)}
+V36 second_delta 56 minute_delta 1
+V361 second_delta 56 minute_delta 1
+V362 second_delta 55 minute_delta 1
+V37A second_delta 55 minute_delta 1
+V362 rapid ro reads 20 fails 0
+V36 hb_age 1.1 pid 3735 fresh False k/d/j 69.31443134981865 57.638912122290876 92.66546980487419
+V361 hb_age 1.09 pid 3736 fresh False k/d/j 69.31443134981865 57.638912122290876 92.66546980487419
+V362 hb_age 0.21 pid 3737 fresh False k/d/j 69.31443134981865 57.638912122290876 92.66546980487419
+V37A hb_age 1.09 pid 3738 fresh False k/d/j 69.31443134981865 57.638912122290876 92.66546980487419
+latest {'price': 141.83, 'market_ts': 1798135200, 'received_ts': 1798388297.9094129, 'continuity': 'STALE_OR_MARKET_CLOSED', 'gap_reason': 'OK', 'source': 'Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY'} bars 390 diff_counts {60: 388, 63060: 1} now 1798388322.759254
+
+===== launch/nvda-experiment.service =====
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target
