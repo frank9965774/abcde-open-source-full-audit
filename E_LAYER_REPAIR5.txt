@@ -1,0 +1,848 @@
+===== repair5/ANCHOR_E2E_REPORT.md =====
+# ANCHOR_E2E PASS INDEPENDENT_SERVICE_LOCAL / REAL_BROKER NOT RUN / 独立主机 NOT DEPLOYED
+recover()->AnchorClient->anchor_service真进程:test1 CLEAN,test4无proof/伪造/CAS/未授权拒绝,test5尾删FAILED跨账户拒绝,test8不可用FAILED。
+
+===== repair5/CRYPTO_REVIEW.md =====
+# CRYPTO_REVIEW PARTIAL
+后端cryptography-vendor(成熟库)优先,自编纯Python仅fallback不作生产级;RFC8032 TEST1向量PASS,错签/错公钥/非规范S>=L/短输入拒绝PASS。密钥文件0600服务目录0700;无HSM/KMS/独立主机 => PRODUCTION_CRYPTO_NOT_DEPLOYED。轮换/撤销:key_id pinned+revoked列表(第四轮),生产轮换流程 NOT RUN。
+
+===== repair5/REPAIR5_REPORT.md =====
+# REPAIR5_REPORT (SAFETY_GATE=BLOCKED, REAL_BROKER NOT RUN)
+Backup E_LAYER_STAGING_BACKUP_R5_1440.tar.gz SHA52db9bda...; 43日志保留 repair5/ROUND1234_43PASS_LOG.txt
+P0-1 PASS(INDEPENDENT_SERVICE_LOCAL/MOCK records): verifier不凭provenance/source签名;无verifier持有券商记录=>BROKER_VERIFICATION_NOT_IMPLEMENTED拒绝;有记录须broker_account/data_version/order_states/fills(broker_order_id/trade_id/intent/qty/price/ts/state)全匹配,伪造fills拒绝。真实券商接口/凭证 NOT IMPLEMENTED/NOT RUN。
+P0-2 PASS(LOCAL):删core旧HMAC ProductionVerifierClient,统一infra VerifierClient;响应签名覆盖digest/account/evidence/nonce/key_id客户端逐项核;recover()真E2E test1。
+P0-3 PASS(LOCAL):recover经AnchorClient,旧文件HMAC锚deprecated拒作生产路径;anchor更新须journal hash链proof验account/epoch/seq/head,无proof/伪造/CAS/未授权拒绝;recover E2E整库尾删/不可用fail-closed。独立主机存储 NOT DEPLOYED。
+P0-4 PARTIAL:infra/crypto_ed25519优先cryptography(vendor可用),纯Python仅fallback标NOT-PRODUCTION;RFC8032向量+错签/错公钥/非规范S/边界PASS;无HSM/KMS => PRODUCTION_CRYPTO_NOT_DEPLOYED。
+测试51 OK EXIT0 (8新+43旧,旧仅fixture适配:broker_records/proof/源字符串断言改伪造fills,未放宽)。
+未解决:真实券商验证、独立主机/用户/HSM、verifier nonce seen-set重启持久化、SendGateway隔离 UNVERIFIED。不能接入executor/解除BLOCKED。
+
+===== repair5/VERIFIER_E2E_REPORT.md =====
+# VERIFIER_E2E PASS INDEPENDENT_SERVICE_LOCAL / MOCK broker records / REAL_BROKER NOT RUN
+recover()->VerifierClient->verifier_service真进程:test1 CLEAN,test2无记录BROKER_VERIFICATION_NOT_IMPLEMENTED FAILED,test3伪造fills FAILED,test6错digest/签名/重启。
+
+===== repair5/REPAIR5_TEST_RAW_LOG.txt =====
+test1_recover_e2e_verifier_and_anchor (tests.test_repair5.R5.test1_recover_e2e_verifier_and_anchor) ... ok
+test2_forged_broker_fact_no_records (tests.test_repair5.R5.test2_forged_broker_fact_no_records) ... ok
+test3_forged_fills_vs_records (tests.test_repair5.R5.test3_forged_fills_vs_records) ... ok
+test4_anchor_forged_update_and_cas (tests.test_repair5.R5.test4_anchor_forged_update_and_cas) ... ok
+test5_recover_anchor_rollback_tail_cross (tests.test_repair5.R5.test5_recover_anchor_rollback_tail_cross) ... ok
+test6_wrong_digest_nonce_signature_replay_restart (tests.test_repair5.R5.test6_wrong_digest_nonce_signature_replay_restart) ... ok
+test7_rfc8032_and_crypto_edges (tests.test_repair5.R5.test7_rfc8032_and_crypto_edges) ... ok
+test8_anchor_unavailable_recover_fail_closed (tests.test_repair5.R5.test8_anchor_unavailable_recover_fail_closed) ... ok
+test1_verifier_independent_auth_forge_replay (tests.test_repair4.R4.test1_verifier_independent_auth_forge_replay) ... ok
+test2_verifier_down_fail_closed_and_key_isolation (tests.test_repair4.R4.test2_verifier_down_fail_closed_and_key_isolation) ... ok
+test3_anchor_cas_rollback_restart (tests.test_repair4.R4.test3_anchor_cas_rollback_restart) ... ok
+test4_anchor_unavailable_unanchored_and_cross (tests.test_repair4.R4.test4_anchor_unavailable_unanchored_and_cross) ... ok
+test5_recover_order_states_consistency (tests.test_repair4.R4.test5_recover_order_states_consistency) ... ok
+test10_recover_fill_validation (tests.test_repair3.R3.test10_recover_fill_validation) ... ok
+test1_legit_evidence_forged_fills_param_rejected (tests.test_repair3.R3.test1_legit_evidence_forged_fills_param_rejected) ... ok
+test2_verifier_forgery_and_outage (tests.test_repair3.R3.test2_verifier_forgery_and_outage) ... ok
+test3_external_anchor_rollback_tail (tests.test_repair3.R3.test3_external_anchor_rollback_tail) ... ok
+test4_external_anchor_cross_account_unavailable (tests.test_repair3.R3.test4_external_anchor_cross_account_unavailable) ... ok
+test5_unfreeze_missing_action (tests.test_repair3.R3.test5_unfreeze_missing_action) ... ok
+test6_unfreeze_wrong_scope (tests.test_repair3.R3.test6_unfreeze_wrong_scope) ... ok
+test7_unfreeze_unauthorized_authorizer (tests.test_repair3.R3.test7_unfreeze_unauthorized_authorizer) ... ok
+test8_unfreeze_nonce_evidence_replay (tests.test_repair3.R3.test8_unfreeze_nonce_evidence_replay) ... ok
+test9_unfreeze_unknown_blocked (tests.test_repair3.R3.test9_unfreeze_unknown_blocked) ... ok
+test_migration_preserves (tests.test_repair2.R2.test_migration_preserves) ... ok
+test_r1_freeze_unfreeze_token (tests.test_repair2.R2.test_r1_freeze_unfreeze_token) ... ok
+test_r2_resolve_evidence (tests.test_repair2.R2.test_r2_resolve_evidence) ... ok
+test_r3_recover_evidence (tests.test_repair2.R2.test_r3_recover_evidence) ... ok
+test_r4_anchor_auto (tests.test_repair2.R2.test_r4_anchor_auto) ... ok
+test_token_forgery (tests.test_repair2.R2.test_token_forgery) ... ok
+test_trade_cross_account_terminal (tests.test_repair2.R2.test_trade_cross_account_terminal) ... ok
+test_concurrent_8_same_and_multi_account (tests.test_repair.R.test_concurrent_8_same_and_multi_account) ... ok
+test_cross_account_old_plain_restart (tests.test_repair.R.test_cross_account_old_plain_restart) ... ok
+test_fill_ownership_partial (tests.test_repair.R.test_fill_ownership_partial) ... ok
+test_journal_isolation_tamper_anchor (tests.test_repair.R.test_journal_isolation_tamper_anchor) ... ok
+test_kill_writer_chain_intact (tests.test_repair.R.test_kill_writer_chain_intact) ... ok
+test_nonce_anchor_freeze_scope (tests.test_repair.R.test_nonce_anchor_freeze_scope) ... ok
+test_recover_clean_and_fail (tests.test_repair.R.test_recover_clean_and_fail) ... ok
+test_unknown_freeze_resolve (tests.test_repair.R.test_unknown_freeze_resolve) ... ok
+test_fence_stale (tests.test_e_layer.T.test_fence_stale) ... ok
+test_fifo_risk_freeze (tests.test_e_layer.T.test_fifo_risk_freeze) ... ok
+test_fill_dedupe_inferred_reconcile (tests.test_e_layer.T.test_fill_dedupe_inferred_reconcile) ... ok
+test_journal_idempotent_conflict_chain_anchor (tests.test_e_layer.T.test_journal_idempotent_conflict_chain_anchor) ... ok
+test_order_lifecycle (tests.test_e_layer.T.test_order_lifecycle) ... ok
+test_recovery_clean_not_normal (tests.test_e_layer.T.test_recovery_clean_not_normal) ... ok
+test_g1_freeze_nonce_recovery_anchor_isolation (tests.test_phase2.Phase2.test_g1_freeze_nonce_recovery_anchor_isolation) ... ok
+test_g1_journal_isolation_and_cross_replay (tests.test_phase2.Phase2.test_g1_journal_isolation_and_cross_replay) ... ok
+test_g1_orders_fills_cross_account (tests.test_phase2.Phase2.test_g1_orders_fills_cross_account) ... ok
+test_g2_concurrent_journal_no_chain_break (tests.test_phase2.Phase2.test_g2_concurrent_journal_no_chain_break) ... ok
+test_g2_two_process_acquire_old_token_rejected (tests.test_phase2.Phase2.test_g2_two_process_acquire_old_token_rejected) ... ok
+test_g3_unknown_no_resubmit_no_zero_fill (tests.test_phase2.Phase2.test_g3_unknown_no_resubmit_no_zero_fill) ... ok
+test_g4_recovery_evidence_first_fail_closed (tests.test_phase2.Phase2.test_g4_recovery_evidence_first_fail_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 51 tests in 5.246s
+
+OK
+
+===== repair5/REPAIR5_SHA256SUMS.txt =====
+342c4d2a90d3854c747de978d64e837cbd3f60d37c972d28dcb79d7d98751699  e_layer_core.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  infra/__init__.py
+53b1b5bbf2ceb1cf7132e3b7aeb68dd0299ea91183efb8557146573cd4e157e7  infra/anchor_service.py
+73ac4a964e9ea6069770a47bebec7e2b929fec2929c01dbef650cfd3cd7dc669  infra/clients.py
+d51e03aeec792f1b838612ef8fbe82948e7c77803257441c645c0ec03757c1eb  infra/crypto_ed25519.py
+37fc77f0b2f887531d5d0e231b2c05c7f8f3e0af38c020b2a67ed9c2d726acca  infra/ed25519.py
+f6bcd81e80524ee53e3f4395772ce140c5c7364603ccebd6fc359bb7053ff533  infra/service_common.py
+95eac0b5bfbf482f77d114b4b9f3b8d9ed8bc9bded9517d90be08dcb9a90f3ab  infra/verifier_service.py
+aff82599085a58ff0cdb115d8744a17db854bf29cb717db926c7befd246cd1ef  tests/test_repair5.py
+679d2a5b81536326ffc86cac15285ad67a7edc96cc8897a4bdc9f6f2c1fcc94a  repair5/ANCHOR_E2E_REPORT.md
+e10fad9d69197d0169ad1262427c4986f0d533ef91c785b232494c72d3fa8c0a  repair5/CRYPTO_REVIEW.md
+85449c984684e492f3630ae1de39d43cd292bfdf6d2afa5a024eff60bfe1d504  repair5/REPAIR5_REPORT.md
+3ed2fa449881f9cff20c6734c6e8a5435ad584c7c1f1bfe8c1244f512e8b805a  repair5/VERIFIER_E2E_REPORT.md
+
+===== e_layer_core.py =====
+"""E-layer staging candidate, repair round1. Original adaptation, ideas only from open-source projects (no code copied). MOCK/offline only. SAFETY_GATE=BLOCKED, no broker, no orders."""
+import sqlite3,hashlib,json,uuid,secrets,hmac,copy,os,sys
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"infra"))
+from clients import VerifierClient,AnchorClient,InfraError
+BROKER_VERIFICATION_STATUS="BROKER_VERIFICATION_NOT_IMPLEMENTED"
+PRODUCTION_CRYPTO_STATUS="PRODUCTION_CRYPTO_NOT_DEPLOYED"
+SAFETY_GATE="BLOCKED"
+TRANSITIONS={"BOOT_LOCKED":{"INSTANCE_CHECK","FAILED"},"INSTANCE_CHECK":{"EVIDENCE_COLLECTION","FAILED"},"EVIDENCE_COLLECTION":{"BROKER_RECONCILIATION","FAILED"},"BROKER_RECONCILIATION":{"LEDGER_RECONCILIATION","FAILED"},"LEDGER_RECONCILIATION":{"RISK_EVALUATION","FAILED"},"RISK_EVALUATION":{"RECOVERY_CLEAN","FAILED"},"RECOVERY_CLEAN":set(),"FAILED":set()}
+ORDER_TRANSITIONS={"RECORDED":{"CLAIMED","QUARANTINED"},"CLAIMED":{"SENDING","QUARANTINED"},"SENDING":{"SEND_ATTEMPTED","UNKNOWN","QUARANTINED"},"SEND_ATTEMPTED":{"ACKNOWLEDGED","UNKNOWN","QUARANTINED"},"ACKNOWLEDGED":{"PARTIALLY_FILLED","FILLED","CANCEL_PENDING","REJECTED","UNKNOWN"},"PARTIALLY_FILLED":{"PARTIALLY_FILLED","FILLED","CANCEL_PENDING","UNKNOWN"},"CANCEL_PENDING":{"CANCELLED","PARTIALLY_FILLED","FILLED","UNKNOWN"},"FILLED":set(),"CANCELLED":set(),"REJECTED":set(),"UNKNOWN":{"QUARANTINED"},"QUARANTINED":set()}
+QUOTAS={"V3.6":2000000,"V3.6.1":2000000,"V3.6.2":2000000,"V3.7-A":1800000}
+class EError(Exception): pass
+class Token(int):
+ """Fencing token bound to account+instance+epoch. Int value = epoch for compat; plain int is NOT a valid token."""
+ def __new__(cls,account,instance,epoch,secret=None):
+  o=int.__new__(cls,epoch);o.account=account;o.instance=instance;o.epoch=int(epoch);o.secret=secret;return o
+ def __reduce__(self): return (Token,(self.account,self.instance,self.epoch,self.secret))
+def _cols(c,t): return [r[1] for r in c.execute(f"PRAGMA table_info({t})")]
+def connect(path):
+ c=sqlite3.connect(path,timeout=10,isolation_level=None);c.row_factory=sqlite3.Row
+ c.execute("PRAGMA journal_mode=WAL");c.execute("PRAGMA synchronous=FULL");c.execute("PRAGMA foreign_keys=ON");c.execute("PRAGMA busy_timeout=10000")
+ c.executescript("""
+ CREATE TABLE IF NOT EXISTS fence(account_id TEXT PRIMARY KEY,epoch INTEGER NOT NULL CHECK(epoch>=1),holder TEXT,boot_id TEXT);
+ CREATE TABLE IF NOT EXISTS claim(account_id TEXT,executor TEXT,claim_gen INTEGER NOT NULL,holder TEXT,boot_id TEXT,PRIMARY KEY(account_id,executor));
+ CREATE TABLE IF NOT EXISTS journal(lsn INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL,seq INTEGER NOT NULL,event_type TEXT,idempotency_key TEXT,payload TEXT,prev_hash TEXT,hash TEXT,epoch INTEGER,instance_id TEXT,UNIQUE(account_id,event_type,idempotency_key),UNIQUE(account_id,seq));
+ CREATE TABLE IF NOT EXISTS recovery(session_id TEXT PRIMARY KEY,account_id TEXT,state TEXT,epoch INTEGER,evidence TEXT);
+ CREATE TABLE IF NOT EXISTS inbox(raw_hash TEXT PRIMARY KEY,account_id TEXT,raw TEXT,verdict TEXT NOT NULL,provenance TEXT CHECK(provenance IN('BROKER_FACT','INFERRED','INTERNAL')));
+ CREATE TABLE IF NOT EXISTS orders(intent_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,executor TEXT,client_order_id TEXT,state TEXT,qty INTEGER,filled INTEGER DEFAULT 0,UNIQUE(account_id,client_order_id));
+ CREATE TABLE IF NOT EXISTS fills(trade_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,intent_id TEXT NOT NULL,qty INTEGER,price_cents INTEGER,provenance TEXT);
+ CREATE TABLE IF NOT EXISTS freeze(account_id TEXT PRIMARY KEY,frozen INTEGER,reason TEXT);
+ CREATE TABLE IF NOT EXISTS used_nonce(account_id TEXT NOT NULL,nonce TEXT NOT NULL,PRIMARY KEY(account_id,nonce));
+ CREATE TABLE IF NOT EXISTS anchor(account_id TEXT PRIMARY KEY,seq INTEGER,head_hash TEXT);
+ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT,action TEXT,detail TEXT);
+ CREATE TABLE IF NOT EXISTS used_evidence(account_id TEXT NOT NULL,evidence_id TEXT NOT NULL,PRIMARY KEY(account_id,evidence_id));
+ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'audit immutable'); END;
+ CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'audit immutable'); END;
+ """)
+ # migrate pre-repair DBs (backup preserved separately)
+ if "holder" not in _cols(c,"fence"): c.execute("ALTER TABLE fence ADD COLUMN holder TEXT");c.execute("ALTER TABLE fence ADD COLUMN boot_id TEXT")
+ if "seq" not in _cols(c,"journal"): c.execute("ALTER TABLE journal ADD COLUMN seq INTEGER");c.execute("ALTER TABLE journal ADD COLUMN instance_id TEXT")
+ if "account_id" not in _cols(c,"anchor"):
+  c.execute("ALTER TABLE anchor RENAME TO anchor_legacy_v0");c.execute("CREATE TABLE anchor(account_id TEXT PRIMARY KEY,seq INTEGER,head_hash TEXT)")
+ if "account_id" not in _cols(c,"used_nonce"):
+  c.execute("ALTER TABLE used_nonce RENAME TO used_nonce_legacy_v0");c.execute("CREATE TABLE used_nonce(account_id TEXT NOT NULL,nonce TEXT NOT NULL,PRIMARY KEY(account_id,nonce))")
+ if "account_id" not in _cols(c,"freeze"):
+  c.execute("ALTER TABLE freeze RENAME TO freeze_legacy_v0");c.execute("CREATE TABLE freeze(account_id TEXT PRIMARY KEY,frozen INTEGER,reason TEXT)")
+ if "evidence" not in _cols(c,"recovery"): c.execute("ALTER TABLE recovery ADD COLUMN evidence TEXT")
+ if "secret_hash" not in _cols(c,"fence"): c.execute("ALTER TABLE fence ADD COLUMN secret_hash TEXT")
+ return c
+def _txn(c,fn):
+ c.execute("BEGIN IMMEDIATE")
+ try: r=fn();c.execute("COMMIT");return r
+ except BaseException:
+  try:c.execute("ROLLBACK")
+  except Exception:pass
+  raise
+def acquire(c,account,holder):
+ instance=f"{holder}:{uuid.uuid4().hex}"
+ def f():
+  r=c.execute("SELECT epoch FROM fence WHERE account_id=?",(account,)).fetchone()
+  epoch=(r[0]+1) if r else 1
+  secret=secrets.token_hex(32);sh=hashlib.sha256(secret.encode()).hexdigest()
+  c.execute("INSERT INTO fence(account_id,epoch,holder,boot_id,secret_hash) VALUES(?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET epoch=excluded.epoch,holder=excluded.holder,boot_id=excluded.boot_id,secret_hash=excluded.secret_hash",(account,epoch,holder,instance,sh))
+  return Token(account,instance,epoch,secret)
+ t=_txn(c,f);return t,t.instance
+def _check(c,account,token):
+ if not isinstance(token,Token): raise EError("plain epoch not a fencing token")
+ if token.account!=account: raise EError("cross-account token rejected")
+ r=c.execute("SELECT epoch,boot_id,secret_hash FROM fence WHERE account_id=?",(account,)).fetchone()
+ if not r or r[0]!=token.epoch or r[1]!=token.instance: raise EError("stale epoch/instance rejected")
+ if not token.secret or not r[2] or not hmac.compare_digest(hashlib.sha256(token.secret.encode()).hexdigest(),r[2]): raise EError("forged token rejected")
+def check_epoch(c,account,token): _check(c,account,token)
+_VERIFIERS={}
+EXTERNAL_ANCHOR_STATUS="EXTERNAL_ANCHOR_NOT_DEPLOYED"
+PRODUCTION_VERIFIER_STATUS="PRODUCTION_VERIFIER_NOT_DEPLOYED"
+class MockVerifier:
+ """Offline only. Can never certify BROKER_FACT."""
+ kind="MOCK_VERIFIER"
+ def __init__(self,fn):self.fn=fn
+ def verify(self,evidence):return self.fn(evidence)
+def evidence_digest(evidence):
+ core={k:v for k,v in evidence.items() if k not in ("digest","signature","mock_sig")}
+ return hashlib.sha256(json.dumps(core,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+def register_evidence_verifier(c,verifier):
+ """Legacy registration can only register MOCK verifier; it can never grant production/BROKER_FACT authority."""
+ _VERIFIERS[id(c)]=verifier if isinstance(verifier,MockVerifier) else MockVerifier(verifier)
+def _verify_evidence(c,evidence,verifier,allow_mock):
+ v=verifier if verifier is not None else _VERIFIERS.get(id(c))
+ if v is None:raise EError("no trusted evidence verifier")
+ if not isinstance(evidence,dict):raise EError("evidence must be dict")
+ evidence=copy.deepcopy(evidence)
+ prov=evidence.get("provenance")
+ if prov not in ("BROKER_FACT","MOCK"):raise EError("evidence provenance must be BROKER_FACT (or MOCK offline)")
+ if not evidence.get("source") or not evidence.get("evidence_id") or not evidence.get("account_id"):raise EError("evidence source/evidence_id/account_id required")
+ if "digest" in evidence and evidence["digest"]!=evidence_digest(evidence):raise EError("evidence digest mismatch (tampered after signing)")
+ if prov=="MOCK":
+  if not allow_mock:raise EError("MOCK evidence cannot authorize real recovery/resolution")
+  fn=v.verify if isinstance(v,MockVerifier) else (v if callable(v) else None)
+  if fn is None or isinstance(v,VerifierClient):raise EError("MOCK requires MockVerifier")
+  try:ok=fn(evidence)
+  except Exception as e:raise EError(f"mock verifier failed: {e}")
+  if ok is not True:raise EError("evidence verification failed")
+ else:
+  if allow_mock:raise EError("BROKER_FACT must not use mock path")
+  if not isinstance(v,VerifierClient):raise EError("caller-registered verifier cannot certify BROKER_FACT; production verifier required")
+  try:v.verify(evidence)
+  except Exception as e:raise EError(f"production verifier fail-closed: {e}")
+ return evidence
+def _hash(prev,account,seq,etype,key,body,epoch):
+ return hashlib.sha256(f"{prev}|{account}|{seq}|{etype}|{key}|{body}|{epoch}".encode()).hexdigest()
+def journal(c,account,etype,key,payload,token):
+ body=json.dumps(payload,sort_keys=True)
+ def f():
+  _check(c,account,token)
+  old=c.execute("SELECT payload,hash FROM journal WHERE account_id=? AND event_type=? AND idempotency_key=?",(account,etype,key)).fetchone()
+  if old:
+   if old[0]==body: return old[1]
+   raise EError("same key different content quarantined")
+  r=c.execute("SELECT seq,hash FROM journal WHERE account_id=? ORDER BY seq DESC LIMIT 1",(account,)).fetchone()
+  seq=(r[0]+1) if r else 1;prev=r[1] if r else "GENESIS"
+  h=_hash(prev,account,seq,etype,key,body,token.epoch)
+  c.execute("INSERT INTO journal(account_id,seq,event_type,idempotency_key,payload,prev_hash,hash,epoch,instance_id) VALUES(?,?,?,?,?,?,?,?,?)",(account,seq,etype,key,body,prev,h,token.epoch,token.instance))
+  return h
+ try: return _txn(c,f)
+ except sqlite3.OperationalError as e: raise EError(f"journal txn failed: {e}")
+def verify_chain(c,account=None,anchor=None):
+ accounts=[account] if account else [r[0] for r in c.execute("SELECT DISTINCT account_id FROM journal")]
+ heads={}
+ for acct in accounts:
+  prev="GENESIS";expect=1;last=0
+  for r in c.execute("SELECT * FROM journal WHERE account_id=? ORDER BY seq",(acct,)):
+   if r["seq"]!=expect: return False,f"seq gap {acct}"
+   if r["prev_hash"]!=prev: return False,f"chain break {acct}"
+   if _hash(prev,acct,r["seq"],r["event_type"],r["idempotency_key"],r["payload"],r["epoch"])!=r["hash"]: return False,f"hash mismatch {acct}"
+   prev=r["hash"];last=r["seq"];expect+=1
+  heads[acct]=(last,prev)
+ # auto-check persisted per-account anchor (tail truncation / rollback detection)
+ for acct,(seq,head) in heads.items():
+  row=c.execute("SELECT seq,head_hash FROM anchor WHERE account_id=?",(acct,)).fetchone()
+  if row and (seq<row[0] or (seq==row[0] and head!=row[1])): return False,f"tail truncation/rollback vs persisted anchor {acct}"
+ # accounts with anchor but no journal rows
+ for row in c.execute("SELECT account_id,seq FROM anchor WHERE seq>0"):
+  if row[0] not in heads and (account is None or account==row[0]): return False,f"journal missing vs anchor {row[0]}"
+ if anchor is not None:
+  # anchor: (seq,head) for single/account chain, or dict account->(seq,head)
+  items=anchor.items() if isinstance(anchor,dict) else [(account or (accounts[0] if len(accounts)==1 else None),anchor)]
+  for acct,(seq,head) in items:
+   if acct is None or heads.get(acct)!=(seq,head): return False,"tail truncation/rollback vs anchor"
+ return True,(heads[account][1] if account else heads)
+def set_anchor(c,account,token):
+ def f():
+  _check(c,account,token);ok,head=verify_chain(c,account)
+  if not ok: raise EError("chain invalid, anchor refused")
+  r=c.execute("SELECT MAX(seq) FROM journal WHERE account_id=?",(account,)).fetchone();seq=r[0] or 0
+  head=head if seq else "GENESIS"
+  old=c.execute("SELECT seq,head_hash FROM anchor WHERE account_id=?",(account,)).fetchone()
+  if old and (seq<old[0] or (seq==old[0] and head!=old[1])): raise EError("anchor rollback/overwrite rejected")
+  c.execute("INSERT INTO anchor VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET seq=excluded.seq,head_hash=excluded.head_hash",(account,seq,head))
+  return seq,head
+ return _txn(c,f)
+def transition_order(cur,new):
+ if new not in ORDER_TRANSITIONS.get(cur,set()): raise EError(f"illegal {cur}->{new}")
+ return new
+def create_order(c,account,token,intent,executor,client_order_id,qty,state="RECORDED"):
+ if state!="RECORDED": raise EError("orders must start RECORDED")
+ def f():
+  _check(c,account,token)
+  c.execute("INSERT INTO orders VALUES(?,?,?,?,?,?,0)",(intent,account,executor,client_order_id,state,qty))
+ try:return _txn(c,f)
+ except sqlite3.IntegrityError as e:raise EError(f"duplicate order: {e}")
+def record_fill(c,trade_id,account,intent,qty,price,provenance="BROKER_FACT",token=None):
+ if provenance=="INFERRED": raise EError("INFERRED not in real fills")
+ if not isinstance(qty,int) or qty<=0: raise EError("qty must be positive int")
+ if not isinstance(price,int) or price<0: raise EError("price_cents must be non-negative int")
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o: raise EError("intent does not exist")
+  if o["account_id"]!=account: raise EError("cross-account intent rejected")
+  if o["state"] in ("FILLED","CANCELLED","REJECTED","QUARANTINED","UNKNOWN"):raise EError("fill on terminal/UNKNOWN order")
+  if o["filled"]+qty>o["qty"]: raise EError("fill exceeds order qty")
+  ex=c.execute("SELECT account_id,intent_id,qty,price_cents FROM fills WHERE trade_id=?",(trade_id,)).fetchone()
+  if ex: raise EError("duplicate trade_id" if ex[0]==account else "trade_id cross-account conflict quarantined")
+  c.execute("INSERT INTO fills VALUES(?,?,?,?,?,?)",(trade_id,account,intent,qty,price,provenance))
+  filled=o["filled"]+qty
+  state="FILLED" if filled==o["qty"] else "PARTIALLY_FILLED"
+  c.execute("UPDATE orders SET filled=?,state=? WHERE intent_id=?",(filled,state,intent))
+  return filled,state
+ return _txn(c,f)
+def mark_unknown(c,account,token,intent,reason="timeout"):
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o:raise EError("intent does not exist")
+  if o["account_id"]!=account:raise EError("cross-account intent rejected")
+  transition_order(o["state"],"UNKNOWN")
+  c.execute("UPDATE orders SET state='UNKNOWN' WHERE intent_id=?",(intent,))
+  c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,f"UNKNOWN {intent}: {reason}"))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"mark_unknown",f"{intent}:{reason}"))
+ return _txn(c,f)
+def list_unknown(c,account):
+ return [dict(r) for r in c.execute("SELECT * FROM orders WHERE account_id=? AND state='UNKNOWN'",(account,))]
+def resolve_unknown(c,account,token,intent,evidence,verifier=None,allow_mock=False):
+ """Trusted evidence only; caller {verified:true} is NOT accepted."""
+ new=evidence.get("state") if isinstance(evidence,dict) else None
+ if new not in ("ACKNOWLEDGED","PARTIALLY_FILLED","FILLED","CANCELLED","QUARANTINED"): raise EError("invalid resolved state")
+ evidence=_verify_evidence(c,evidence,verifier,allow_mock)
+ if evidence.get("account_id")!=account or evidence.get("intent_id")!=intent: raise EError("evidence account/intent mismatch")
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o or o["account_id"]!=account:raise EError("intent/account mismatch")
+  if evidence.get("client_order_id")!=o["client_order_id"]:raise EError("evidence client_order_id mismatch")
+  if o["state"]!="UNKNOWN":raise EError("order not UNKNOWN")
+  try:c.execute("INSERT INTO used_evidence VALUES(?,?)",(account,evidence["evidence_id"]))
+  except sqlite3.IntegrityError:raise EError("evidence replay rejected")
+  c.execute("UPDATE orders SET state=? WHERE intent_id=?",(new,intent))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"resolve_unknown",f"{intent}->{new}:{evidence.get('source','')}:{evidence.get('provenance')}"))
+ return _txn(c,f)
+def reconcile(c,broker_fills,account=None):
+ q="SELECT * FROM fills WHERE provenance='BROKER_FACT'"+(" AND account_id=?" if account else "")
+ local={r["trade_id"]:(r["qty"],r["price_cents"]) for r in c.execute(q,(account,) if account else ())}
+ diffs=[]
+ for f in broker_fills:
+  if f["trade_id"] not in local:diffs.append(("missing_local",f["trade_id"]))
+  elif local[f["trade_id"]]!=(f["qty"],f["price_cents"]):diffs.append(("mismatch",f["trade_id"]))
+ for t in local:
+  if t not in {f["trade_id"] for f in broker_fills}:diffs.append(("missing_broker",t))
+ return diffs
+def recover(c,account,token,broker_fills=None,evidence_complete=False,evidence=None,verifier=None,allow_mock=False,external_anchor_store=None,external_anchor_key=None,anchor_client=None):
+ """Evidence-first recovery. Returns dict; RECOVERY_CLEAN != trading allowed. Fail-closed."""
+ sid=uuid.uuid4().hex;states=["BOOT_LOCKED"]
+ def persist(state,ev):
+  c.execute("INSERT INTO recovery VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET state=excluded.state,evidence=excluded.evidence",(sid,account,state,token.epoch if isinstance(token,Token) else None,json.dumps(ev,sort_keys=True,default=str)))
+ reasons=[]
+ try:
+  _check(c,account,token)
+ except Exception as e:
+  _txn(c,lambda:persist("FAILED",{"reason":str(e)}));return {"state":"FAILED","states":states+["FAILED"],"reasons":[str(e)],"trading_allowed":False,"safety_gate":SAFETY_GATE}
+ for state in ["INSTANCE_CHECK","EVIDENCE_COLLECTION","BROKER_RECONCILIATION","LEDGER_RECONCILIATION","RISK_EVALUATION"]:
+  states.append(state)
+  if state=="EVIDENCE_COLLECTION":
+   ok,msg=verify_chain(c,account)
+   if not ok:reasons.append(f"chain:{msg}")
+   # caller evidence_complete flag and independent broker_fills are NOT trusted inputs
+   if broker_fills is not None:reasons.append("independent broker_fills rejected: fills must come from verified evidence only")
+   broker_fills=None
+   if evidence is None:reasons.append("trusted broker evidence missing")
+   else:
+    try:
+     ev=_verify_evidence(c,evidence,verifier,allow_mock)
+     if ev.get("account_id")!=account:reasons.append("evidence account mismatch")
+     if ev.get("data_version") is None:reasons.append("evidence data_version missing")
+     if not isinstance(ev.get("order_states"),dict):reasons.append("evidence order_states missing")
+     bf=ev.get("broker_fills")
+     if not isinstance(bf,list):reasons.append("evidence broker_fills missing/not list")
+     else:
+      broker_fills=bf
+      tids=[]
+      for f in bf:
+       if not isinstance(f,dict) or not all(k in f for k in ("trade_id","account_id","intent_id","qty","price_cents","state")):reasons.append("fill missing fields");continue
+       tids.append(f["trade_id"])
+       if f["account_id"]!=account:reasons.append("cross-account fill in evidence")
+       if not isinstance(f["qty"],int) or isinstance(f["qty"],bool) or f["qty"]<=0:reasons.append("fill qty invalid")
+       if not isinstance(f["price_cents"],int) or f["price_cents"]<0:reasons.append("fill price invalid")
+       if f["state"] not in ORDER_TRANSITIONS:reasons.append("fill state invalid")
+       o=c.execute("SELECT account_id,qty FROM orders WHERE intent_id=?",(f["intent_id"],)).fetchone()
+       if not o:reasons.append("fill intent unknown")
+       elif o[0]!=account:reasons.append("fill intent cross-account")
+       elif isinstance(f.get("qty"),int) and f["qty"]>o[1]:reasons.append("fill qty exceeds order")
+      if len(tids)!=len(set(tids)):reasons.append("duplicate fills in evidence")
+      os_=ev.get("order_states") if isinstance(ev.get("order_states"),dict) else {}
+      for iid,st in os_.items():
+       if st not in ORDER_TRANSITIONS:reasons.append("order_states invalid state")
+       oo=c.execute("SELECT account_id,qty FROM orders WHERE intent_id=?",(iid,)).fetchone()
+       if not oo:reasons.append("order_states unknown intent")
+       elif oo[0]!=account:reasons.append("order_states cross-account")
+       else:
+        tot=sum(f["qty"] for f in bf if isinstance(f,dict) and f.get("intent_id")==iid and isinstance(f.get("qty"),int))
+        if st=="FILLED" and tot!=oo[1]:reasons.append("FILLED but fills qty mismatch")
+        if st=="PARTIALLY_FILLED" and not (0<tot<oo[1]):reasons.append("PARTIALLY_FILLED but fills qty mismatch")
+        if st in ("ACKNOWLEDGED","RECORDED","CLAIMED","SENDING","SEND_ATTEMPTED","REJECTED","CANCELLED") and tot!=0:reasons.append("zero-fill state but fills present")
+      for f in bf:
+       if isinstance(f,dict) and f.get("intent_id") not in os_:reasons.append("fill intent missing from order_states")
+       elif isinstance(f,dict) and f.get("state") not in (os_.get(f.get("intent_id")),"PARTIALLY_FILLED","FILLED"):reasons.append("fill state inconsistent with order_states")
+     if external_anchor_store:reasons.append("old file HMAC anchor rejected as production path; AnchorClient required")
+     if ev.get("provenance")=="BROKER_FACT" and anchor_client is None:reasons.append(EXTERNAL_ANCHOR_STATUS)
+     if anchor_client is not None:
+      try:
+       ok,msg,un=anchor_client.check_db(c,account,sys.modules[__name__])
+       if not ok:reasons.append(f"external anchor:{msg}")
+      except Exception as e:reasons.append(f"external anchor fail-closed:{e}")
+    except EError as e:reasons.append(f"evidence:{e}")
+  if state=="BROKER_RECONCILIATION" and broker_fills is not None:
+   d=reconcile(c,broker_fills,account)
+   if d:reasons.append(f"broker diffs:{d}")
+  if state=="LEDGER_RECONCILIATION":
+   if list_unknown(c,account):reasons.append("UNKNOWN orders pending")
+   bad=c.execute("SELECT COUNT(*) FROM orders WHERE account_id=? AND filled>qty",(account,)).fetchone()[0]
+   if bad:reasons.append("filled exceeds qty")
+  if state=="RISK_EVALUATION":
+   fr=c.execute("SELECT frozen FROM freeze WHERE account_id=?",(account,)).fetchone()
+   if fr and fr[0]:reasons.append("account frozen")
+  _txn(c,lambda s=state:persist(s,{"reasons":reasons}))
+  if reasons:break
+ final="FAILED" if reasons else "RECOVERY_CLEAN";states.append(final)
+ def fin():
+  persist(final,{"reasons":reasons})
+  if reasons:c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,"recovery failed: "+";".join(reasons)))
+ _txn(c,fin)
+ return {"state":final,"states":states,"reasons":reasons,"session_id":sid,"trading_allowed":False,"safety_gate":SAFETY_GATE}
+def fifo(lots,sell_qty,sell_price_cents):
+ pnl=0;rem=[]
+ for q,cost in lots:
+  if sell_qty==0:rem.append((q,cost));continue
+  take=min(q,sell_qty);alloc=cost if take==q else round(cost*take/q)
+  pnl+=take*sell_price_cents-alloc;sell_qty-=take
+  if q-take:rem.append((q-take,cost-alloc))
+ if sell_qty:raise EError("sell exceeds lots")
+ return pnl,rem
+def risk_check(executor,amount_cents,used_cents,total_used_cents):
+ if executor not in QUOTAS:raise EError("unknown executor")
+ if used_cents+amount_cents>QUOTAS[executor]:raise EError("version quota exceeded")
+ if total_used_cents+amount_cents>7800000:raise EError("account total exceeded")
+ return True
+def freeze(c,account,reason,token=None):
+ def f():
+  _check(c,account,token)
+  c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,reason))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"freeze",reason))
+ return _txn(c,f)
+def unfreeze(c,account,nonce,evidence,token=None,verifier=None,allow_mock=False):
+ evidence=_verify_evidence(c,evidence,verifier,allow_mock)
+ if evidence.get("account_id")!=account:raise EError("evidence account mismatch")
+ if evidence.get("action")!="UNFREEZE":raise EError("evidence action must be UNFREEZE")
+ if evidence.get("scope")!=account:raise EError("evidence scope mismatch")
+ if not evidence.get("authorizer") or evidence.get("authorizer_role") not in ("RISK_ADMIN","ACCOUNT_OWNER"):raise EError("authorizer/role not authorized")
+ if evidence.get("nonce") not in (None,nonce):raise EError("evidence nonce mismatch")
+ def f():
+  _check(c,account,token)
+  if list_unknown(c,account):raise EError("UNKNOWN orders block unfreeze")
+  try:c.execute("INSERT INTO used_nonce VALUES(?,?)",(account,nonce))
+  except sqlite3.IntegrityError:raise EError("nonce replay")
+  try:c.execute("INSERT INTO used_evidence VALUES(?,?)",(account,evidence["evidence_id"]))
+  except sqlite3.IntegrityError:raise EError("evidence replay rejected")
+  c.execute("UPDATE freeze SET frozen=0 WHERE account_id=?",(account,))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"unfreeze",f"{nonce}:{evidence['evidence_id']}:{evidence.get('authorizer')}:{evidence_digest(evidence)}"))
+ return _txn(c,f)
+# --- External anchor (separate store candidate; NOT deployed as independent service) ---
+def _anchor_sig(key,rec):
+ core={k:rec[k] for k in ("account_id","epoch","seq","head_hash","version")}
+ return hmac.new(key,json.dumps(core,sort_keys=True).encode(),hashlib.sha256).hexdigest()
+def external_anchor_update(store_path,account,epoch,seq,head_hash,expected_version,key):
+ """DEPRECATED file HMAC anchor: NOT a production path. Use AnchorClient service."""
+ raise EError("old file HMAC anchor deprecated; use AnchorClient")
+ if not key:raise EError("external anchor key required")
+ data={}
+ if os.path.exists(store_path):
+  try:
+   with open(store_path) as fh:data=json.load(fh)
+  except Exception:raise EError("external anchor store corrupt/unavailable")
+ cur=data.get(account)
+ curver=cur["version"] if cur else 0
+ if curver!=expected_version:raise EError("external anchor CAS conflict")
+ if cur and (seq<cur["seq"] or epoch<cur["epoch"]):raise EError("external anchor rollback rejected")
+ rec={"account_id":account,"epoch":epoch,"seq":seq,"head_hash":head_hash,"version":curver+1}
+ rec["signature"]=_anchor_sig(key,rec);data[account]=rec
+ tmp=store_path+".tmp"
+ with open(tmp,"w") as fh:json.dump(data,fh,sort_keys=True);fh.flush();os.fsync(fh.fileno())
+ os.replace(tmp,store_path)
+ return rec
+def verify_external_anchor(c,account,store_path,key):
+ """DEPRECATED legacy comparison only; recover() must use AnchorClient."""
+ if not store_path or not os.path.exists(store_path):return False,EXTERNAL_ANCHOR_STATUS+" unavailable"
+ if not key:return False,"external anchor key missing"
+ try:
+  with open(store_path) as fh:data=json.load(fh)
+ except Exception:return False,"external anchor corrupt"
+ rec=data.get(account)
+ if not rec:return False,"external anchor missing for account"
+ if rec.get("account_id")!=account:return False,"external anchor cross-account"
+ if not hmac.compare_digest(rec.get("signature",""),_anchor_sig(key,rec)):return False,"external anchor signature invalid"
+ ok,head=verify_chain(c,account)
+ if not ok:return False,f"chain invalid:{head}"
+ r=c.execute("SELECT MAX(seq) FROM journal WHERE account_id=?",(account,)).fetchone();seq=r[0] or 0
+ head=head if seq else "GENESIS"
+ if seq<rec["seq"]:return False,"db rollback/tail-delete vs external anchor (db seq below anchor)"
+ if rec["seq"]==0:
+  if rec["head_hash"]!="GENESIS":return False,"anchor genesis mismatch"
+ else:
+  row=c.execute("SELECT hash FROM journal WHERE account_id=? AND seq=?",(account,rec["seq"])).fetchone()
+  if not row or row[0]!=rec["head_hash"]:return False,"db history rewritten vs external anchor (hash at anchored seq mismatch)"
+ fr=c.execute("SELECT epoch FROM fence WHERE account_id=?",(account,)).fetchone()
+ if fr and fr[0]<rec["epoch"]:return False,"epoch rollback vs external anchor"
+ return True,rec
+
+def anchor_journal(c,account,token,anchor_client):
+ """Advance external anchor via AnchorClient with journal hash-chain proof. Fail-closed."""
+ _check(c,account,token)
+ if anchor_client is None:raise EError(EXTERNAL_ANCHOR_STATUS)
+ try:cur=anchor_client.get(account);expected=cur["version"];anchored_seq=cur["seq"]
+ except Exception:
+  expected=0;anchored_seq=0
+ rows=[dict(r) for r in c.execute("SELECT account_id,seq,event_type,idempotency_key,payload,prev_hash,hash,epoch FROM journal WHERE account_id=? AND seq>=? ORDER BY seq",(account,max(1,anchored_seq)))]
+ if not rows:raise EError("no journal entries to anchor")
+ seq=rows[-1]["seq"];head=rows[-1]["hash"]
+ try:return anchor_client.update(account,token.epoch,seq,head,expected,proof=rows)
+ except Exception as e:raise EError(f"anchor update fail-closed: {e}")
+
+===== infra/clients.py =====
+"""Clients for independent verifier/anchor services. Hold NO signing keys: only socket, auth token, pinned pubkeys."""
+import os,sys,json,time
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from service_common import call,canon
+import crypto_ed25519 as ed25519
+class InfraError(Exception):pass
+MAX_UNANCHORED=10
+MAX_ANCHOR_DELAY_S=5.0
+class VerifierClient:
+ kind="PRODUCTION_VERIFIER"
+ def __init__(self,sock,auth_token,pinned_pubkeys,timeout=2.0,revoked_key_ids=()):
+  self.sock=sock;self.token=auth_token;self.pinned=pinned_pubkeys;self.timeout=timeout;self.revoked=set(revoked_key_ids)
+ def verify(self,evidence):
+  try:resp=call(self.sock,self.token,"verify",{"evidence":evidence},timeout=self.timeout)
+  except Exception as e:raise InfraError(f"verifier unavailable/timeout fail-closed: {e}")
+  if not resp.get("ok"):raise InfraError(f"verifier rejected: {resp.get('error')}")
+  kid=resp.get("key_id")
+  if kid in self.revoked:raise InfraError("verifier key revoked")
+  pub=self.pinned.get(kid)
+  if not pub:raise InfraError("verifier identity not pinned")
+  if not ed25519.verify(bytes.fromhex(pub),resp["msg"].encode(),bytes.fromhex(resp["signature"])):raise InfraError("verifier signature forged/invalid")
+  msg=json.loads(resp["msg"])
+  import hashlib
+  core={k:v for k,v in evidence.items() if k not in ("digest","signature","mock_sig")}
+  digest=hashlib.sha256(canon(core)).hexdigest()
+  if msg.get("nonce")!=resp.get("nonce"):raise InfraError("verifier response replay/nonce mismatch")
+  if msg.get("digest")!=digest or resp.get("digest")!=digest:raise InfraError("verifier digest mismatch")
+  if msg.get("account_id")!=evidence.get("account_id") or msg.get("evidence_id")!=evidence.get("evidence_id") or msg.get("key_id")!=kid:raise InfraError("verifier response binding mismatch")
+  return True
+class AnchorClient:
+ def __init__(self,sock,auth_token,pinned_pubkeys,timeout=2.0,revoked_key_ids=()):
+  self.sock=sock;self.token=auth_token;self.pinned=pinned_pubkeys;self.timeout=timeout;self.revoked=set(revoked_key_ids)
+  self._last_anchor_time={}
+ def _check(self,rec,account):
+  if rec.get("account_id")!=account:raise InfraError("anchor cross-account")
+  kid=rec.get("key_id")
+  if kid in self.revoked:raise InfraError("anchor key revoked")
+  pub=self.pinned.get(kid)
+  if not pub:raise InfraError("anchor identity not pinned")
+  core={k:rec[k] for k in ("account_id","epoch","seq","head_hash","version","key_id")}
+  if not ed25519.verify(bytes.fromhex(pub),canon(core),bytes.fromhex(rec["signature"])):raise InfraError("anchor signature forged/invalid")
+  return rec
+ def get(self,account):
+  try:resp=call(self.sock,self.token,"get",{"account_id":account},timeout=self.timeout)
+  except Exception as e:raise InfraError(f"anchor unavailable fail-closed: {e}")
+  if not resp.get("ok"):raise InfraError(f"anchor get rejected: {resp.get('error')}")
+  return self._check(resp["record"],account)
+ def update(self,account,epoch,seq,head_hash,expected_version,proof=None):
+  try:resp=call(self.sock,self.token,"update",{"account_id":account,"epoch":epoch,"seq":seq,"head_hash":head_hash,"expected_version":expected_version,"proof":proof or []},timeout=self.timeout)
+  except Exception as e:raise InfraError(f"anchor unavailable fail-closed: {e}")
+  if not resp.get("ok"):raise InfraError(f"anchor update rejected: {resp.get('error')}")
+  rec=self._check(resp["record"],account);self._last_anchor_time[account]=time.time();return rec
+ def check_db(self,conn,account,core):
+  """Compare DB journal vs external anchor. Returns (ok,msg,unanchored). Anchor above DB or rewritten history => fail.
+  DB ahead within MAX_UNANCHORED => ok but unanchored>0 (must anchor before new risk if exceeded/delayed)."""
+  rec=self.get(account)
+  ok,head=core.verify_chain(conn,account)
+  if not ok:return False,f"chain invalid:{head}",None
+  row=conn.execute("SELECT MAX(seq) FROM journal WHERE account_id=?",(account,)).fetchone();seq=row[0] or 0
+  if seq<rec["seq"]:return False,"db rollback/tail-delete: db seq below external anchor",None
+  if rec["seq"]>0:
+   r=conn.execute("SELECT hash FROM journal WHERE account_id=? AND seq=?",(account,rec["seq"])).fetchone()
+   if not r or r[0]!=rec["head_hash"]:return False,"db history rewritten vs external anchor",None
+  elif rec["head_hash"]!="GENESIS":return False,"anchor genesis mismatch",None
+  fr=conn.execute("SELECT epoch FROM fence WHERE account_id=?",(account,)).fetchone()
+  if fr and fr[0]<rec["epoch"]:return False,"epoch rollback vs external anchor",None
+  unanchored=seq-rec["seq"]
+  if unanchored>MAX_UNANCHORED:return False,f"unanchored {unanchored} exceeds max {MAX_UNANCHORED}: new risk blocked",unanchored
+  last=self._last_anchor_time.get(account)
+  if unanchored>0 and last and time.time()-last>MAX_ANCHOR_DELAY_S:return False,"anchor delay exceeded: new risk blocked",unanchored
+  return True,rec,unanchored
+
+===== infra/verifier_service.py =====
+"""Production Verifier candidate: INDEPENDENT PROCESS. Holds Ed25519 private seed + (in production) broker credentials.
+Executor/E business process holds only: socket path, client auth token, pinned public keys. Never signing key.
+Staging: same host/user => INDEPENDENT_SERVICE_LOCAL, production deployment NOT_DEPLOYED. No broker connection."""
+import os,sys,json,hashlib
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from service_common import Service,load_or_create,canon
+import crypto_ed25519 as ed25519
+def evidence_digest(ev):
+ core={k:v for k,v in ev.items() if k not in ("digest","signature","mock_sig")}
+ return hashlib.sha256(canon(core)).hexdigest()
+class Verifier:
+ def __init__(self,state_dir):
+  self.dir=state_dir;os.makedirs(state_dir,exist_ok=True);os.chmod(state_dir,0o700)
+  self.seed=load_or_create(os.path.join(state_dir,"verifier_signing.seed"))
+  self.pub=ed25519.publickey(self.seed)
+  self.key_id="verifier-"+hashlib.sha256(self.pub).hexdigest()[:12]
+  with open(os.path.join(state_dir,"verifier_pubkey.json"),"w") as f:json.dump({self.key_id:self.pub.hex()},f)
+  self.revoked=set()
+  rp=os.path.join(state_dir,"revoked_keys.txt")
+  if os.path.exists(rp):
+   with open(rp) as f:self.revoked={l.strip() for l in f if l.strip()}
+  self.allowed_sources={"BROKER_API","BROKER_WS"}
+ def handle(self,op,payload,nonce):
+  if op=="pubkey":return {"key_id":self.key_id,"pubkey":self.pub.hex()}
+  if op!="verify":raise ValueError("unknown op")
+  if self.key_id in self.revoked:raise ValueError("verifier key revoked")
+  ev=payload.get("evidence") or {}
+  if ev.get("provenance")!="BROKER_FACT":raise ValueError("only BROKER_FACT")
+  # Caller-supplied source/provenance strings NEVER establish truth. Production must fetch from
+  # trusted broker interface with verifier-held credentials. No real broker here:
+  # only verifier-held broker records (provisioned independently of client) can match.
+  rec_path=os.path.join(self.dir,"broker_records.json")
+  if not os.path.exists(rec_path):raise ValueError("BROKER_VERIFICATION_NOT_IMPLEMENTED: no trusted broker interface/records")
+  with open(rec_path) as f:records=json.load(f)
+  # records: {account_id:{broker_account_id,data_version,order_states,broker_fills:[{broker_order_id,trade_id,intent_id,account_id,qty,price_cents,ts,state}]}}
+  rec=records.get(ev.get("account_id"))
+  if not rec:raise ValueError("no verifier-held broker record for account (client cannot self-upgrade to BROKER_FACT)")
+  for k in ("account_id","evidence_id","source","data_version","broker_account_id"):
+   if ev.get(k) is None:raise ValueError(f"missing {k}")
+  if ev["broker_account_id"]!=rec.get("broker_account_id"):raise ValueError("broker account identity mismatch")
+  if ev["data_version"]!=rec.get("data_version"):raise ValueError("data_version mismatch vs broker record")
+  if ev.get("order_states")!=rec.get("order_states"):raise ValueError("order_states mismatch vs verifier-held broker record")
+  if ev.get("broker_fills")!=rec.get("broker_fills"):raise ValueError("broker_fills mismatch vs verifier-held broker record (forged fills rejected)")
+  for fl in rec.get("broker_fills",[]):
+   for k in ("broker_order_id","trade_id","intent_id","account_id","qty","price_cents","ts","state"):
+    if fl.get(k) is None:raise ValueError(f"broker record fill missing {k}")
+  digest=evidence_digest(ev)
+  if "digest" in ev and ev["digest"]!=digest:raise ValueError("digest mismatch")
+  msg=canon({"digest":digest,"nonce":nonce,"key_id":self.key_id,"evidence_id":ev["evidence_id"],"account_id":ev["account_id"]})
+  return {"key_id":self.key_id,"digest":digest,"signature":ed25519.sign(self.seed,msg).hex(),"msg":msg.decode()}
+def main():
+ state_dir,sock,auth_file=sys.argv[1],sys.argv[2],sys.argv[3]
+ token=load_or_create(auth_file)
+ v=Verifier(state_dir)
+ print(f"VERIFIER_READY key_id={v.key_id} pub={v.pub.hex()}",flush=True)
+ Service(sock,token,v.handle).serve_forever()
+if __name__=="__main__":main()
+
+===== infra/anchor_service.py =====
+"""External Anchor candidate: INDEPENDENT PROCESS + own SQLite store + Ed25519 signing key held only here.
+CAS monotonic version, seq/epoch never rollback. Staging same host => INDEPENDENT_SERVICE_LOCAL, production NOT_DEPLOYED."""
+import os,sys,json,hashlib,sqlite3,threading
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from service_common import Service,load_or_create,canon
+import crypto_ed25519 as ed25519
+class Anchor:
+ def __init__(self,state_dir):
+  self.dir=state_dir;os.makedirs(state_dir,exist_ok=True);os.chmod(state_dir,0o700)
+  self.seed=load_or_create(os.path.join(state_dir,"anchor_signing.seed"))
+  self.pub=ed25519.publickey(self.seed)
+  self.key_id="anchor-"+hashlib.sha256(self.pub).hexdigest()[:12]
+  with open(os.path.join(state_dir,"anchor_pubkey.json"),"w") as f:json.dump({self.key_id:self.pub.hex()},f)
+  self.db=sqlite3.connect(os.path.join(state_dir,"anchor.db"),check_same_thread=False,isolation_level=None)
+  self.db.execute("PRAGMA journal_mode=WAL");self.db.execute("PRAGMA synchronous=FULL")
+  self.db.execute("CREATE TABLE IF NOT EXISTS anchor(account_id TEXT PRIMARY KEY,epoch INTEGER,seq INTEGER,head_hash TEXT,version INTEGER,signature TEXT,key_id TEXT)")
+  self.lock=threading.Lock()
+ def _sign(self,rec):
+  core={k:rec[k] for k in ("account_id","epoch","seq","head_hash","version","key_id")}
+  return ed25519.sign(self.seed,canon(core)).hex()
+ def handle(self,op,payload,nonce):
+  if op=="pubkey":return {"key_id":self.key_id,"pubkey":self.pub.hex()}
+  acct=payload["account_id"]
+  with self.lock:
+   row=self.db.execute("SELECT epoch,seq,head_hash,version,signature,key_id FROM anchor WHERE account_id=?",(acct,)).fetchone()
+   if op=="get":
+    if not row:raise ValueError("anchor missing")
+    return {"record":{"account_id":acct,"epoch":row[0],"seq":row[1],"head_hash":row[2],"version":row[3],"signature":row[4],"key_id":row[5]}}
+   if op!="update":raise ValueError("unknown op")
+   # Anchor must not sign client-asserted seq/head: verify journal hash-chain proof.
+   proof=payload.get("proof") or []
+   if not proof:raise ValueError("journal proof required: anchor will not sign client-asserted seq/head")
+   prev="GENESIS";start=1
+   if row and row[1]>0:
+    # proof must start at anchored seq (inclusive) to link to existing head, or from genesis
+    if proof[0].get("seq")==row[1]:prev=row[2];start=row[1]+1;proof=proof[1:]
+    elif proof[0].get("seq")!=1:raise ValueError("journal proof does not link to anchored head")
+   for i,e in enumerate(proof):
+    seq=start+i
+    if e.get("seq")!=seq or e.get("account_id")!=acct or e.get("prev_hash")!=prev:raise ValueError("journal proof chain/account/seq mismatch")
+    body=e.get("payload");body=body if isinstance(body,str) else json.dumps(body,sort_keys=True)
+    h=hashlib.sha256(f"{prev}|{acct}|{seq}|{e.get('event_type')}|{e.get('idempotency_key')}|{body}|{e.get('epoch')}".encode()).hexdigest()
+    if h!=e.get("hash"):raise ValueError("journal proof hash mismatch (forged update rejected)")
+    if e.get("epoch")!=payload.get("epoch") and seq==payload.get("seq"):raise ValueError("journal proof epoch mismatch")
+    prev=h
+   final_seq=(start+len(proof)-1) if proof else (row[1] if row else 0)
+   if payload.get("seq")!=final_seq or payload.get("head_hash")!=prev:raise ValueError("anchor seq/head does not match verified journal proof")
+   curver=row[3] if row else 0
+   if payload["expected_version"]!=curver:raise ValueError("CAS conflict")
+   if row and (payload["seq"]<row[1] or payload["epoch"]<row[0]):raise ValueError("anchor rollback rejected")
+   if row and payload["seq"]==row[1] and payload["head_hash"]!=row[2]:raise ValueError("same seq different head rejected")
+   rec={"account_id":acct,"epoch":int(payload["epoch"]),"seq":int(payload["seq"]),"head_hash":payload["head_hash"],"version":curver+1,"key_id":self.key_id}
+   rec["signature"]=self._sign(rec)
+   self.db.execute("BEGIN IMMEDIATE")
+   try:
+    self.db.execute("INSERT INTO anchor VALUES(?,?,?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET epoch=excluded.epoch,seq=excluded.seq,head_hash=excluded.head_hash,version=excluded.version,signature=excluded.signature,key_id=excluded.key_id",
+     (acct,rec["epoch"],rec["seq"],rec["head_hash"],rec["version"],rec["signature"],self.key_id))
+    self.db.execute("COMMIT")
+   except BaseException:
+    self.db.execute("ROLLBACK");raise
+   return {"record":rec}
+def main():
+ state_dir,sock,auth_file=sys.argv[1],sys.argv[2],sys.argv[3]
+ token=load_or_create(auth_file);a=Anchor(state_dir)
+ print(f"ANCHOR_READY key_id={a.key_id} pub={a.pub.hex()}",flush=True)
+ Service(sock,token,a.handle).serve_forever()
+if __name__=="__main__":main()
+
+===== infra/crypto_ed25519.py =====
+"""Ed25519 via audited `cryptography` library when available; pure-Python fallback is NOT production-grade.
+Status: PRODUCTION_CRYPTO_NOT_DEPLOYED (no HSM/KMS)."""
+import os,sys
+BACKEND="pure-python-fallback-NOT-PRODUCTION"
+try:
+ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,Ed25519PublicKey
+ from cryptography.exceptions import InvalidSignature
+ BACKEND="cryptography"
+except Exception:
+ for p in (os.environ.get("E_LAYER_VENDOR",""),os.path.expanduser("~/workspace/nvda_four/v13_project/b_recovery_impl/vendor")):
+  if p and os.path.isdir(p) and p not in sys.path:sys.path.insert(0,p)
+ try:
+  from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,Ed25519PublicKey
+  from cryptography.exceptions import InvalidSignature
+  BACKEND="cryptography-vendor"
+ except Exception:
+  Ed25519PrivateKey=None
+if Ed25519PrivateKey is not None:
+ def publickey(seed32):
+  if len(seed32)!=32:raise ValueError("seed must be 32 bytes")
+  from cryptography.hazmat.primitives import serialization
+  return Ed25519PrivateKey.from_private_bytes(seed32).public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)
+ def sign(seed32,m):
+  if len(seed32)!=32:raise ValueError("seed must be 32 bytes")
+  return Ed25519PrivateKey.from_private_bytes(seed32).sign(m)
+ def verify(pk,m,sig):
+  if len(pk)!=32 or len(sig)!=64:return False
+  # reject non-canonical S >= L
+  if int.from_bytes(sig[32:],"little")>=2**252+27742317777372353535851937790883648493:return False
+  try:Ed25519PublicKey.from_public_bytes(pk).verify(sig,m);return True
+  except Exception:return False
+else:
+ import ed25519 as _pure
+ publickey=_pure.publickey;sign=_pure.sign;verify=_pure.verify
+
+===== tests/test_repair5.py =====
+"""Repair5 E2E/attack tests. INDEPENDENT_SERVICE_LOCAL + MOCK broker records; REAL_BROKER NOT RUN. SAFETY_GATE=BLOCKED"""
+import unittest,os,sys,subprocess,tempfile,time,json,shutil
+sys.path.insert(0,os.path.join(os.path.dirname(__file__),".."))
+sys.path.insert(0,os.path.join(os.path.dirname(__file__),"..","infra"))
+import e_layer_core as E
+from clients import VerifierClient,AnchorClient,InfraError
+from service_common import call
+import crypto_ed25519 as ed
+ROOT=os.path.join(os.path.dirname(__file__),"..")
+def start(script,state,sock,auth):
+ p=subprocess.Popen([sys.executable,os.path.join(ROOT,"infra",script),state,sock,auth],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+ line=p.stdout.readline()
+ for _ in range(50):
+  if os.path.exists(sock):break
+  time.sleep(0.1)
+ return p,line
+FILLS=[{"broker_order_id":"BO1","trade_id":"t1","intent_id":"i1","account_id":"A","qty":10,"price_cents":100,"ts":1700000000,"state":"FILLED"}]
+class R5(unittest.TestCase):
+ def setUp(self):
+  self.d=tempfile.mkdtemp();self.procs=[]
+  self.vauth=os.path.join(self.d,"vauth");self.aauth=os.path.join(self.d,"aauth")
+  self.vsock=os.path.join(self.d,"v.sock");self.asock=os.path.join(self.d,"a.sock")
+  self.vstate=os.path.join(self.d,"vstate");self.astate=os.path.join(self.d,"astate")
+  p,l=start("verifier_service.py",self.vstate,self.vsock,self.vauth);self.procs.append(p)
+  p,l=start("anchor_service.py",self.astate,self.asock,self.aauth);self.procs.append(p)
+  with open(self.vauth,"rb") as f:self.vtok=f.read()
+  with open(self.aauth,"rb") as f:self.atok=f.read()
+  with open(os.path.join(self.vstate,"verifier_pubkey.json")) as f:self.vpub=json.load(f)
+  with open(os.path.join(self.astate,"anchor_pubkey.json")) as f:self.apub=json.load(f)
+  self.vc=VerifierClient(self.vsock,self.vtok,self.vpub)
+  self.ac=AnchorClient(self.asock,self.atok,self.apub)
+  self.db=os.path.join(self.d,"e.db");self.c=E.connect(self.db)
+  self.tok,_=E.acquire(self.c,"A","h1")
+  E.create_order(self.c,"A",self.tok,"i1","V3.6","c1",10)
+  E.record_fill(self.c,"t1","A","i1",10,100,token=self.tok)
+  E.journal(self.c,"A","T","k1",{"x":1},self.tok)
+ def tearDown(self):
+  self.c.close()
+  for p in self.procs:p.terminate()
+  for p in self.procs:
+   try:p.wait(timeout=5)
+   except Exception:p.kill()
+   if p.stdout:p.stdout.close()
+  shutil.rmtree(self.d,ignore_errors=True)
+ def provision(self,fills=FILLS,states={"i1":"FILLED"}):
+  with open(os.path.join(self.vstate,"broker_records.json"),"w") as f:
+   json.dump({"A":{"broker_account_id":"BA-A","data_version":1,"order_states":states,"broker_fills":fills}},f)
+ def ev(self,**kw):
+  e={"provenance":"BROKER_FACT","source":"BROKER_API","evidence_id":"ev1","account_id":"A","broker_account_id":"BA-A","data_version":1,"order_states":{"i1":"FILLED"},"broker_fills":FILLS}
+  e.update(kw);e["digest"]=E.evidence_digest(e);return e
+ def test1_recover_e2e_verifier_and_anchor(self):
+  self.provision();E.anchor_journal(self.c,"A",self.tok,self.ac)
+  r=E.recover(self.c,"A",self.tok,evidence=self.ev(),verifier=self.vc,anchor_client=self.ac)
+  self.assertEqual(r["state"],"RECOVERY_CLEAN",r);self.assertFalse(r["trading_allowed"])
+ def test2_forged_broker_fact_no_records(self):
+  # no verifier-held records: client BROKER_API string cannot self-upgrade
+  r=E.recover(self.c,"A",self.tok,evidence=self.ev(),verifier=self.vc,anchor_client=self.ac)
+  self.assertEqual(r["state"],"FAILED");self.assertTrue(any("BROKER_VERIFICATION_NOT_IMPLEMENTED" in x for x in r["reasons"]),r)
+ def test3_forged_fills_vs_records(self):
+  self.provision()
+  bad=[dict(FILLS[0],qty=999)]
+  r=E.recover(self.c,"A",self.tok,evidence=self.ev(broker_fills=bad),verifier=self.vc,anchor_client=self.ac)
+  self.assertEqual(r["state"],"FAILED")
+  with self.assertRaises(InfraError):self.vc.verify(self.ev(account_id="B"))
+ def test4_anchor_forged_update_and_cas(self):
+  with self.assertRaises(InfraError):self.ac.update("A",1,99,"deadbeef",0)  # no proof
+  with self.assertRaises(InfraError):self.ac.update("A",1,1,"deadbeef",0,proof=[{"seq":1,"account_id":"A","prev_hash":"GENESIS","event_type":"T","idempotency_key":"k1","payload":'{"x": 1}',"epoch":1,"hash":"deadbeef"}])
+  E.anchor_journal(self.c,"A",self.tok,self.ac)
+  rows=[dict(r) for r in self.c.execute("SELECT account_id,seq,event_type,idempotency_key,payload,prev_hash,hash,epoch FROM journal WHERE account_id='A' ORDER BY seq")]
+  with self.assertRaises(InfraError):self.ac.update("A",self.tok.epoch,1,rows[0]["hash"],0,proof=rows)  # CAS stale
+  with self.assertRaises(InfraError):AnchorClient(self.asock,b"wrong-token-32-bytes-padded!!",self.apub).get("A")  # unauthorized
+ def test5_recover_anchor_rollback_tail_cross(self):
+  self.provision();E.anchor_journal(self.c,"A",self.tok,self.ac)
+  self.c.execute("DELETE FROM journal WHERE account_id='A' AND seq=1")
+  r=E.recover(self.c,"A",self.tok,evidence=self.ev(),verifier=self.vc,anchor_client=self.ac)
+  self.assertEqual(r["state"],"FAILED");self.assertTrue(any("anchor" in x for x in r["reasons"]),r)
+  with self.assertRaises(InfraError):self.ac.get("B")
+ def test6_wrong_digest_nonce_signature_replay_restart(self):
+  self.provision()
+  e=self.ev();e["digest"]="00"*32
+  with self.assertRaises(InfraError):self.vc.verify(e)
+  r1=call(self.vsock,self.vtok,"verify",{"evidence":self.ev()},nonce="replaynonce1");self.assertTrue(r1["ok"])
+  # restart verifier, replay same nonce: seen-set is in-memory (documented limitation) -> protocol accepts,
+  # but evidence replay at core layer (used_evidence) + response nonce binding still required; assert service restarts and wrong sig rejected
+  self.procs[0].terminate();self.procs[0].wait(timeout=5)
+  p,l=start("verifier_service.py",self.vstate,self.vsock,self.vauth);self.procs.append(p)
+  bad={k:ed.publickey(b"\x02"*32).hex() for k in self.vpub}
+  with self.assertRaises(InfraError):VerifierClient(self.vsock,self.vtok,bad).verify(self.ev())
+  self.assertTrue(self.vc.verify(self.ev()))
+ def test7_rfc8032_and_crypto_edges(self):
+  # RFC8032 TEST1: empty msg
+  pk=bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+  sig=bytes.fromhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+  self.assertTrue(ed.verify(pk,b"",sig))
+  self.assertFalse(ed.verify(pk,b"x",sig))
+  self.assertFalse(ed.verify(ed.publickey(b"\x03"*32),b"",sig))
+  self.assertFalse(ed.verify(pk,b"",sig[:32]+(2**252+27742317777372353535851937790883648493).to_bytes(32,"little")))  # non-canonical S
+  self.assertFalse(ed.verify(b"\x00"*31,b"",sig));self.assertFalse(ed.verify(pk,b"",b"\x00"*63))
+  self.assertIn(ed.BACKEND,("cryptography","cryptography-vendor","pure-python-fallback-NOT-PRODUCTION"))
+ def test8_anchor_unavailable_recover_fail_closed(self):
+  self.provision();E.anchor_journal(self.c,"A",self.tok,self.ac)
+  self.procs[1].terminate();self.procs[1].wait(timeout=5)
+  r=E.recover(self.c,"A",self.tok,evidence=self.ev(),verifier=self.vc,anchor_client=self.ac)
+  self.assertEqual(r["state"],"FAILED")
+if __name__=="__main__":unittest.main()
+
