@@ -1,0 +1,409 @@
+===== NVDA_PHASE2_1_INSTALL_ACCEPTANCE.md =====
+# NVDA Phase 2.1 修复与安装状态验收
+时间: 2026-12-27 15:16 UTC / 23:16 Beijing。运行目录: /home/hatch/workspace/NVDA_EXPERIMENT_V1
+备份(修复前): backups/phase2_1_pre_20261227_151427 (源码+四DB/heartbeat/config, SHA见验收日志)
+未重装/未清DB/未重置资金/未改策略参数/未接正式Executor/无券商订单写入。SAFETY_GATE=BLOCKED (四config safety_gate=BLOCKED)。
+
+## 重要事实: 验收开始时四套并不在运行 — FAIL(已修复重启)
+15:14 UTC ps无supervisor/worker/collector; pid文件2832-2838 /proc不存在; heartbeat停在15:04:44 UTC, age约570s。collector.log最后: 15:04:44 ERROR URLError Connection reset by peer。此后进程整体消失(原因未查明, NOT VERIFIED: 可能运行环境回收后台进程)。修复后用 launch/start.sh 重启, 见下。不得再声称"持续运行未中断"。
+
+## 第一部分 检查修复
+1. 04:58收盘退出: 修复前 FAIL — engine.py硬编码北京时间04:58 (冬令时正确, 夏令时美股04:00 BJ收盘后58分钟才触发, 且fresh=False时根本不成交)。修复 PASS(MOCK/LOCAL): 改为 America/New_York 15:58-16:00 ET窗口 (supervisor/market_time.py is_preclose, ZoneInfo自动EST/EDT), reason=PRECLOSE_15:58_ET。
+2. 夏冬令时: 修复前 FAIL — collector硬编码22:30-05:00 BJ (夏令时21:30开盘会以30s间隔漏首小时)。修复 PASS: is_regular_session 09:30-16:00 ET; 冬22:30-05:00 BJ / 夏21:30-04:00 BJ; 非时段sleep封顶到下一09:29:50 ET。节假日/半日市 NOT VERIFIED (未接交易日历)。
+3. latest.json启动竞态: 修复前 PARTIAL — collector tmp+replace原子写, 但worker read_text缺文件/坏JSON抛错且heartbeat不更新。修复 PASS: supervisor/latest_io.py write_json_atomic(唯一tmp+fsync+os.replace), read_latest缺文件返回None, worker写WAITING_LATEST heartbeat等待不崩; heartbeat亦原子写。
+4. 行情陈旧/断线/恢复: PASS(MOCK)+现状证据 — continuity!=OK或market_ts>120s或received>10s则fresh=False禁模拟成交; DISCONNECT分钟只记质量标记不填旧价; MARKET_STALE/RECOVERED事件。注意: 陈旧期间金叉被消费(prev_kd推进), 恢复后须新金叉才买, 不用陈旧信号成交。真实断线恢复 LIVE NOT VERIFIED (休市)。
+5. 测试真执行: python3 -m unittest -v tests.test_phase2_1 tests.test_experiment tests.test_phase2 → 17 tests OK EXIT0 (新5+原12)。原始日志 reports/NVDA_PHASE2_1_TEST_RAW_LOG.txt。分类 MOCK/LOCAL, 非LIVE_MARKET_READ_ONLY, 非REAL_BROKER_ORDER。
+
+## 第二部分 是否安装
+修复代码已写入实际运行目录 PASS。启动脚本 launch/start.sh: cd自身上级(=NVDA_EXPERIMENT_V1)后 nohup python3 supervisor/supervisor.py, supervisor以绝对路径启动collector/worker。
+运行目录 vs 交付ZIP(NVDA_EXPERIMENT_V1_DEPLOYMENT.zip SHA256 d349983a6c6f893e5a79bc292655e14de383dba77e68f8877ac27a21cee86cb6): ZIP是修复前版, 与运行目录不一致(预期, ZIP未更新):
+- supervisor/engine.py run=f518ae5d8fe1b026fe1fd29008359b8b80f9cee20044bcda730af8a6bccee628 zip=f063e0364dc435a89225a28ab419a05fb9e1d928333d326868f77e81a7b47320
+- supervisor/worker.py run=5778b115c4b310a6108204523fc3cf94472dc06ee4697175e0c6bec9a6f3e0fb zip=07bc05e5a19fc2d9aca86199a9a37fa176f7b75e0805a01240d6dfe24096f30c
+- supervisor/market_time.py run=936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c zip=不存在
+- supervisor/latest_io.py run=493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde zip=不存在
+- common_market_data/market_collector.py run=d96ca5bf483f8e86fb049c69d6e9d62e4b39a946a3d3a3e9c06f0c9837305968 zip=45ddddfe62e1103503723c190de56c6d2fc911b2c9dbb714747f6a463c51bd92
+- launch/start.sh run=zip=0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6
+- tests/test_phase2_1.py run=f1618da9245fab4b5686296d023ae367df62a8ddaf696a22794eae4ea62e2175 zip=不存在
+进程加载修复后代码 PASS: 代码mtime 15:14:42-48 UTC, 进程启动15:15:50-51 UTC, cmdline指向运行目录绝对路径。
+ps: 2746 supervisor.py; 2748 market_collector.py; 2749 worker V36; 2750 V361; 2751 V362; 2752 V37A。
+
+## 第三部分 四套运行状态 (2026-12-27T15:16:08Z)
+V36 PID2749 alive heartbeat_age0.4s DB NVDA_EXPERIMENT_V1/V36/db.sqlite 61440B 虚拟资金20000 cash20000 realized0 持仓0 equity20000 sim_orders0 行情STALE_OR_MARKET_CLOSED fresh=False
+V361 PID2750 alive age0.4s DB V361/db.sqlite 61440B 20000/20000/0 持仓0 equity20000 orders0 STALE fresh=False
+V362 PID2751 alive age0.5s DB V362/db.sqlite 61440B 20000/20000/0 持仓0 equity20000 orders0 STALE fresh=False
+V37A PID2752 alive age0.4s DB V37A/db.sqlite 61440B 18000/18000/0 持仓0 equity18000 orders0 STALE fresh=False
+latest.json price141.83 market_ts1798135200(2026-12-24T18:00Z, 12-24收盘陈旧) received_ts持续更新 source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY。休市无新行情, 不伪造LIVE PASS。
+
+## 第四部分 安全
+SAFETY_GATE=BLOCKED PASS (四config); grep supervisor+common_market_data *.py 无 /v1/trade submit_order place_order cancel_order modify_order → NO_ORDER_WRITE_CODE; 未接正式Executor; 仅行情只读+本地模拟。
+
+## 最终回答
+A. Phase2.1是否修复完成? PASS(MOCK/LOCAL) — 04:58/DST/latest竞态/陈旧断线均已修并17测试通过; LIVE未验。
+B. 是否安装到实际运行目录? PASS — 运行目录即修复目录, SHA如上; 交付ZIP仍是修复前版 FAIL(未更新ZIP)。
+C. 四套是否全部运行? 现在PASS (2749-2752 heartbeat<1s); 但验收开始时FAIL(已死约10分钟), 已重启, 中断原因NOT VERIFIED, 持续运行可靠性NOT VERIFIED。
+D. 是否加载修复后代码? PASS — 启动时间晚于代码mtime, cmdline指向运行目录。
+E. 尚未验证: 真实交易时段行情/KDJ/信号/模拟成交 LIVE NOT VERIFIED; 节假日半日市日历; 进程消失原因与长期存活; ZIP重新打包; fee口径2.1 vs回测4.2待确认(未改)。
+
+===== NVDA_EXPERIMENT_V1/supervisor/market_time.py =====
+"""US market clock helpers. America/New_York handles EST/EDT automatically:
+regular session 09:30-16:00 ET = 22:30-05:00 Beijing in winter,
+21:30-04:00 Beijing in summer. Preclose exit window starts 15:58 ET
+(04:58 Beijing winter / 03:58 Beijing summer), never hardcoded Beijing."""
+from datetime import datetime, time as dtime
+from zoneinfo import ZoneInfo
+ET = ZoneInfo("America/New_York")
+def et_datetime(ts):
+    return datetime.fromtimestamp(ts, ET)
+def is_regular_session(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(9, 30) <= dt.time() < dtime(16, 0)
+def is_preclose(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(15, 58) <= dt.time() < dtime(16, 0)
+def seconds_to_session(ts):
+    """Seconds until next weekday 09:29:50 ET (approx, for collector sleep cap)."""
+    dt = et_datetime(ts)
+    for add in range(0, 8):
+        from datetime import timedelta
+        cand = (dt + timedelta(days=add)).replace(hour=9, minute=29, second=50, microsecond=0)
+        if cand.weekday() < 5 and cand.timestamp() > ts:
+            return cand.timestamp() - ts
+    return 3600.0
+
+===== NVDA_EXPERIMENT_V1/supervisor/latest_io.py =====
+"""latest.json / heartbeat IO without startup races.
+Writer: unique tmp file + fsync + atomic os.replace (readers never see partial JSON).
+Reader: missing file (collector not yet written at startup) returns None instead of
+crashing the worker; transient partial/corrupt content is retried briefly."""
+import json, os, time
+from pathlib import Path
+def write_json_atomic(path, obj):
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    with open(tmp, "w") as f:
+        f.write(json.dumps(obj)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+def read_latest(path, retries=5, delay=0.1):
+    path = Path(path)
+    for i in range(retries):
+        try:
+            return json.loads(path.read_text())
+        except FileNotFoundError:
+            return None  # startup race: collector has not published yet; caller waits
+        except (json.JSONDecodeError, OSError):
+            if i == retries - 1:
+                return None
+            time.sleep(delay)
+    return None
+
+===== NVDA_EXPERIMENT_V1/supervisor/engine.py =====
+"""NVDA experiment engine. KDJ formula copied from existing strategy.py kdj_j():
+RSV on latest 9 1m bars incl forming bar, K=2/3K+1/3RSV, D=2/3D+1/3K, J=3K-2D, K=D=50 seed.
+Only kgolden logic retained; old regime/opening/rsi/vwap paths in source were unreachable
+(loop was for method in ("kgolden",)) and are NOT carried into experiment. No broker order code."""
+import json, sqlite3, time, os, sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from market_time import is_preclose
+def kdj(bars):
+    k=d=50.0; j=50.0
+    for i,b in enumerate(bars):
+        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
+        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
+    return k,d,j
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY CHECK(id=1),initial REAL,cash REAL,realized REAL);
+CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY,entry_ts REAL,entry_price REAL,qty INTEGER,jpeak REAL,mfe REAL,mae REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_orders(id TEXT PRIMARY KEY,ts REAL,side TEXT,reason TEXT,signal_price REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_fills(id TEXT PRIMARY KEY,order_id TEXT,ts REAL,side TEXT,price REAL,qty INTEGER,fee REAL,slippage_pct REAL,spread REAL,assumption TEXT);
+CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY,entry_ts REAL,exit_ts REAL,entry_price REAL,exit_price REAL,qty INTEGER,reason TEXT,pnl_net REAL,duration_min REAL,mfe REAL,mae REAL,post_1m REAL,post_3m REAL,post_5m REAL,post_10m REAL,post_15m REAL);
+CREATE TABLE IF NOT EXISTS minute_records(minute TEXT PRIMARY KEY,ts REAL,o REAL,h REAL,l REAL,c REAL,v REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,signal_price REAL,reason TEXT,fill_price REAL,pos_qty INTEGER,pos_cost REAL,realized REAL,unrealized REAL,cash REAL,equity REAL,ret_pct REAL,market_ts REAL,source TEXT,continuity TEXT);
+CREATE TABLE IF NOT EXISTS equity_curve(ts REAL,equity REAL,cash REAL,unrealized REAL);
+CREATE TABLE IF NOT EXISTS signal_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,version TEXT NOT NULL,event_timestamp REAL NOT NULL,market_timestamp REAL,price REAL,k REAL,d REAL,j REAL,event_type TEXT NOT NULL,reason TEXT,simulated_order_id TEXT,simulated_fill_id TEXT);
+CREATE TRIGGER IF NOT EXISTS signal_events_no_update BEFORE UPDATE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signal_events_no_delete BEFORE DELETE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+"""
+class Engine:
+    def __init__(self,root,version):
+        self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+        if not self.db.execute("SELECT 1 FROM account").fetchone():
+            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+        self.db.commit()
+    def get(self,k,default=None):
+        r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+    def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+    def event(self,now,market,price,k,d,j,event_type,reason="",oid=None,fid=None):
+        self.db.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          (self.version,now,market.get("market_ts"),price,k,d,j,event_type,reason,oid,fid))
+    def log(self,msg):
+        with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+    def tick(self,market,now=None):
+        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+        if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+        k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+        if k<=d: wait=False
+        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+        received=float(market.get("received_ts") or market.get("market_ts") or 0)
+        fresh=market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
+        prev_fresh=self.get("prev_fresh")
+        if prev_fresh is not False and not fresh: self.event(now,market,price,k,d,j,"MARKET_STALE",str(market.get("continuity")))
+        elif prev_fresh is False and fresh: self.event(now,market,price,k,d,j,"MARKET_RECOVERED","continuity OK and timestamps fresh")
+        self.set("prev_fresh",fresh)
+        if golden: self.event(now,market,price,k,d,j,"GOLDEN_CROSS","prev K<=D, current K>D")
+        if death: self.event(now,market,price,k,d,j,"DEATH_CROSS","prev K>=D, current K<D")
+        acct=self.db.execute("SELECT * FROM account WHERE id=1").fetchone(); cash,realized=acct["cash"],acct["realized"]
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        signal=""; reason=""; fill_price=None
+        slip=self.cfg["slippage_assumption_pct"]
+        if pos:
+            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+            jpeak=pos["jpeak"]
+            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
+            self.db.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,jpeak,pos["id"]))
+            held=(now-pos["entry_ts"])/60
+            exit_reason=None
+            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
+            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
+            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and price>pos["entry_price"]: exit_reason="J_EARLY_EXIT"
+            elif held>=90: exit_reason="MAX_HOLD_90M"
+            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
+            if exit_reason and fresh:
+                oid=f"{self.version}-SELL-{int(pos['entry_ts'])}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1-slip); pnl=(fill_price-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]
+                    self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",exit_reason,price))
+                    self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],self.cfg["fee_round_trip_usd"],slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                    self.db.execute("UPDATE positions SET status='CLOSED' WHERE id=?",(pos["id"],))
+                    self.db.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae) VALUES(?,?,?,?,?,?,?,?,?,?)",(pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],exit_reason,pnl,held,mfe,mae))
+                    cash+=fill_price*pos["qty"]-self.cfg["fee_round_trip_usd"]; realized+=pnl
+                    self.db.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
+                    wait=True; signal="SELL"; reason=exit_reason
+                    ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+                    self.event(now,market,price,k,d,j,ev,exit_reason,oid,oid+"-F")
+                    if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                        self.set("cooldown_until",now+self.cfg["cooldown_min_after_stop"]*60)
+                    pos=None
+        if not pos and golden and not wait and fresh:
+            if now < (self.get("cooldown_until",0) or 0):
+                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+            else:
+                oid=f"{self.version}-BUY-{int(market.get('market_ts') or now)}-{int(k*1000)}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1+slip); budget=min(self.cfg["budget_usd"],cash); qty=int(budget//fill_price)
+                    if qty>0:
+                        self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY","NEW_GOLDEN_CROSS",price))
+                        self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,0,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                        self.db.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status) VALUES(?,?,?,?,0,0,'OPEN')",(now,fill_price,qty,j if j>=90 else None))
+                        cash-=fill_price*qty; self.db.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+                        signal="BUY"; reason="NEW_GOLDEN_CROSS"
+                        self.event(now,market,price,k,d,j,"BUY_SIGNAL",reason,oid,None)
+                        self.event(now,market,fill_price,k,d,j,"BUY_SIM_FILL",reason,oid,oid+"-F")
+        elif golden and not signal: signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else ("stale_or_discontinuous_market" if not fresh else "position_open")
+        self.set("prev_kd",[k,d]); self.set("wait_reset",wait)
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        unreal=((price-pos["entry_price"])*pos["qty"]) if pos else 0.0
+        equity=cash+((price*pos["qty"]) if pos else 0)
+        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600)); b=bars[-1]
+        cols=[r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")]
+        vals=(minute,now,b["o"],b["h"],b["l"],b["c"],b.get("v",0),k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/self.cfg["budget_usd"]-1)*100,market.get("market_ts"),market.get("source"),market.get("continuity"))
+        if "received_ts" in cols: vals=vals+(received,market.get("data_quality") or market.get("continuity"))
+        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
+        updates=",".join(f"{c}=excluded.{c}" for c in cols[1:len(vals)])
+        # One row per natural minute (PK); within-minute refresh only forward in time, never backward overwrite.
+        self.db.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
+        # post-trade marks
+        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
+            self.db.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+        if self.get("last_equity_minute")!=minute:
+            self.db.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal)); self.set("last_equity_minute",minute)
+        self.db.commit()
+        return {"ok":True,"k":k,"d":d,"j":j,"golden":golden,"signal":signal,"reason":reason,"fresh":fresh,"equity":equity,"pos_qty":pos["qty"] if pos else 0}
+
+===== NVDA_EXPERIMENT_V1/supervisor/worker.py =====
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from engine import Engine
+from latest_io import read_latest, write_json_atomic
+root=Path(__file__).resolve().parent.parent; version=sys.argv[1]
+eng=Engine(root,version); eng.log(f"START pid={os.getpid()}")
+while True:
+    try:
+        m=read_latest(root/"common_market_data"/"latest.json")
+        if m is None:
+            # Startup race / collector not yet published: wait, heartbeat alive, no fills.
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":{"ok":False,"reason":"waiting_latest_json","fresh":False,"pos_qty":0},"market_ts":None,"continuity":"WAITING_LATEST"})
+        else:
+            r=eng.tick(m)
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":r,"market_ts":m.get("market_ts"),"continuity":m.get("continuity")})
+            if r.get("signal"): eng.log(str(r))
+    except Exception as e:
+        eng.log(f"ERROR {type(e).__name__}: {e}")
+    time.sleep(1)
+
+===== NVDA_EXPERIMENT_V1/common_market_data/market_collector.py =====
+"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints."""
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,"/home/hatch/workspace/custom-connectors/custom.longbridge/bin")
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
+from market_time import is_regular_session, seconds_to_session
+from latest_io import write_json_atomic
+from longbridge import call
+root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+bars=[]; last_ts=0; events=[]
+def _last_snapshot_minute():
+    try:
+        lines=(out/"minute_snapshots.jsonl").read_text().strip().splitlines()
+        for line in reversed(lines):
+            r=json.loads(line)
+            if "minute_key" in r: return int(r["minute_key"])
+            if r.get("received_ts"): return int(float(r["received_ts"])//60)
+    except Exception: pass
+    return None
+last_snapshot_minute=_last_snapshot_minute()
+def snapshot_once(now,record):
+    """Append at most one snapshot per natural (received-time) minute, incl. after restart."""
+    global last_snapshot_minute
+    minute_key=int(now//60)
+    if last_snapshot_minute is not None and minute_key<=last_snapshot_minute: return False
+    record=dict(record); record["minute_key"]=minute_key; record["received_ts"]=now
+    record.setdefault("market_ts",None); record.setdefault("data_quality",record.get("continuity","UNKNOWN"))
+    with open(out/"minute_snapshots.jsonl","a") as f: f.write(json.dumps(record)+"\n"); f.flush(); os.fsync(f.fileno())
+    last_snapshot_minute=minute_key; return True
+def log(m):
+    with open(out/"collector.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {m}\n")
+log(f"START pid={os.getpid()}")
+while True:
+    now=time.time(); in_session=is_regular_session(now)
+    try:
+        r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
+        price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
+        if not bars or int(now)%15<2:
+            cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
+            nb=[]
+            for c in (cr.get("data") or {}).get("candlesticks") or []:
+                nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
+            if nb: bars=nb[-400:]
+        continuity="OK"
+        if mts<last_ts: continuity="TIMESTAMP_BACKWARD"
+        elif now-mts>120: continuity="STALE_OR_MARKET_CLOSED"
+        gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
+        if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+        if bars and price>0 and continuity=="OK":
+            minute=int(mts//60*60)
+            if bars[-1]["ts"]==minute:
+                b=bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price)
+            elif minute>bars[-1]["ts"]:
+                bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":0})
+        data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
+        write_json_atomic(out/"latest.json",data)
+        snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+        last_ts=max(last_ts,mts)
+    except Exception as e:
+        log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
+        events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
+        # Disconnect minute: quality marker only; never fill old price as new market data.
+        snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
+    time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
+
+===== NVDA_EXPERIMENT_V1/tests/test_phase2_1.py =====
+import sys, unittest, time, json, pathlib, shutil, tempfile
+from datetime import datetime, timezone
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent.parent/"supervisor"))
+from engine import Engine
+from market_time import is_preclose, is_regular_session, et_datetime
+from latest_io import read_latest, write_json_atomic
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+def ts(y,mo,d,h,mi):
+    return datetime(y,mo,d,h,mi,tzinfo=timezone.utc).timestamp()
+def rising(price):
+    return [{"ts":0,"o":price-3+i*0.1,"h":price-3+i*0.1+0.05,"l":price-3+i*0.1-0.05,"c":price-3+i*0.1,"v":1000} for i in range(30)]
+class Phase21(unittest.TestCase):
+    def setUp(self):
+        self.tmp=pathlib.Path(tempfile.mkdtemp())
+        for v in ["V36","V361","V362","V37A"]:
+            (self.tmp/v).mkdir(); shutil.copy(ROOT/v/"config.json",self.tmp/v/"config.json")
+    def market(self,price,t,cont="OK"):
+        return {"price":price,"bars":rising(price),"market_ts":t,"received_ts":t,"source":"MOCK","continuity":cont,"data_quality":cont}
+    def test_dst_preclose_winter_summer(self):
+        winter=ts(2026,12,28,20,58)   # 15:58 EST = 04:58 Beijing next day
+        summer=ts(2026,7,1,19,58)     # 15:58 EDT = 03:58 Beijing next day
+        self.assertTrue(is_preclose(winter)); self.assertTrue(is_preclose(summer))
+        self.assertEqual(et_datetime(winter).utcoffset().total_seconds(),-5*3600)
+        self.assertEqual(et_datetime(summer).utcoffset().total_seconds(),-4*3600)
+        # old hardcoded 04:58 Beijing in summer = 16:58 EDT, after close: must NOT be preclose window
+        self.assertFalse(is_preclose(ts(2026,7,1,20,58)))
+        self.assertFalse(is_preclose(ts(2026,12,28,20,57)))
+        self.assertFalse(is_preclose(ts(2026,12,26,20,58)))  # Saturday
+    def test_dst_session_open(self):
+        self.assertTrue(is_regular_session(ts(2026,12,28,14,30)))   # 09:30 EST=22:30 BJ
+        self.assertTrue(is_regular_session(ts(2026,7,1,13,30)))     # 09:30 EDT=21:30 BJ
+        self.assertFalse(is_regular_session(ts(2026,7,1,13,29)))    # 09:29 EDT before open
+    def test_preclose_exit_both_seasons(self):
+        for label,buy_t,exit_t in [("winter",ts(2026,12,28,20,50),ts(2026,12,28,20,58)),
+                                    ("summer",ts(2026,7,1,19,50),ts(2026,7,1,19,58))]:
+            e=Engine(self.tmp,"V36"); e.set("prev_kd",[10,20]); e.db.commit()
+            r=e.tick(self.market(100,buy_t),now=buy_t); self.assertEqual(r["signal"],"BUY",label)
+            r=e.tick(self.market(100.05,exit_t),now=exit_t)
+            self.assertEqual(r["signal"],"SELL",label); self.assertEqual(r["reason"],"PRECLOSE_15:58_ET",label)
+            ev=[x[0] for x in e.db.execute("SELECT event_type FROM signal_events")]
+            self.assertIn("PRECLOSE_EXIT",ev,label)
+            # fresh DB for second season
+            e.db.close(); (self.tmp/"V36"/"db.sqlite").unlink()
+    def test_latest_startup_race(self):
+        p=self.tmp/"latest.json"
+        self.assertIsNone(read_latest(p))            # missing at startup: wait, no crash
+        p.write_text('{"price": 14')                 # partial/corrupt
+        self.assertIsNone(read_latest(p,retries=2,delay=0.01))
+        write_json_atomic(p,{"price":141.83,"market_ts":1})
+        self.assertEqual(read_latest(p)["price"],141.83)
+        self.assertEqual(list(self.tmp.glob("*.tmp.*")),[])  # no tmp litter
+        src=(ROOT/"supervisor"/"worker.py").read_text()
+        self.assertIn("waiting_latest_json",src); self.assertIn("read_latest",src)
+        csrc=(ROOT/"common_market_data"/"market_collector.py").read_text()
+        self.assertIn("write_json_atomic",csrc); self.assertNotIn("latest.json.tmp",csrc)
+        self.assertIn("is_regular_session",csrc); self.assertNotIn("(22,30)",csrc)
+        esrc=(ROOT/"supervisor"/"engine.py").read_text()
+        self.assertIn("is_preclose",esrc); self.assertNotIn("04:58_BJ",esrc)
+    def test_stale_disconnect_no_fill_then_recover(self):
+        e=Engine(self.tmp,"V36"); e.set("prev_kd",[10,20]); e.db.commit(); now=time.time()
+        for cont in ["STALE_OR_MARKET_CLOSED","DISCONNECT","TIMESTAMP_BACKWARD"]:
+            r=e.tick(self.market(100,now,cont=cont),now=now); self.assertNotEqual(r["signal"],"BUY",cont)
+        self.assertEqual(e.db.execute("SELECT COUNT(*) FROM sim_orders").fetchone()[0],0)
+        # stale-period cross is consumed (prev_kd advances); recovery needs a NEW cross, no stale-signal fill
+        e.set("prev_kd",[10,20]); e.db.commit()
+        r=e.tick(self.market(100,now),now=now); self.assertEqual(r["signal"],"BUY")
+        types=[x[0] for x in e.db.execute("SELECT event_type FROM signal_events ORDER BY event_id")]
+        self.assertIn("MARKET_STALE",types); self.assertIn("MARKET_RECOVERED",types)
+if __name__=="__main__": unittest.main(verbosity=2)
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_1_TEST_RAW_LOG.txt =====
+test_dst_preclose_winter_summer (tests.test_phase2_1.Phase21.test_dst_preclose_winter_summer) ... ok
+test_dst_session_open (tests.test_phase2_1.Phase21.test_dst_session_open) ... ok
+test_latest_startup_race (tests.test_phase2_1.Phase21.test_latest_startup_race) ... ok
+test_preclose_exit_both_seasons (tests.test_phase2_1.Phase21.test_preclose_exit_both_seasons) ... ok
+test_stale_disconnect_no_fill_then_recover (tests.test_phase2_1.Phase21.test_stale_disconnect_no_fill_then_recover) ... ok
+test_four_buy_sell_isolation (tests.test_experiment.T.test_four_buy_sell_isolation) ... ok
+test_j_exit (tests.test_experiment.T.test_j_exit) ... ok
+test_kdj_seed (tests.test_experiment.T.test_kdj_seed) ... ok
+test_no_broker_order_code (tests.test_experiment.T.test_no_broker_order_code) ... ok
+test_restart_no_duplicate (tests.test_experiment.T.test_restart_no_duplicate) ... ok
+test_stale_no_fill (tests.test_experiment.T.test_stale_no_fill) ... ok
+test_stop_cooldown_differs (tests.test_experiment.T.test_stop_cooldown_differs) ... ok
+test_collector_snapshot_once_source (tests.test_phase2.Phase2.test_collector_snapshot_once_source) ... ok
+test_ledger_fee_once_and_isolation (tests.test_phase2.Phase2.test_ledger_fee_once_and_isolation) ... ok
+test_minute_one_row_equity_once_no_backward (tests.test_phase2.Phase2.test_minute_one_row_equity_once_no_backward) ... ok
+test_process_control_local (tests.test_phase2.Phase2.test_process_control_local) ... ok
+test_signal_events_append_only (tests.test_phase2.Phase2.test_signal_events_append_only) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 20.246s
+
+OK
