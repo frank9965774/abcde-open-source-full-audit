@@ -1,0 +1,313 @@
+NVDA每日自动开盘前自检预热安装报告 2026-12-27T16:23:37,045387816+00:00
+调度: systemd timers Mon..Fri 09:15/09:20/09:25/09:29 America/New_York (冬令=北京22:15/22:20/22:25/22:29, 夏令自动提前1h)
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Mon 2026-12-28 14:15:00 UTC  21h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Mon 2026-12-28 14:20:00 UTC  21h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Mon 2026-12-28 14:25:00 UTC  22h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Mon 2026-12-28 14:29:00 UTC  22h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+enabled/active:
+enabled
+not-found
+active
+active
+active
+active
+active
+日历: 脚本内NYSE 2026-27假日表+提前收盘, 非交易日READY=false
+进程:
+   1785 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+   1791 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+   1792 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36
+   1793 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361
+   1794 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362
+   1795 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A
+实跑manual预检:
+{
+ "phase": "manual",
+ "et_time": "2026-12-27T11:23:30.938895-05:00",
+ "trading_day": false,
+ "early_close": null,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "supervisor_pid": 1785,
+ "collector_pid": 1791,
+ "market": {
+  "price": 141.83,
+  "market_ts": 1798135200,
+  "received_ts": 1798388594.797348,
+  "fresh": null,
+  "continuity": "STALE_OR_MARKET_CLOSED",
+  "data_quality": "STALE_OR_MARKET_CLOSED"
+ },
+ "versions": [
+  {
+   "version": "V36",
+   "checks": {
+    "safety": true,
+    "fees": true,
+    "process": true,
+    "heartbeat": true,
+    "db": true,
+    "market_fresh": false
+   },
+   "ready": false,
+   "pid": 1792,
+   "heartbeat_age_s": 0.1,
+   "kdj": {
+    "k": 69.31443134981865,
+    "d": 57.638912122290876,
+    "j": 92.66546980487419,
+    "fresh": false,
+    "data_gap": false
+   },
+   "db_integrity": "ok",
+   "second_records": 1556,
+   "minute_records": 63,
+   "status": "NOT READY"
+  },
+  {
+   "version": "V361",
+   "checks": {
+    "safety": true,
+    "fees": true,
+    "process": true,
+    "heartbeat": true,
+    "db": true,
+    "market_fresh": false
+   },
+   "ready": false,
+   "pid": 1793,
+   "heartbeat_age_s": 0.9,
+   "kdj": {
+    "k": 69.31443134981865,
+    "d": 57.638912122290876,
+    "j": 92.66546980487419,
+    "fresh": false,
+    "data_gap": false
+   },
+   "db_integrity": "ok",
+   "second_records": 1558,
+   "minute_records": 63,
+   "status": "NOT READY"
+  },
+  {
+   "version": "V362",
+   "checks": {
+    "safety": true,
+    "fees": true,
+    "process": true,
+    "heartbeat": true,
+    "db": true,
+    "market_fresh": false
+   },
+   "ready": false,
+   "pid": 1794,
+   "heartbeat_age_s": 0.9,
+   "kdj": {
+    "k": 69.31443134981865,
+    "d": 57.638912122290876,
+    "j": 92.66546980487419,
+    "fresh": false,
+    "data_gap": false
+   },
+   "db_integrity": "ok",
+   "second_records": 1557,
+   "minute_records": 63,
+   "status": "NOT READY"
+  },
+  {
+   "version": "V37A",
+   "checks": {
+    "safety": true,
+    "fees": true,
+    "process": true,
+    "heartbeat": true,
+    "db": true,
+    "market_fresh": false
+   },
+   "ready": false,
+   "pid": 1795,
+   "heartbeat_age_s": 0.8,
+   "kdj": {
+    "k": 69.31443134981865,
+    "d": 57.638912122290876,
+    "j": 92.66546980487419,
+    "fresh": false,
+    "data_gap": false
+   },
+   "db_integrity": "ok",
+   "second_records": 1555,
+   "minute_records": 63,
+   "status": "NOT READY"
+  }
+ ],
+ "e2e_temp_db": {
+  "exit": 0,
+  "tail": "test_all_four_max_hold_exit (tests.test_preopen_e2e.PreopenE2E.test_all_four_max_hold_exit) ... ok\ntest_all_four_stop_loss_and_cooldown (tests.test_preopen_e2e.PreopenE2E.test_all_four_stop_loss_and_cooldown) ... ok\ntest_all_four_take_profit (tests.test_preopen_e2e.PreopenE2E.test_all_four_take_profit) ... ok\ntest_restart_recovery_all_four (tests.test_preopen_e2e.PreopenE2E.test_restart_recovery_all_four) ... ok\ntest_v37a_j_early_exit_net_profit (tests.test_preopen_e2e.PreopenE2E.test_v37a_j_early_exit_net_profit) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.157s\n\nOK\n"
+ }
+}===== launch/daily_preopen.py =====
+#!/usr/bin/env python3
+"""Daily preopen self-check/warmup. Read-only market, local sim only.
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Never resets formal state/DB/funds.
+Phases (America/New_York): 09:15 health, 09:20 warmup, 09:25 e2e(temp DB), 09:29 ready, 09:30 no restart."""
+import json,os,sqlite3,subprocess,sys,time
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+ROOT=Path(__file__).resolve().parent.parent
+ET=ZoneInfo("America/New_York")
+HOLIDAYS={"2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25","2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24"}
+EARLY_CLOSE={"2026-11-27":"13:00","2026-12-24":"13:00","2027-11-26":"13:00"}
+VERSIONS=["V36","V361","V362","V37A"]
+def trading_day(d): return d.weekday()<5 and d.isoformat() not in HOLIDAYS
+def pid_alive(pf):
+    try:
+        pid=int(Path(pf).read_text().strip()); os.kill(pid,0); return pid
+    except Exception: return None
+def check_version(v,latest):
+    r={"version":v,"checks":{},"ready":False}
+    cfg=json.loads((ROOT/v/"config.json").read_text())
+    r["checks"]["safety"]=cfg.get("safety_gate")=="BLOCKED" and cfg.get("broker_orders")=="FORBIDDEN"
+    r["checks"]["fees"]=cfg.get("fee_buy_usd")==2.1 and cfg.get("fee_sell_usd")==2.1 and cfg.get("fee_round_trip_usd")==4.2
+    r["pid"]=pid_alive(ROOT/"supervisor"/f"{v}.pid")
+    r["checks"]["process"]=r["pid"] is not None
+    try:
+        hb=json.loads((ROOT/v/"heartbeat.json").read_text()); r["heartbeat_age_s"]=round(time.time()-float(hb["ts"]),1)
+        r["checks"]["heartbeat"]=r["heartbeat_age_s"]<60
+        res=hb.get("result") or {}; r["kdj"]={k:res.get(k) for k in ("k","d","j","fresh","data_gap")}
+    except Exception as e: r["checks"]["heartbeat"]=False; r["heartbeat_error"]=str(e)
+    try:
+        db=sqlite3.connect(f"file:{ROOT/v/'db.sqlite'}?mode=ro",uri=True,timeout=5)
+        r["db_integrity"]=db.execute("PRAGMA integrity_check").fetchone()[0]
+        r["second_records"]=db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0]
+        r["minute_records"]=db.execute("SELECT COUNT(*) FROM minute_records").fetchone()[0]
+        r["checks"]["db"]=r["db_integrity"]=="ok"; db.close()
+    except Exception as e: r["checks"]["db"]=False; r["db_error"]=str(e)
+    r["checks"]["market_fresh"]=bool(latest.get("fresh")) and latest.get("continuity")=="OK"
+    r["ready"]=all(r["checks"].values())
+    return r
+def main():
+    phase=sys.argv[1] if len(sys.argv)>1 else "manual"
+    now=datetime.now(ET); today=now.date()
+    latest={}
+    try: latest=json.loads((ROOT/"common_market_data"/"latest.json").read_text())
+    except Exception as e: latest={"error":str(e)}
+    out={"phase":phase,"et_time":now.isoformat(),"trading_day":trading_day(today),
+         "early_close":EARLY_CLOSE.get(today.isoformat()),"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+         "supervisor_pid":pid_alive(ROOT/"supervisor"/"supervisor.pid"),
+         "collector_pid":pid_alive(ROOT/"supervisor"/"collector.pid"),
+         "market":{k:latest.get(k) for k in ("price","market_ts","received_ts","fresh","continuity","data_quality")},
+         "versions":[check_version(v,latest) for v in VERSIONS]}
+    if phase in ("e2e","manual"):
+        p=subprocess.run([sys.executable,"-m","unittest","-v","tests.test_preopen_e2e"],cwd=ROOT,capture_output=True,text=True,timeout=300)
+        out["e2e_temp_db"]={"exit":p.returncode,"tail":(p.stderr or p.stdout)[-2000:]}
+    for v in out["versions"]:
+        v["status"]="READY" if (v["ready"] and out["trading_day"]) else "NOT READY"
+    (ROOT/"reports").mkdir(exist_ok=True); (ROOT/"audit_logs").mkdir(exist_ok=True)
+    fn=ROOT/"reports"/f"daily_preopen_{today.isoformat()}_{phase}.json"
+    fn.write_text(json.dumps(out,indent=1,ensure_ascii=False))
+    with open(ROOT/"audit_logs"/"daily_preopen.log","a") as f:
+        f.write(json.dumps({"et":out["et_time"],"phase":phase,"status":{v["version"]:v["status"] for v in out["versions"]}})+"\n")
+    print(json.dumps(out,indent=1,ensure_ascii=False)); print("WROTE",fn)
+if __name__=="__main__": main()
+===== launch/nvda-preopen-0915.timer =====
+[Unit]
+Description=NVDA daily preopen health 09:15 America/New_York
+[Timer]
+OnCalendar=Mon..Fri 09:15:00 America/New_York
+Persistent=false
+Unit=nvda-preopen-0915.service
+[Install]
+WantedBy=timers.target
+===== launch/nvda-preopen-0920.timer =====
+[Unit]
+Description=NVDA daily preopen warmup 09:20 America/New_York
+[Timer]
+OnCalendar=Mon..Fri 09:20:00 America/New_York
+Persistent=false
+Unit=nvda-preopen-0920.service
+[Install]
+WantedBy=timers.target
+===== launch/nvda-preopen-0925.timer =====
+[Unit]
+Description=NVDA daily preopen e2e 09:25 America/New_York
+[Timer]
+OnCalendar=Mon..Fri 09:25:00 America/New_York
+Persistent=false
+Unit=nvda-preopen-0925.service
+[Install]
+WantedBy=timers.target
+===== launch/nvda-preopen-0929.timer =====
+[Unit]
+Description=NVDA daily preopen ready 09:29 America/New_York
+[Timer]
+OnCalendar=Mon..Fri 09:29:00 America/New_York
+Persistent=false
+Unit=nvda-preopen-0929.service
+[Install]
+WantedBy=timers.target
+===== launch/nvda-preopen-0915.service =====
+[Unit]
+Description=NVDA daily preopen health (read-only, BLOCKED)
+After=network-online.target nvda-experiment.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py health
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+===== launch/nvda-preopen-0920.service =====
+[Unit]
+Description=NVDA daily preopen warmup (read-only, BLOCKED)
+After=network-online.target nvda-experiment.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py warmup
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+===== launch/nvda-preopen-0925.service =====
+[Unit]
+Description=NVDA daily preopen e2e (read-only, BLOCKED)
+After=network-online.target nvda-experiment.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py e2e
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+===== launch/nvda-preopen-0929.service =====
+[Unit]
+Description=NVDA daily preopen ready (read-only, BLOCKED)
+After=network-online.target nvda-experiment.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py ready
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+未验证: LIVE fresh行情/开盘性能/VM重启后timer恢复 NOT RUN; 当前休市四套NOT READY(fresh=false)本地检查全过 e2e临时DB 5 tests OK
+c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de  launch/daily_preopen.py
+07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8  launch/nvda-preopen-0915.service
+868a5d4b834bfe3884395f80d4f783af24efc01fe4102bf0d4e466955a15e5c8  launch/nvda-preopen-0915.timer
+cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58  launch/nvda-preopen-0920.service
+f9ae858391eaec62fc716d3be3f07e89e87310f86e26ed728b50f75a1dd7f9fc  launch/nvda-preopen-0920.timer
+f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81  launch/nvda-preopen-0925.service
+6213914809cfef706c9de4891afd2a1e5988aaf5bd7ae2736c1f1d7a6a126dd8  launch/nvda-preopen-0925.timer
+d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418  launch/nvda-preopen-0929.service
+4ad02f7d52bfc5b82cc7a1724630512fcad7852b4a878e9efa6613f15ae24081  launch/nvda-preopen-0929.timer
