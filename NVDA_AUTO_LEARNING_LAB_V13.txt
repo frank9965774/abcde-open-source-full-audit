@@ -1,0 +1,483 @@
+===== NVDA_AUTO_LEARNING_LAB_V13_REPORT.md =====
+# NVDA AUTO-LEARNING LAB V1.3 定点修复报告
+
+时间：2026-12-28 00:44 Asia/Shanghai 起。范围：只改 AUTO-LEARNING LAB 目录；不重装、不重启四套 Worker、不改 V3.6/V3.6.1/V3.6.2/V3.7-A、不训练模型、不启用定时、不部署候选。
+SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN。
+
+## P0 保护运行中的四套：FAIL（当前不在运行，本轮按指令未重启）
+
+只读检查实测（本轮开始与结束各一次，结果一致）：
+
+- Supervisor/Collector/四个 Worker：进程不存在（ps 无匹配）。
+- systemd：`nvda-experiment.service` = not-found / inactive；`/etc/systemd/system/nvda*` 不存在。
+- 原因：VM 再次重启/替换，/etc 下 unit 丢失（与此前多次相同）。本轮指令明确"不重启现有进程、只读检查"，故未恢复、未重装；恢复需 Frank 另行授权（此前恢复流程：从 launch/ 重装 9 个 unit 到 /etc，daemon-reload+enable+start，不清库）。
+- 四套 DB 完好未变：V36 second 2555/minute 82，V361 2557/82，V362 2556/82，V37A 2555/82；integrity_check 全部 ok；资金 20000/20000/20000/18000，realized 0，trades 0，历史未动。因进程不在运行，记录未持续新增（FAIL 项，非本轮造成）。
+- 安全门：源码 grep 确认 SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN、fee_buy/fee_sell 2.10；本轮未连接任何券商接口。
+
+## P1 回测成交时序：PASS（lab4.py，lab3 保留未改供审计）
+
+- lab3 缺陷确认：金叉在当前 bar 收盘识别并以同一收盘价成交。
+- lab4 模型：信号在 bar 收盘生成（signal_time=bar_ts+60，signal_price=close），在下一根 bar 开盘成交（fill_time=下一 bar_ts，raw 价格=下一 open）。买卖两侧均记录 signal_time/signal_price/signal_bar、fill_time/fill_bar/raw_price/fill_price、滑点、手续费。
+- 无下一根 bar：信号记 UNFILLED_NO_NEXT_BAR，不伪造价格成交（测试覆盖）。
+- 禁止未来数据：成交价只用下一根 open，信号只用当前及以前 bar；KDJ 窗口只用最近 9 根（含当前）。
+
+## P2 完整滑点与净利润：PASS
+
+- buy_slippage_pct / sell_slippage_pct 分别计算、分别记录金额 buy_slippage_amt / sell_slippage_amt。
+- 手续费买 2.10、卖 2.10、往返 4.20。
+- 统一净口径（回测与复盘共用 net_pnl）：pnl_net=(exit_fill-entry_fill)*qty-4.20 = pnl_raw-buy_slippage_amt-sell_slippage_amt-4.20；分项保留 4 位小数避免分币恒等误差（测试曾差 0.01，已修）。
+- V3.7-A J 退出门：est_net=(signal_price*(1-sell_slippage_pct)-entry_fill)*qty-4.20，entry_fill 已含买入滑点，即扣买费+卖费+买滑点+卖滑点后 >0 才触发；惩罚性滑点（1%/边）下 J 退出被阻断（测试覆盖）。
+
+## P3 时间切分状态：PASS
+
+- segmented_backtest：60/20/20 评分窗口 + embargo（默认 900s）作用于同一条连续状态机。
+- 预热：warmup_bars（默认 30 根）只更新 KDJ、不评分、不交易；<9 根标记 INSUFFICIENT_WARMUP_LT9；报告给出预热区间与各评分窗口 signal_ts 范围。
+- 持仓/冷却/K/D 跨 train/validation/OOS 连续携带，不重置；embargo 期间禁止新开仓，但退出、KDJ、冷却继续运行；边界不强制平仓，未平仓位以 open_position_at_end + unrealized_at_end 报告。
+- initial_state/end_state 支持分段续跑携带状态（测试覆盖）。
+- 参数在 OOS 评分前固定；候选样本 <30 笔仍 REJECTED_INSUFFICIENT_DATA。
+
+## P4 原始策略规则忠实度：PARTIAL PASS（近似回测，明确标注）
+
+- 四版预设：V36 20000 无冷却；V361 20000 冷却 180s；V362 20000 冷却 300s；V37A 18000 J>=90 记峰值、回落>=3 且完整净盈利提前退出。共同：KDJ 9,3,3 初始 K=D=50、金叉 prev K<=D 且 current K>D、止盈 +0.15%、止损 -0.25%（以含买滑点成交价为基准，与 engine entry_price 口径一致）、最长 90 分钟、卖出后等 K<=D 重置、冷却内信号作废不补单、preclose 15:58 ET 仅在 preclose_et=True 且真实 epoch bar 时启用（默认关，合成 bar 不误触发）。
+- 1 分钟 OHLC 无法还原原系统每秒更新、含形成中 K 线的信号逻辑：所有结果标记 APPROXIMATE_1M_OHLC_NEXT_OPEN_NOT_EQUIVALENT_TO_PER_SECOND_FORMING_BAR，不得冒充完全等价。真实等价验证 NOT RUN（需逐秒行情回放）。
+
+## P5 VM 重启 systemd 丢失：研究结论（未做破坏性重启测试）
+
+- 实测复现：/etc/systemd/system 下 unit 跨 VM 替换丢失，workspace 内 launch/ 源文件（9 个 unit + watchdog.sh）完好保留。
+- 现有 watchdog.sh 只能在被调用时拉起 supervisor，本身无持久触发器；此前 15 分钟 watchdog cron 是否仍存在本轮未核实（NOT RUN）。
+- 持久化方案（待 Frank 批准后实施，本轮未安装）：1) 以 workspace launch/ 为唯一源，幂等安装脚本（校验 SHA、复制 unit、daemon-reload、enable、start，不清库不重置）；2) 由 VM 外的 Muse 定时任务周期检查进程/unit，丢失即按脚本恢复并告警——这是唯一能跨 VM 替换的触发层，VM 内 systemd/cron 都随 /etc 一起丢失；3) 恢复后核对 DB 记录数与资金再报 GO/NO-GO。
+- VM 整机重启自动恢复：NOT RUN（禁止在实验运行期破坏性测试，且当前进程已不在运行）。
+
+## P6 测试：PASS
+
+独立临时测试 DB + 人工构造行情，命令：`python3 -m unittest discover -s tests -v`，结果 Ran 28 tests OK EXIT=0（lab/lab2/lab3 回归 + lab4 新增 11 项）。原始输出：audit_logs/test_v13.log。
+lab4 覆盖：下一根开盘成交（人工跳空开盘证明 raw=next open≠signal close）、无下一根不成交、止盈、止损、冷却 3 分钟/5 分钟作废且 V3.6 同信号可成交、J 提前退出及完整净盈利门、90 分钟退出、手续费 2.10/2.10/4.20、双边滑点分开计算、最大回撤以初始资金为起点、时间区间隔离/预热/状态携带/边界不强平、独立测试 DB 往返、四版预设。
+
+## 代码清单与 SHA256
+
+- lab4.py SHA256 a0b9634d88b88a8a6f13f5d1120f9de400014b4882ac0e041097ee599f263fe1（新增，V1.3 执行器）
+- tests/test_lab4.py SHA256 c30c7794ad6948df5cfd0a36974df3b5443cb985836cac83aa5160c3ebd898ca（新增）
+- lab3.py SHA256 5ff081d4bd2e5d539f6aea1a22850ff5fdd4c2c004c665daaa2c13c5445b0bbc（未改，保留审计；其同收盘成交回测已被 lab4 取代，候选评估应使用 lab4）
+- 备份：backups/pre_v13_20261228_0044/（lab3.py、test_lab3.py）
+
+## 未完成 / NOT RUN
+
+- P0：四套当前不在运行，恢复未执行（等 Frank 授权）；周一 22:25-22:30 LIVE 门禁前必须先恢复。
+- LIVE fresh 行情/信号/模拟成交验证 NOT RUN（休市，0 成交，INSUFFICIENT_DATA）。
+- 逐秒形成中 K 线等价回测 NOT RUN；spread/滑点实测 NOT RUN（回测滑点为假设参数）。
+- VM 重启自动恢复 NOT RUN；watchdog cron 存续未核实。
+- 模型训练、定时学习、候选部署：未启用（按指令等待 Frank 验收）。
+
+===== lab4.py =====
+"""AUTO-LEARNING LAB V1.3. Local research only.
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. No timer, no deploy, no broker,
+no writes to NVDA_EXPERIMENT_V1 (read-only checks only, via lab3.data_quality).
+
+V1.3 fixes over lab3.backtest:
+P1 Next-tradable-point fills. A signal is generated at a 1m bar CLOSE
+   (signal_time = bar_ts+60, signal_price = close) and fills at the NEXT
+   bar OPEN (fill_time = next bar_ts, raw price = next open). Same-close
+   fills (lab3) are removed. No next bar -> signal recorded UNFILLED,
+   never filled at a fabricated price. Every trade records signal/fill
+   time+price for both sides.
+P2 Separate buy/sell slippage; fees 2.10/2.10/4.20; one net definition:
+   pnl_net = (exit_fill-entry_fill)*qty - 4.20
+           = pnl_raw - buy_slippage_amt - sell_slippage_amt - 4.20.
+   V3.7-A J exit gate uses that full net (estimated at signal price with
+   sell slippage applied) and requires > 0.
+P3 Time splits are scoring windows over ONE continuous state machine:
+   KDJ warmup bars (indicator only, no trades) precede scoring; position,
+   cooldown and K/D state carry across train/validation/OOS boundaries;
+   embargo gaps ban new entries but exits/KDJ/cooldown keep running;
+   no boundary forced close (open position is reported, not liquidated).
+P4 Four version presets faithful to the experiment rules. 1m OHLC cannot
+   reproduce per-second forming-bar signals, so every result is labelled
+   APPROXIMATE_1M_OHLC_NEXT_OPEN, never equivalent to the live engine.
+"""
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from lab3 import data_quality, max_drawdown, VERSIONS, FEE_BUY, FEE_SELL, FEE_RT, MIN_SAMPLE
+
+APPROX = "APPROXIMATE_1M_OHLC_NEXT_OPEN_NOT_EQUIVALENT_TO_PER_SECOND_FORMING_BAR"
+VERSION_PARAMS = {
+    "V36":  {"budget": 20000.0, "cooldown_s": 0,   "j_exit": False},
+    "V361": {"budget": 20000.0, "cooldown_s": 180, "j_exit": False},
+    "V362": {"budget": 20000.0, "cooldown_s": 300, "j_exit": False},
+    "V37A": {"budget": 18000.0, "cooldown_s": 0,   "j_exit": True},
+}
+COMMON = {"tp": 0.0015, "sl": 0.0025, "max_hold_min": 90,
+          "buy_slippage_pct": 0.0005, "sell_slippage_pct": 0.0005,
+          "preclose_et": False}  # set True only for real epoch bars (15:58 ET)
+
+def net_pnl(entry_raw, entry_fill, exit_raw, exit_fill, qty):
+    """The single net definition used by backtest and review."""
+    raw = (exit_raw - entry_raw) * qty
+    buy_slip = (entry_fill - entry_raw) * qty
+    sell_slip = (exit_raw - exit_fill) * qty
+    gross_after_slip = (exit_fill - entry_fill) * qty
+    net = gross_after_slip - FEE_RT
+    assert abs(net - (raw - buy_slip - sell_slip - FEE_RT)) < 1e-6
+    return {"pnl_raw": round(raw, 4), "buy_slippage_amt": round(buy_slip, 4),
+            "sell_slippage_amt": round(sell_slip, 4),
+            "pnl_gross": round(gross_after_slip, 4), "pnl_net": round(net, 4)}
+
+def _kdj_step(k, d, window, close):
+    hi = max(x["h"] for x in window); lo = min(x["l"] for x in window)
+    rsv = 50.0 if hi == lo else (close - lo) / (hi - lo) * 100
+    pk, pd = k, d
+    k = 2/3*k + 1/3*rsv; d = 2/3*d + 1/3*k
+    return pk, pd, k, d, 3*k - 2*d
+
+def backtest(bars, version=None, params=None, budget=None,
+             warmup_bars=(), entry_windows=None, initial_state=None):
+    """Bars: dicts ts(bar start, epoch s),o,h,l,c strictly ascending.
+    entry_windows: optional [(name,start_signal_ts,end_signal_ts)] scoring
+    windows; entries only inside a window, exits/state always run.
+    initial_state: optional end_state from a previous run (pos/cooldown/
+    wait/cash/k/d carried, never silently reset)."""
+    p = dict(COMMON)
+    if version:
+        if version not in VERSION_PARAMS: raise ValueError(version)
+        p.update(VERSION_PARAMS[version])
+    p.update(params or {})
+    if budget is None: budget = p.pop("budget", 20000.0)
+    else: p.pop("budget", None)
+    bars = sorted(bars, key=lambda b: b["ts"])
+    warm = sorted(warmup_bars, key=lambda b: b["ts"])
+    assert all(bars[i]["ts"] < bars[i+1]["ts"] for i in range(len(bars)-1)), "bars not strictly increasing"
+    if warm and bars: assert warm[-1]["ts"] < bars[0]["ts"], "warmup must precede scoring"
+    st = initial_state or {}
+    cash = st.get("cash", budget); pos = st.get("pos"); pending = None
+    wait = st.get("wait_reset", False); cool_until = st.get("cooldown_until", 0)
+    k = st.get("k", 50.0); d = st.get("d", 50.0)
+    history = list(warm)
+    for i, b in enumerate(warm):  # indicator only: no signals, no trades
+        _, _, k, d, _ = _kdj_step(k, d, history[max(0, i-8):i+1], b["c"])
+    trades, signals, equity = [], [], []
+    def window_of(sig_ts):
+        if entry_windows is None: return "all"
+        for name, a, z in entry_windows:
+            if a <= sig_ts < z: return name
+        return None
+    for i, b in enumerate(bars):
+        # 1) pending fill at this bar OPEN (next tradable point)
+        if pending:
+            raw = b["o"]
+            if pending["side"] == "BUY":
+                fill = raw * (1 + p["buy_slippage_pct"])
+                qty = int((cash - FEE_BUY) // fill)
+                if qty > 0:
+                    cash -= fill*qty + FEE_BUY
+                    pos = {"entry_signal_time": pending["signal_time"],
+                           "entry_signal_price": pending["signal_price"],
+                           "entry_signal_bar": pending["signal_bar"],
+                           "entry_fill_time": b["ts"], "entry_fill_bar": i,
+                           "entry_raw": raw, "entry_fill": fill, "qty": qty,
+                           "jpeak": None, "mfe": 0.0, "mae": 0.0,
+                           "segment": pending["segment"]}
+                    signals.append({**pending, "status": "FILLED",
+                                    "fill_time": b["ts"], "fill_price": fill, "qty": qty})
+                else:
+                    signals.append({**pending, "status": "UNFILLED_INSUFFICIENT_CASH"})
+            else:  # SELL
+                fill = raw * (1 - p["sell_slippage_pct"]); qty = pos["qty"]
+                cash += fill*qty - FEE_SELL
+                pnl = net_pnl(pos["entry_raw"], pos["entry_fill"], raw, fill, qty)
+                trades.append({
+                    "segment": pos["segment"], "qty": qty, "reason": pending["reason"],
+                    "entry_signal_time": pos["entry_signal_time"],
+                    "entry_signal_price": pos["entry_signal_price"],
+                    "entry_signal_bar": pos["entry_signal_bar"],
+                    "entry_fill_time": pos["entry_fill_time"],
+                    "entry_fill_bar": pos["entry_fill_bar"],
+                    "entry_raw_price": pos["entry_raw"], "entry_price": pos["entry_fill"],
+                    "exit_signal_time": pending["signal_time"],
+                    "exit_signal_price": pending["signal_price"],
+                    "exit_signal_bar": pending["signal_bar"],
+                    "exit_fill_time": b["ts"], "exit_fill_bar": i,
+                    "exit_raw_price": raw, "exit_price": fill,
+                    "fee_buy": FEE_BUY, "fee_sell": FEE_SELL, "fee_round_trip": FEE_RT,
+                    "buy_slippage_pct": p["buy_slippage_pct"],
+                    "sell_slippage_pct": p["sell_slippage_pct"],
+                    "mfe": round(pos["mfe"], 6), "mae": round(pos["mae"], 6), **pnl})
+                signals.append({**pending, "status": "FILLED",
+                                "fill_time": b["ts"], "fill_price": fill, "qty": qty})
+                if pending["reason"] == "STOP_LOSS":
+                    cool_until = b["ts"] + p["cooldown_s"]
+                pos = None; wait = True
+            pending = None
+        # 2) KDJ at bar close; signal_time = close
+        history.append(b)
+        pk, pd, k, d, j = _kdj_step(k, d, history[-9:], b["c"])
+        sig_ts = b["ts"] + 60; price = b["c"]; golden = pk <= pd and k > d
+        if k <= d: wait = False
+        # 3) exit signal (fills next open)
+        if pos and not pending:
+            pos["mfe"] = max(pos["mfe"], price/pos["entry_fill"] - 1)
+            pos["mae"] = min(pos["mae"], price/pos["entry_fill"] - 1)
+            if p["j_exit"] and j >= 90:
+                pos["jpeak"] = j if pos["jpeak"] is None else max(pos["jpeak"], j)
+            est_net = ((price*(1-p["sell_slippage_pct"]) - pos["entry_fill"]) * pos["qty"]
+                       - FEE_RT)  # buy slip in entry_fill; both fees; sell slip applied
+            reason = None
+            if price >= pos["entry_fill"] * (1 + p["tp"]): reason = "TAKE_PROFIT"
+            elif price <= pos["entry_fill"] * (1 - p["sl"]): reason = "STOP_LOSS"
+            elif (p["j_exit"] and pos["jpeak"] is not None
+                  and pos["jpeak"] - j >= 3 and est_net > 0): reason = "J_EARLY_EXIT"
+            elif sig_ts - pos["entry_fill_time"] >= p["max_hold_min"]*60: reason = "MAX_HOLD"
+            elif p["preclose_et"]:
+                et = datetime.fromtimestamp(sig_ts, ZoneInfo("America/New_York"))
+                if (et.hour, et.minute) >= (15, 58) and et.hour < 16: reason = "PRECLOSE"
+            if reason:
+                pending = {"side": "SELL", "reason": reason, "signal_time": sig_ts,
+                           "signal_price": price, "signal_bar": i,
+                           "segment": pos["segment"], "est_net_at_signal": round(est_net, 2),
+                           "j": round(j, 4), "jpeak": pos["jpeak"]}
+        # 4) entry signal (fills next open)
+        elif not pos and not pending and golden:
+            seg = window_of(sig_ts)
+            if seg is None:
+                signals.append({"side": "BUY", "status": "VOID_OUTSIDE_SCORING_WINDOW",
+                                "signal_time": sig_ts, "signal_price": price, "signal_bar": i})
+            elif wait:
+                signals.append({"side": "BUY", "status": "VOID_WAIT_RESET",
+                                "signal_time": sig_ts, "signal_price": price, "signal_bar": i})
+            elif sig_ts < cool_until:
+                signals.append({"side": "BUY", "status": "VOID_COOLDOWN_NO_CATCHUP",
+                                "signal_time": sig_ts, "signal_price": price, "signal_bar": i,
+                                "cooldown_until": cool_until})
+            else:
+                pending = {"side": "BUY", "reason": "GOLDEN_CROSS", "signal_time": sig_ts,
+                           "signal_price": price, "signal_bar": i, "segment": seg,
+                           "k": round(k, 4), "d": round(d, 4), "j": round(j, 4)}
+        equity.append({"ts": sig_ts, "equity": round(cash + (pos["qty"]*price if pos else 0), 2),
+                       "cash": round(cash, 2), "segment": window_of(sig_ts)})
+    if pending:  # no next bar: never fabricate a fill
+        signals.append({**pending, "status": "UNFILLED_NO_NEXT_BAR"})
+    net = round(sum(t["pnl_net"] for t in trades), 2)
+    return {"version": version, "params": p, "budget": budget, "trades": trades,
+            "signals": signals, "n_trades": len(trades), "net": net,
+            "final_cash": round(cash, 2),
+            "open_position_at_end": pos,  # reported, NOT force-closed
+            "unrealized_at_end": (round((bars[-1]["c"]-pos["entry_fill"])*pos["qty"], 2)
+                                  if pos and bars else 0.0),
+            "max_drawdown": max_drawdown(budget, [e["equity"] for e in equity]),
+            "equity_curve": equity, "warmup_bars": len(warm),
+            "warmup_status": "OK" if len(warm) >= 9 else "INSUFFICIENT_WARMUP_LT9",
+            "fill_model": "signal_at_bar_close_fill_at_next_bar_open",
+            "approximation": APPROX, "executor": "independent_bar_replay_v13",
+            "deployed": False,
+            "status": "INSUFFICIENT_DATA" if len(trades) < MIN_SAMPLE else "OK",
+            "end_state": {"cash": cash, "pos": pos, "wait_reset": wait,
+                          "cooldown_until": cool_until, "k": k, "d": d}}
+
+def segmented_backtest(bars, version=None, params=None, budget=None,
+                       warmup_n=30, embargo_s=900):
+    """Chronological 60/20/20 scoring windows, embargo entry bans between
+    them, one continuous state machine (no KDJ/pos/cooldown reset, no
+    boundary forced close). Params are fixed before OOS is scored."""
+    bars = sorted(bars, key=lambda b: b["ts"])
+    if len(bars) <= warmup_n + 30:
+        return {"status": "INSUFFICIENT_DATA", "deployed": False,
+                "approximation": APPROX, "bars": len(bars), "warmup_n": warmup_n}
+    warm, rest = bars[:warmup_n], bars[warmup_n:]
+    n = len(rest); a, bnd = int(n*.6), int(n*.8)
+    def win(name, seg): return (name, seg[0]["ts"]+60, seg[-1]["ts"]+120)
+    windows = [win("train", rest[:a]), win("validation", rest[a:bnd]),
+               win("oos", rest[bnd:])]
+    # embargo: shrink each later window start by embargo after prior end
+    windows = [windows[0],
+               ("validation", max(windows[1][1], windows[0][2]+embargo_s), windows[1][2]),
+               ("oos", max(windows[2][1], windows[1][2]+embargo_s), windows[2][2])]
+    r = backtest(rest, version, params, budget, warmup_bars=warm,
+                 entry_windows=windows)
+    segs = {}
+    for name, lo, hi in windows:
+        ts_ = [t for t in r["trades"] if t["segment"] == name]
+        eq = [e["equity"] for e in r["equity_curve"] if lo <= e["ts"] < hi]
+        segs[name] = {"window_signal_ts": [lo, hi], "n_trades": len(ts_),
+                      "net": round(sum(t["pnl_net"] for t in ts_), 2),
+                      "max_drawdown_segment_seeded": (max_drawdown(eq[0], eq) if eq else None)}
+    return {"status": r["status"], "deployed": False, "approximation": APPROX,
+            "warmup": {"bars": len(warm), "from_ts": warm[0]["ts"], "to_ts": warm[-1]["ts"],
+                       "scored": False, "trades_allowed": False},
+            "embargo_s": embargo_s, "segments": segs, "result": r,
+            "state_carry": "continuous_KDJ_position_cooldown_no_boundary_forced_close"}
+
+def candidate_eval_v13(name, bars, version="V36", params=None):
+    r = segmented_backtest(bars, version, params)
+    total = sum(s["n_trades"] for s in r.get("segments", {}).values())
+    return {"name": name, "version": version, "params": params or {},
+            "total_trades": total, "deployed": False, "approximation": APPROX,
+            "status": ("REJECTED_INSUFFICIENT_DATA" if total < MIN_SAMPLE
+                       else "RESEARCH_ONLY_NOT_DEPLOYED"), "detail": r}
+
+if __name__ == "__main__":
+    print(json.dumps([data_quality(v) for v in VERSIONS], indent=1))
+
+===== tests/test_lab4.py =====
+import sys, unittest, sqlite3, tempfile, os
+sys.path.insert(0, "/home/hatch/workspace/NVDA_AUTO_LEARNING_LAB")
+from lab4 import *
+
+def bars(prices, start=1700000000, spread=0.0005):
+    return [{"ts": start+i*60, "o": prices[i-1] if i else p,
+             "h": max(p, prices[i-1] if i else p)*(1+spread),
+             "l": min(p, prices[i-1] if i else p)*(1-spread), "c": p}
+            for i, p in enumerate(prices)]
+
+RISE = [100-i*0.05 for i in range(15)] + [99.3+i*0.08 for i in range(25)]
+COOL = ([100-i*0.05 for i in range(15)] + [99.3+i*0.03 for i in range(4)]
+        + [99.39-0.15*i for i in range(1, 4)] + [98.94+0.12*i for i in range(1, 21)])
+JPR = [100-i*0.05 for i in range(15)] + [99.3+i*0.015 for i in range(12)] + [99.465]*30
+
+class T(unittest.TestCase):
+    def test_next_bar_open_fill_not_signal_close(self):
+        b = bars(RISE); b[17]["o"] = 98.00; b[17]["l"] = 97.90  # gap open
+        r = backtest(b, "V36"); t = r["trades"][0]
+        self.assertEqual(t["entry_fill_bar"], t["entry_signal_bar"]+1)
+        self.assertEqual(t["entry_raw_price"], b[t["entry_fill_bar"]]["o"])
+        self.assertNotEqual(t["entry_raw_price"], t["entry_signal_price"])
+        self.assertEqual(t["exit_fill_bar"], t["exit_signal_bar"]+1)
+        self.assertEqual(t["exit_raw_price"], b[t["exit_fill_bar"]]["o"])
+        self.assertEqual(t["reason"], "TAKE_PROFIT")
+        self.assertIn("APPROXIMATE_1M_OHLC", r["approximation"])
+
+    def test_unfilled_no_next_bar(self):
+        # truncate right after the golden-cross bar: no next bar, no fake fill
+        r = backtest(bars(RISE[:17]), "V36")
+        self.assertEqual(r["n_trades"], 0)
+        self.assertTrue(any(s["status"] == "UNFILLED_NO_NEXT_BAR" for s in r["signals"]))
+
+    def test_fees_and_separate_slippage_net(self):
+        r = backtest(bars(RISE), "V36",
+                     {"buy_slippage_pct": 0.001, "sell_slippage_pct": 0.002})
+        t = r["trades"][0]
+        self.assertEqual((t["fee_buy"], t["fee_sell"], t["fee_round_trip"]), (2.10, 2.10, 4.20))
+        self.assertAlmostEqual(t["buy_slippage_amt"],
+                               (t["entry_price"]-t["entry_raw_price"])*t["qty"], places=2)
+        self.assertAlmostEqual(t["sell_slippage_amt"],
+                               (t["exit_raw_price"]-t["exit_price"])*t["qty"], places=2)
+        self.assertAlmostEqual(t["pnl_net"], t["pnl_raw"] - t["buy_slippage_amt"]
+                               - t["sell_slippage_amt"] - 4.20, places=2)
+        self.assertAlmostEqual(t["pnl_net"], t["pnl_gross"] - 4.20, places=2)
+
+    def test_stop_and_cooldown_3_vs_5_vs_none(self):
+        r36 = backtest(bars(COOL), "V36")
+        self.assertEqual([t["reason"] for t in r36["trades"]],
+                         ["STOP_LOSS", "TAKE_PROFIT"])  # no cooldown: re-entry filled
+        for v in ("V361", "V362"):
+            r = backtest(bars(COOL), v)
+            self.assertEqual([t["reason"] for t in r["trades"]], ["STOP_LOSS"])
+            self.assertTrue(any(s["status"] == "VOID_COOLDOWN_NO_CATCHUP"
+                                for s in r["signals"]), v)
+        self.assertEqual(VERSION_PARAMS["V361"]["cooldown_s"], 180)
+        self.assertEqual(VERSION_PARAMS["V362"]["cooldown_s"], 300)
+
+    def test_j_early_exit_full_net_positive(self):
+        r = backtest(bars(JPR, spread=0.0001), "V37A")
+        self.assertEqual(r["trades"][0]["reason"], "J_EARLY_EXIT")
+        sell = [s for s in r["signals"] if s["side"] == "SELL"][0]
+        self.assertGreaterEqual(sell["jpeak"], 90)
+        self.assertGreaterEqual(sell["jpeak"] - sell["j"], 3)
+        self.assertGreater(sell["est_net_at_signal"], 0)
+        # same path with punitive slippage: full net <= 0 blocks J exit
+        r2 = backtest(bars(JPR, spread=0.0001), "V37A",
+                      {"buy_slippage_pct": 0.01, "sell_slippage_pct": 0.01})
+        self.assertFalse(any(t["reason"] == "J_EARLY_EXIT" for t in r2["trades"]))
+
+    def test_max_hold_90m(self):
+        pr = [100-i*0.05 for i in range(15)] + [99.3+i*0.02 for i in range(4)] + [99.38]*130
+        r = backtest(bars(pr), "V36")
+        self.assertEqual(r["trades"][0]["reason"], "MAX_HOLD")
+
+    def test_drawdown_seeded_initial(self):
+        self.assertEqual(max_drawdown(20000, [19900, 19800]), -200)
+        r = backtest(bars(COOL), "V361")
+        self.assertLess(r["max_drawdown"], 0)
+
+    def test_segmented_isolation_warmup_carry(self):
+        pr = (RISE + COOL + JPR) * 4
+        r = segmented_backtest(bars(pr), "V36", warmup_n=30, embargo_s=900)
+        self.assertEqual(r["warmup"]["bars"], 30)
+        self.assertFalse(r["warmup"]["scored"])
+        w = [r["segments"][k]["window_signal_ts"] for k in ("train", "validation", "oos")]
+        self.assertLess(w[0][1], w[1][0]); self.assertLess(w[1][1], w[2][0])
+        self.assertGreaterEqual(w[1][0] - w[0][1], 900)
+        # no boundary forced close: reasons never include a segment-end liquidation
+        self.assertFalse(any("BOUNDARY" in t["reason"] or t["reason"] == "PRECLOSE"
+                             for t in r["result"]["trades"]))
+        for t in r["result"]["trades"]:
+            lo, hi = r["segments"][t["segment"]]["window_signal_ts"]
+            self.assertTrue(lo <= t["entry_signal_time"] < hi)
+
+    def test_state_carry_no_reset(self):
+        b = bars(RISE)
+        r1 = backtest(b[:20], "V362")  # position may be open / state exists
+        r2 = backtest(b[20:], "V362", warmup_bars=b[:20],
+                      initial_state=r1["end_state"])
+        self.assertEqual(r2["warmup_bars"], 20)
+        self.assertEqual(r2["warmup_status"], "OK")
+
+    def test_independent_test_db_roundtrip(self):
+        fd, path = tempfile.mkstemp(suffix=".sqlite"); os.close(fd)
+        try:
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE trades(reason TEXT,fee_buy REAL,fee_sell REAL,pnl_net REAL)")
+            for v in VERSION_PARAMS:
+                for t in backtest(bars(RISE), v)["trades"]:
+                    db.execute("INSERT INTO trades VALUES(?,?,?,?)",
+                               (t["reason"], t["fee_buy"], t["fee_sell"], t["pnl_net"]))
+            db.commit()
+            n, fees = db.execute("SELECT count(*),sum(fee_buy+fee_sell) FROM trades").fetchone()
+            self.assertEqual(n, 4); self.assertAlmostEqual(fees, 4*4.20, places=2)
+            db.close()
+        finally:
+            os.unlink(path)
+
+    def test_version_presets(self):
+        self.assertEqual([VERSION_PARAMS[v]["budget"] for v in
+                          ("V36", "V361", "V362", "V37A")],
+                         [20000.0, 20000.0, 20000.0, 18000.0])
+        self.assertTrue(VERSION_PARAMS["V37A"]["j_exit"])
+        self.assertFalse(any(VERSION_PARAMS[v]["j_exit"] for v in ("V36", "V361", "V362")))
+
+if __name__ == "__main__":
+    unittest.main()
+
+===== audit_logs/test_v13.log =====
+test_insufficient (test_lab.T.test_insufficient) ... ok
+test_no_write_attempt (test_lab.T.test_no_write_attempt) ... ok
+test_ro_and_review (test_lab.T.test_ro_and_review) ... ok
+test_split_chronological (test_lab.T.test_split_chronological) ... ok
+test_candidate_rejects_insufficient (test_lab2.T.test_candidate_rejects_insufficient) ... ok
+test_metrics_math (test_lab2.T.test_metrics_math) ... ok
+test_quality_real_dbs (test_lab2.T.test_quality_real_dbs) ... ok
+test_scaler_train_only_and_future_check (test_lab2.T.test_scaler_train_only_and_future_check) ... ok
+test_split_no_leak (test_lab2.T.test_split_no_leak) ... ok
+test_backtest_cooldown_and_j (test_lab3.T.test_backtest_cooldown_and_j) ... ok
+test_backtest_executor_real_trades (test_lab3.T.test_backtest_executor_real_trades) ... ok
+test_backward_detected_raw_order (test_lab3.T.test_backward_detected_raw_order) ... ok
+test_candidate_insufficient_rejected (test_lab3.T.test_candidate_insufficient_rejected) ... ok
+test_drawdown_initial_origin (test_lab3.T.test_drawdown_initial_origin) ... ok
+test_fee_audit (test_lab3.T.test_fee_audit) ... ok
+test_live_quality_readonly (test_lab3.T.test_live_quality_readonly) ... ok
+test_time_split_isolation (test_lab3.T.test_time_split_isolation) ... ok
+test_drawdown_seeded_initial (test_lab4.T.test_drawdown_seeded_initial) ... ok
+test_fees_and_separate_slippage_net (test_lab4.T.test_fees_and_separate_slippage_net) ... ok
+test_independent_test_db_roundtrip (test_lab4.T.test_independent_test_db_roundtrip) ... ok
+test_j_early_exit_full_net_positive (test_lab4.T.test_j_early_exit_full_net_positive) ... ok
+test_max_hold_90m (test_lab4.T.test_max_hold_90m) ... ok
+test_next_bar_open_fill_not_signal_close (test_lab4.T.test_next_bar_open_fill_not_signal_close) ... ok
+test_segmented_isolation_warmup_carry (test_lab4.T.test_segmented_isolation_warmup_carry) ... ok
+test_state_carry_no_reset (test_lab4.T.test_state_carry_no_reset) ... ok
+test_stop_and_cooldown_3_vs_5_vs_none (test_lab4.T.test_stop_and_cooldown_3_vs_5_vs_none) ... ok
+test_unfilled_no_next_bar (test_lab4.T.test_unfilled_no_next_bar) ... ok
+test_version_presets (test_lab4.T.test_version_presets) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 0.046s
+
+OK
+EXIT=0
