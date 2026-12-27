@@ -1,0 +1,33 @@
+NVDA STABILITY FIRST 阶段报告
+时间：2026-12-28 01:22-01:24 Asia/Shanghai
+结论：PARTIAL。目标一恢复后运行PASS（长期稳定性未证明）；目标二真实开盘 NOT VERIFIED；目标三VM无人干预自动恢复 NOT RUN / NOT VERIFIED。不得把未验证写PASS。
+
+冻结开发
+- AUTO-LEARNING LAB后续开发、新模型、新策略、新指标、新规则、新实验版本、非必要重构：暂停。
+- lab4.py保留未改，SHA256 a0b9634d88b88a8a6f13f5d1120f9de400014b4882ac0e041097ee599f263fe1。
+- 四套规则/资金/手续费未改：V36 $20000冷却0，V361 $20000冷却3分钟，V362 $20000冷却5分钟，V37A $18000 J提前退出；买入$2.10卖出$2.10往返$4.20。
+- SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN。只Longbridge只读行情+本地模拟，禁止券商订单。
+
+目标一：四套长期稳定运行（单独验收：PARTIAL）
+- 01:22检查发现：systemd unit not-found/inactive，/etc/systemd/system无nvda unit，Supervisor/Collector/四Worker全死。DB最后写入约01:13 CST，存在约9分钟记录中断，历史未丢但该时段秒级记录缺失，不能声称无数据丢失。
+- 恢复前DB：second_records 3752/3752/3749/3749，minute_records 105/105/105/105，trades 0，integrity_check四套ok。
+- 用既有幂等脚本 launch/restore_systemd.sh 恢复：9/9 unit SHA256校验OK，安装9 unit，daemon-reload，enable，start。未重装项目、未清库、未重置资金、未覆盖历史、未改策略。
+- 恢复后：nvda-experiment.service enabled+active；09:15/09:20/09:25/09:29 ET四个preopen timer enabled，下次2026-12-28 14:15-14:29 UTC（北京22:15-22:29）。
+- PID：Supervisor2168，Collector2178，V36=2179，V361=2180，V362=2181，V37A=2182。
+- 60秒观察01:22:36-01:23:36 CST：second_records四套各+55，minute_records各+1（106->107），integrity四套ok，同PID无重启。
+- 资金：20000/20000/20000/18000，持仓0，trades0。四套独立DB独立记录。
+- 长期稳定（多日不中断）尚未证明：PARTIAL，不得写长期PASS。
+
+目标二：真实行情开盘验证（单独验收：NOT VERIFIED）
+- 当前休市：NVDA 141.83，continuity=STALE_OR_MARKET_CLOSED，fresh=false，陈旧行情禁止模拟成交，成交0笔，未伪造行情/成交。
+- 等待2026-12-28 22:25-22:30 CST开盘门禁：验证market_ts持续更新、continuity=OK、fresh=True、四套独立KDJ/信号、本地模拟买卖、手续费$2.10/$2.10、独立资金盈亏。未到时段不验证。
+
+目标三：VM重启后自动恢复（单独验收：NOT RUN / NOT VERIFIED）
+- 根因证据：根文件系统/为overlay，upperdir=/run/hatch/overlay/upper，fsync=volatile；/home/hatch为btrfs持久卷。/etc/systemd/system写入易失overlay，VM替换/overlay重置后unit丢失；workspace内launch源文件、DB、lab4在持久卷保留。这解释unit反复丢失而DB/历史完好。平台为何触发替换/重置：NOT VERIFIED。
+- 机制：workspace launch/为唯一可信源（9 unit+restore_systemd.sh SHA校验，校验失败中止）；VM外Claude cron nvda-experiment-watchdog每15分钟enabled，上次2026-12-28 01:12:35 CST成功，下次01:26:44 CST；发现unit丢失/未运行则运行恢复脚本并查DB/资金/历史。
+- 本轮恢复是人工执行恢复脚本证明脚本有效；watchdog在本次中断后尚未到触发时间，无人干预自动拉起未实际发生。VM整机重启自动恢复 NOT RUN，不得声称已完成。需真实VM替换事件中watchdog自动恢复并留证据后才可验收。
+
+下一步
+- 保持四套持续运行，不开发LAB，不改四套。
+- 周一22:15-22:30 ET盘前timer+开盘门禁验证目标二。
+- 目标三等真实事件验证；三目标全完成后提交总验收报告，等Frank批准再恢复LAB开发。
