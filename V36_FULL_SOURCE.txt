@@ -1,0 +1,1006 @@
+NVDA V36 FULL SOURCE EXPORT
+Generated UTC 2026-12-27T15:27:11.530212+00:00
+Running root: /home/hatch/workspace/NVDA_EXPERIMENT_V1
+NOTE: No per-version strategy.py exists in running directory. Actual strategy/KDJ/sim-fill/DB logic is shared supervisor/engine.py, differentiated only by V36/config.json. original_reference files at end are NOT running, included for provenance only.
+
+
+===== V36/config.json SHA256=6e51ad024aaf823d4fa6f2da2bcddb5b9749b8eeec4366578ad979f51a4bd750 bytes=415 =====
+{
+ "version": "V36",
+ "source_dir": "v36",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 0,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "preclose_exit_beijing": "04:58",
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 2.1,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN"
+}
+
+===== supervisor/engine.py SHA256=f518ae5d8fe1b026fe1fd29008359b8b80f9cee20044bcda730af8a6bccee628 bytes=11943 =====
+"""NVDA experiment engine. KDJ formula copied from existing strategy.py kdj_j():
+RSV on latest 9 1m bars incl forming bar, K=2/3K+1/3RSV, D=2/3D+1/3K, J=3K-2D, K=D=50 seed.
+Only kgolden logic retained; old regime/opening/rsi/vwap paths in source were unreachable
+(loop was for method in ("kgolden",)) and are NOT carried into experiment. No broker order code."""
+import json, sqlite3, time, os, sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from market_time import is_preclose
+def kdj(bars):
+    k=d=50.0; j=50.0
+    for i,b in enumerate(bars):
+        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
+        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
+    return k,d,j
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY CHECK(id=1),initial REAL,cash REAL,realized REAL);
+CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY,entry_ts REAL,entry_price REAL,qty INTEGER,jpeak REAL,mfe REAL,mae REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_orders(id TEXT PRIMARY KEY,ts REAL,side TEXT,reason TEXT,signal_price REAL,status TEXT);
+CREATE TABLE IF NOT EXISTS sim_fills(id TEXT PRIMARY KEY,order_id TEXT,ts REAL,side TEXT,price REAL,qty INTEGER,fee REAL,slippage_pct REAL,spread REAL,assumption TEXT);
+CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY,entry_ts REAL,exit_ts REAL,entry_price REAL,exit_price REAL,qty INTEGER,reason TEXT,pnl_net REAL,duration_min REAL,mfe REAL,mae REAL,post_1m REAL,post_3m REAL,post_5m REAL,post_10m REAL,post_15m REAL);
+CREATE TABLE IF NOT EXISTS minute_records(minute TEXT PRIMARY KEY,ts REAL,o REAL,h REAL,l REAL,c REAL,v REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,signal_price REAL,reason TEXT,fill_price REAL,pos_qty INTEGER,pos_cost REAL,realized REAL,unrealized REAL,cash REAL,equity REAL,ret_pct REAL,market_ts REAL,source TEXT,continuity TEXT);
+CREATE TABLE IF NOT EXISTS equity_curve(ts REAL,equity REAL,cash REAL,unrealized REAL);
+CREATE TABLE IF NOT EXISTS signal_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,version TEXT NOT NULL,event_timestamp REAL NOT NULL,market_timestamp REAL,price REAL,k REAL,d REAL,j REAL,event_type TEXT NOT NULL,reason TEXT,simulated_order_id TEXT,simulated_fill_id TEXT);
+CREATE TRIGGER IF NOT EXISTS signal_events_no_update BEFORE UPDATE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signal_events_no_delete BEFORE DELETE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+"""
+class Engine:
+    def __init__(self,root,version):
+        self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+        if not self.db.execute("SELECT 1 FROM account").fetchone():
+            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+        self.db.commit()
+    def get(self,k,default=None):
+        r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+    def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+    def event(self,now,market,price,k,d,j,event_type,reason="",oid=None,fid=None):
+        self.db.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          (self.version,now,market.get("market_ts"),price,k,d,j,event_type,reason,oid,fid))
+    def log(self,msg):
+        with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+    def tick(self,market,now=None):
+        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+        if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+        k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+        if k<=d: wait=False
+        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+        received=float(market.get("received_ts") or market.get("market_ts") or 0)
+        fresh=market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
+        prev_fresh=self.get("prev_fresh")
+        if prev_fresh is not False and not fresh: self.event(now,market,price,k,d,j,"MARKET_STALE",str(market.get("continuity")))
+        elif prev_fresh is False and fresh: self.event(now,market,price,k,d,j,"MARKET_RECOVERED","continuity OK and timestamps fresh")
+        self.set("prev_fresh",fresh)
+        if golden: self.event(now,market,price,k,d,j,"GOLDEN_CROSS","prev K<=D, current K>D")
+        if death: self.event(now,market,price,k,d,j,"DEATH_CROSS","prev K>=D, current K<D")
+        acct=self.db.execute("SELECT * FROM account WHERE id=1").fetchone(); cash,realized=acct["cash"],acct["realized"]
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        signal=""; reason=""; fill_price=None
+        slip=self.cfg["slippage_assumption_pct"]
+        if pos:
+            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+            jpeak=pos["jpeak"]
+            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
+            self.db.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,jpeak,pos["id"]))
+            held=(now-pos["entry_ts"])/60
+            exit_reason=None
+            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
+            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
+            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and price>pos["entry_price"]: exit_reason="J_EARLY_EXIT"
+            elif held>=90: exit_reason="MAX_HOLD_90M"
+            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
+            if exit_reason and fresh:
+                oid=f"{self.version}-SELL-{int(pos['entry_ts'])}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1-slip); pnl=(fill_price-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]
+                    self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",exit_reason,price))
+                    self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],self.cfg["fee_round_trip_usd"],slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                    self.db.execute("UPDATE positions SET status='CLOSED' WHERE id=?",(pos["id"],))
+                    self.db.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae) VALUES(?,?,?,?,?,?,?,?,?,?)",(pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],exit_reason,pnl,held,mfe,mae))
+                    cash+=fill_price*pos["qty"]-self.cfg["fee_round_trip_usd"]; realized+=pnl
+                    self.db.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
+                    wait=True; signal="SELL"; reason=exit_reason
+                    ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+                    self.event(now,market,price,k,d,j,ev,exit_reason,oid,oid+"-F")
+                    if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                        self.set("cooldown_until",now+self.cfg["cooldown_min_after_stop"]*60)
+                    pos=None
+        if not pos and golden and not wait and fresh:
+            if now < (self.get("cooldown_until",0) or 0):
+                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+            else:
+                oid=f"{self.version}-BUY-{int(market.get('market_ts') or now)}-{int(k*1000)}"
+                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+                    fill_price=price*(1+slip); budget=min(self.cfg["budget_usd"],cash); qty=int(budget//fill_price)
+                    if qty>0:
+                        self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY","NEW_GOLDEN_CROSS",price))
+                        self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,0,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+                        self.db.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status) VALUES(?,?,?,?,0,0,'OPEN')",(now,fill_price,qty,j if j>=90 else None))
+                        cash-=fill_price*qty; self.db.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+                        signal="BUY"; reason="NEW_GOLDEN_CROSS"
+                        self.event(now,market,price,k,d,j,"BUY_SIGNAL",reason,oid,None)
+                        self.event(now,market,fill_price,k,d,j,"BUY_SIM_FILL",reason,oid,oid+"-F")
+        elif golden and not signal: signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else ("stale_or_discontinuous_market" if not fresh else "position_open")
+        self.set("prev_kd",[k,d]); self.set("wait_reset",wait)
+        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        unreal=((price-pos["entry_price"])*pos["qty"]) if pos else 0.0
+        equity=cash+((price*pos["qty"]) if pos else 0)
+        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600)); b=bars[-1]
+        cols=[r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")]
+        vals=(minute,now,b["o"],b["h"],b["l"],b["c"],b.get("v",0),k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/self.cfg["budget_usd"]-1)*100,market.get("market_ts"),market.get("source"),market.get("continuity"))
+        if "received_ts" in cols: vals=vals+(received,market.get("data_quality") or market.get("continuity"))
+        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
+        updates=",".join(f"{c}=excluded.{c}" for c in cols[1:len(vals)])
+        # One row per natural minute (PK); within-minute refresh only forward in time, never backward overwrite.
+        self.db.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
+        # post-trade marks
+        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
+            self.db.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+        if self.get("last_equity_minute")!=minute:
+            self.db.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal)); self.set("last_equity_minute",minute)
+        self.db.commit()
+        return {"ok":True,"k":k,"d":d,"j":j,"golden":golden,"signal":signal,"reason":reason,"fresh":fresh,"equity":equity,"pos_qty":pos["qty"] if pos else 0}
+
+
+===== supervisor/worker.py SHA256=5778b115c4b310a6108204523fc3cf94472dc06ee4697175e0c6bec9a6f3e0fb bytes=1114 =====
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent))
+from engine import Engine
+from latest_io import read_latest, write_json_atomic
+root=Path(__file__).resolve().parent.parent; version=sys.argv[1]
+eng=Engine(root,version); eng.log(f"START pid={os.getpid()}")
+while True:
+    try:
+        m=read_latest(root/"common_market_data"/"latest.json")
+        if m is None:
+            # Startup race / collector not yet published: wait, heartbeat alive, no fills.
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":{"ok":False,"reason":"waiting_latest_json","fresh":False,"pos_qty":0},"market_ts":None,"continuity":"WAITING_LATEST"})
+        else:
+            r=eng.tick(m)
+            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":r,"market_ts":m.get("market_ts"),"continuity":m.get("continuity")})
+            if r.get("signal"): eng.log(str(r))
+    except Exception as e:
+        eng.log(f"ERROR {type(e).__name__}: {e}")
+    time.sleep(1)
+
+
+===== supervisor/supervisor.py SHA256=2b4752e2aa873863dc1b5dbd89de425654a80383a02912fe2057a007b854e713 bytes=1852 =====
+import subprocess,sys,time,os,signal,fcntl
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+procs={}; stopping=False
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    print("SUPERVISOR_ALREADY_RUNNING",flush=True); sys.exit(0)
+(root/"supervisor"/"supervisor.pid").write_text(str(os.getpid()))
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def start(name):
+    out=open(root/"audit_logs"/f"{name}.out","a")
+    p=subprocess.Popen([sys.executable]+cmd_for(name),stdout=out,stderr=subprocess.STDOUT)
+    procs[name]=p; (root/"supervisor"/f"{name}.pid").write_text(str(p.pid)); print(name,p.pid,flush=True)
+def on_term(sig,frm):
+    global stopping; stopping=True
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+start("collector")
+for v in ["V36","V361","V362","V37A"]: start(v)
+while not stopping:
+    for name,p in list(procs.items()):
+        if p.poll() is not None and not stopping:
+            print(f"RESTART {name} exit={p.returncode}",flush=True); start(name)
+    time.sleep(1)
+# Ordered shutdown: restart behaviour already disabled; workers first, collector last. No kill -9 first.
+print("STOPPING ordered workers then collector",flush=True)
+for name in ["V36","V361","V362","V37A","collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None: p.terminate()
+deadline=time.time()+15
+for name,p in procs.items():
+    try: p.wait(timeout=max(0,deadline-time.time()))
+    except subprocess.TimeoutExpired:
+        print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True); p.kill(); p.wait()
+    print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+print("SUPERVISOR_STOPPED",flush=True)
+
+
+===== supervisor/market_time.py SHA256=936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c bytes=1116 =====
+"""US market clock helpers. America/New_York handles EST/EDT automatically:
+regular session 09:30-16:00 ET = 22:30-05:00 Beijing in winter,
+21:30-04:00 Beijing in summer. Preclose exit window starts 15:58 ET
+(04:58 Beijing winter / 03:58 Beijing summer), never hardcoded Beijing."""
+from datetime import datetime, time as dtime
+from zoneinfo import ZoneInfo
+ET = ZoneInfo("America/New_York")
+def et_datetime(ts):
+    return datetime.fromtimestamp(ts, ET)
+def is_regular_session(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(9, 30) <= dt.time() < dtime(16, 0)
+def is_preclose(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(15, 58) <= dt.time() < dtime(16, 0)
+def seconds_to_session(ts):
+    """Seconds until next weekday 09:29:50 ET (approx, for collector sleep cap)."""
+    dt = et_datetime(ts)
+    for add in range(0, 8):
+        from datetime import timedelta
+        cand = (dt + timedelta(days=add)).replace(hour=9, minute=29, second=50, microsecond=0)
+        if cand.weekday() < 5 and cand.timestamp() > ts:
+            return cand.timestamp() - ts
+    return 3600.0
+
+
+===== supervisor/latest_io.py SHA256=493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde bytes=1018 =====
+"""latest.json / heartbeat IO without startup races.
+Writer: unique tmp file + fsync + atomic os.replace (readers never see partial JSON).
+Reader: missing file (collector not yet written at startup) returns None instead of
+crashing the worker; transient partial/corrupt content is retried briefly."""
+import json, os, time
+from pathlib import Path
+def write_json_atomic(path, obj):
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    with open(tmp, "w") as f:
+        f.write(json.dumps(obj)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+def read_latest(path, retries=5, delay=0.1):
+    path = Path(path)
+    for i in range(retries):
+        try:
+            return json.loads(path.read_text())
+        except FileNotFoundError:
+            return None  # startup race: collector has not published yet; caller waits
+        except (json.JSONDecodeError, OSError):
+            if i == retries - 1:
+                return None
+            time.sleep(delay)
+    return None
+
+
+===== common_market_data/market_collector.py SHA256=d96ca5bf483f8e86fb049c69d6e9d62e4b39a946a3d3a3e9c06f0c9837305968 bytes=4103 =====
+"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints."""
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,"/home/hatch/workspace/custom-connectors/custom.longbridge/bin")
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
+from market_time import is_regular_session, seconds_to_session
+from latest_io import write_json_atomic
+from longbridge import call
+root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+bars=[]; last_ts=0; events=[]
+def _last_snapshot_minute():
+    try:
+        lines=(out/"minute_snapshots.jsonl").read_text().strip().splitlines()
+        for line in reversed(lines):
+            r=json.loads(line)
+            if "minute_key" in r: return int(r["minute_key"])
+            if r.get("received_ts"): return int(float(r["received_ts"])//60)
+    except Exception: pass
+    return None
+last_snapshot_minute=_last_snapshot_minute()
+def snapshot_once(now,record):
+    """Append at most one snapshot per natural (received-time) minute, incl. after restart."""
+    global last_snapshot_minute
+    minute_key=int(now//60)
+    if last_snapshot_minute is not None and minute_key<=last_snapshot_minute: return False
+    record=dict(record); record["minute_key"]=minute_key; record["received_ts"]=now
+    record.setdefault("market_ts",None); record.setdefault("data_quality",record.get("continuity","UNKNOWN"))
+    with open(out/"minute_snapshots.jsonl","a") as f: f.write(json.dumps(record)+"\n"); f.flush(); os.fsync(f.fileno())
+    last_snapshot_minute=minute_key; return True
+def log(m):
+    with open(out/"collector.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {m}\n")
+log(f"START pid={os.getpid()}")
+while True:
+    now=time.time(); in_session=is_regular_session(now)
+    try:
+        r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
+        price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
+        if not bars or int(now)%15<2:
+            cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
+            nb=[]
+            for c in (cr.get("data") or {}).get("candlesticks") or []:
+                nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
+            if nb: bars=nb[-400:]
+        continuity="OK"
+        if mts<last_ts: continuity="TIMESTAMP_BACKWARD"
+        elif now-mts>120: continuity="STALE_OR_MARKET_CLOSED"
+        gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
+        if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+        if bars and price>0 and continuity=="OK":
+            minute=int(mts//60*60)
+            if bars[-1]["ts"]==minute:
+                b=bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price)
+            elif minute>bars[-1]["ts"]:
+                bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":0})
+        data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
+        write_json_atomic(out/"latest.json",data)
+        snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+        last_ts=max(last_ts,mts)
+    except Exception as e:
+        log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
+        events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
+        # Disconnect minute: quality marker only; never fill old price as new market data.
+        snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
+    time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
+
+
+===== launch/start.sh SHA256=0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 bytes=521 =====
+#!/bin/bash
+cd "$(dirname "$0")/.." || exit 1
+pid=""
+[ -f supervisor/supervisor.pid ] && pid=$(cat supervisor/supervisor.pid 2>/dev/null)
+if [ -n "$pid" ] && [ -d "/proc/$pid" ] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "supervisor/supervisor.py"; then
+  echo "ALREADY_RUNNING supervisor pid=$pid (no second supervisor started)"; cat supervisor/*.pid; exit 0
+fi
+nohup python3 supervisor/supervisor.py >> audit_logs/supervisor.out 2>&1 &
+echo $! > supervisor/supervisor.pid
+sleep 3; cat supervisor/*.pid
+
+
+===== launch/stop.sh SHA256=3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 bytes=1006 =====
+#!/bin/bash
+cd "$(dirname "$0")/.." || exit 1
+pid=""
+[ -f supervisor/supervisor.pid ] && pid=$(cat supervisor/supervisor.pid 2>/dev/null)
+if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
+  kill -TERM "$pid" 2>/dev/null || true
+  for i in $(seq 1 30); do [ -d "/proc/$pid" ] || break; sleep 1; done
+  if [ -d "/proc/$pid" ]; then echo "FAIL supervisor pid=$pid still running after SIGTERM wait"; exit 1; fi
+fi
+# Verify children really exited; only ordered SIGTERM fallback, never kill -9 first.
+fail=0
+for name in V36 V361 V362 V37A collector; do
+  f="supervisor/$name.pid"; [ -f "$f" ] || continue; p=$(cat "$f")
+  if [ -n "$p" ] && [ -d "/proc/$p" ]; then kill -TERM "$p" 2>/dev/null || true; fi
+done
+sleep 2
+for name in V36 V361 V362 V37A collector supervisor; do
+  f="supervisor/$name.pid"; [ -f "$f" ] || continue; p=$(cat "$f")
+  if [ -n "$p" ] && [ -d "/proc/$p" ]; then echo "FAIL $name pid=$p still running"; fail=1; else echo "EXITED $name pid=$p"; fi
+done
+[ "$fail" = 0 ] && echo stopped
+exit $fail
+
+
+===== launch/restart.sh SHA256=e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 bytes=83 =====
+#!/bin/bash
+"$(dirname "$0")/stop.sh" || exit 1
+sleep 1
+"$(dirname "$0")/start.sh"
+
+
+===== launch/status.sh SHA256=d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 bytes=226 =====
+#!/bin/bash
+cd "$(dirname "$0")/.."; for f in supervisor/*.pid; do echo -n "$f "; cat $f; ps -p $(cat $f) -o pid,etime,cmd --no-headers; done; cat V36/heartbeat.json V361/heartbeat.json V362/heartbeat.json V37A/heartbeat.json
+
+
+===== launch/init_db.py SHA256=3fbad708b59055b6c89eec4575b56ee17e553b97b093a2a3f3efa78aaa596213 bytes=180 =====
+import sys;sys.path.insert(0,'supervisor');from engine import Engine;from pathlib import Path
+for v in ['V36','V361','V362','V37A']: Engine(Path('.').resolve(),v);print(v,'db ok')
+
+
+===== launch/backup.py SHA256=626043e308a17561b548f1c465107f736a84c9870f809181aa5dd81e924f60aa bytes=176 =====
+import shutil,time,pathlib
+ts=time.strftime('%Y%m%d_%H%M%S')
+for v in ['V36','V361','V362','V37A']: shutil.copy(f'{v}/db.sqlite',f'backups/{v}_{ts}.sqlite')
+print('backup',ts)
+
+
+===== EXTERNAL HELPER custom.longbridge/bin/longbridge.py SHA256=064168c7cf07f9be63a3e8742e1f4e2a94ff8669bdd1e500eba2dcb5ffd1d225 bytes=1681 =====
+#!/usr/bin/env python3
+import json, sys, urllib.request
+sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
+from dynamic_credentials import add_surrogate_to_request, read_json_response
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise RuntimeError("redirect refused")
+
+def call(path, body=None, method=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request("https://openapi.longbridge.com" + path, data=data, method=method or ("POST" if data else "GET"))
+    req.add_header("Content-Type", "application/json")
+    add_surrogate_to_request(req, "custom.longbridge", allowed_hosts=["openapi.longbridge.com", "openapi.longbridge.cn"])
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=30) as r:
+            return read_json_response(r)
+    except urllib.error.HTTPError as e:
+        return {"http_status": e.code, "body": e.read().decode(errors="replace")[:2000]}
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    if cmd == "quotes":
+        print(json.dumps(call("/v1/quote/quotes", {"symbol": sys.argv[2:]}), ensure_ascii=False, indent=1))
+    elif cmd == "option-expiry":
+        print(json.dumps(call("/v1/quote/options/expiry-dates", {"symbol": sys.argv[2]}), ensure_ascii=False, indent=1))
+    elif cmd == "option-strikes":
+        print(json.dumps(call("/v1/quote/options/strikes", {"symbol": sys.argv[2], "expiry_date": sys.argv[3]}), ensure_ascii=False, indent=1))
+    elif cmd == "option-quotes":
+        print(json.dumps(call("/v1/quote/options/quotes", {"symbol": sys.argv[2:]}), ensure_ascii=False, indent=1))
+
+
+===== NOT_RUNNING_REFERENCE original_reference/v36_strategy.py SHA256=1e03bfe6911d95414db68ee2a145bcd1b091ab013997e81826c92f22ef55e097 bytes=20117 =====
+#!/usr/bin/env python3
+"""6种打法自动扫描、自动切换（frank 2026-12-25确认先写、再讨论改）。
+参数各自独立，不混：
+1. 单边下跌：当日跌幅<=-2%且价格<VWAP，只开下跌KDJ，J<22拐头+放量
+   +RSI<45+MACD绿柱缩短买，止盈0.3%，峰值+0.2%后回落0.2%卖，止损0.2%。
+2. 单边上涨：价格>VWAP*1.002且当日涨幅>1%，开上涨KDJ+RSI；
+   KDJ J<35拐头+K拐头+放量+MACD绿柱缩短买，止盈0.8%；
+   RSI<40拐头买，止盈1.0%；两者止损0.2%。
+3. 正常震荡：其余行情，开正常KDJ+均线+RSI；
+   KDJ买入同上，止盈0.3%；均线低于VWAP 0.25%买，止盈0.5%，止损0.3%；
+   RSI<40拐头买，止盈0.5%，止损0.2%。
+均线/RSI另有RSI80拐头卖、峰值+0.35%后回落到入场+0.05%保本卖。
+6. 开盘拉升两层埋伏（frank 2026-12-25让先写）：22:30开盘时取全时段K线
+   (trade_session=100)看22:00-22:29盘前。盘前涨幅>=0.5%（相对昨收）、
+   22:29收盘>22:00收盘（越走越高）、后10分钟量>前10分钟量、QQQ盘前涨幅>=0.2%，
+   四条全中算盘前强势：开盘3分钟内先埋伏半仓（NVDA 5000美元/GOOGL 2500美元），
+   止损0.3%。开盘30分钟内价格站上开盘价+0.8%且高于VWAP 0.2%算确认：
+   已埋伏的加半仓，没埋伏的直接买满仓（NVDA 10000美元/GOOGL 5000美元），
+   确认买入止损0.2%。止盈0.8%，峰值+0.3%后回落0.2%提前卖。
+   每天每只最多做一轮，卖出后当天不再进。总额仍定死20000美元共用。
+已有仓位按买入时打法卖完；新买入按当前行情切换。亏后同打法同标的冷却5分钟。
+总上限定死20000美元（frank 2026-12-25），NVDA和GOOGL共用；NVDA每笔10000美元，GOOGL每笔5000美元且GOOGL总占用最多5000美元；NVDA处于单边上涨时GOOGL不开新仓，额度留给NVDA。
+指标用1分钟K线，约1秒扫描下单和盯出场。模拟盘信号由executor转真实模拟单。
+"""
+import json, sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+sys.path.insert(0, "/home/hatch/workspace/goals/goal/hidden_files/paper_strategy")
+sys.path.insert(0, "/home/hatch/workspace/custom-connectors/custom.longbridge/bin")
+import sys;sys.path.insert(0,'/home/hatch/workspace/goals/goal/hidden_files/paper_strategy')
+from strategy import rsi, atr
+from pathlib import Path as _P
+LEDGER=_P('/home/hatch/workspace/nvda_four/v36/ledger.jsonl')
+from longbridge import call
+
+BJ = timezone(timedelta(hours=8))
+HERE = Path(__file__).parent
+STATE = HERE / "regular_three_state.json"
+GATE = HERE / "daily_gate.json"
+SYMBOLS = ["NVDA"]  # frank 2026-12-25: only NVDA  # frank 2026-12-24 22:55: add GOOGL, separate 1w
+TOTAL_CAP=20000.0   # frank: total quota fixed at 20000, all symbols/methods share it
+SIZES = {"NVDA": 20000.0, "GOOGL": 5000.0}  # frank 2026-12-25 punch: NVDA golden cross full 20000   # per-trade size
+SYMBOL_CAPS = {"GOOGL": 5000.0}   # GOOGL total occupancy cap
+FEES = 2.1
+SLIP = 0.0005
+
+def load():
+    try: return json.loads(STATE.read_text())
+    except Exception: return {"bars": {}, "pos": {}}
+
+def gate_ok(now, session_date):
+    try: g=json.loads(GATE.read_text())
+    except Exception: return False,"no daily news/macro gate file"
+    if g.get("date")!=session_date: return False,f"gate stale {g.get('date')}"
+    if g.get("decision") not in ("trade","reduced"): return False,g.get("reason","no_trade")
+    for a,b in g.get("blackouts",[]):
+        if a <= now.strftime("%H:%M") <= b: return False,f"macro blackout {a}-{b}"
+    return True,g.get("decision")
+
+def main():
+    now = datetime.now(BJ)
+    st = load()
+    # Session crosses Beijing midnight: 00:00-05:00 belongs to the prior
+    # evening's session, otherwise bars/positions would reset at 00:00.
+    session_date = (now.date() if now.hour >= 12
+                    else now.date() - timedelta(days=1)).isoformat()
+    if st.get("session_date") != session_date:
+        st = {"bars": {}, "pos": {}, "session_date": session_date}
+    close_h = 2 if session_date == "2026-12-24" else 5  # Christmas Eve early close 02:00 Beijing
+    in_pre = (now.hour,now.minute) >= (22,30) or (now.hour,now.minute) < (close_h,0)
+    if not in_pre and not st["pos"]:
+        STATE.write_text(json.dumps(st))
+        print(json.dumps({"now":now.isoformat(),"observe_only":"outside regular 22:30-05:00 Beijing","open":{}},ensure_ascii=False)); return
+    r = call("/v1/quote/quotes", {"symbol": [s + ".US" for s in SYMBOLS]})
+    quotes = {q["symbol"].replace(".US", ""): q for q in (r.get("data") or {}).get("secu_quote") or []}
+    # 开盘埋伏：22:30后首次运行时取全时段K线算盘前强势，缓存当天
+    if in_pre and "opening_signal" not in st:
+        sig = {}
+        try:
+            allq = call("/v1/quote/quotes", {"symbol": [x + ".US" for x in SYMBOLS + ["QQQ"]]})
+            prevs = {q["symbol"].replace(".US", ""): float(q.get("prev_close") or 0)
+                     for q in (allq.get("data") or {}).get("secu_quote") or []}
+            for x in SYMBOLS + ["QQQ"]:
+                cr = call("/v1/quote/candlesticks", {"symbol": x + ".US", "period": 1, "count": 1000, "trade_session": 100})
+                pre_bars = []
+                for c in (cr.get("data") or {}).get("candlesticks") or []:
+                    t = datetime.fromtimestamp(int(c["timestamp"]), BJ)
+                    if t.strftime("%Y-%m-%d") == session_date and "22:00" <= t.strftime("%H:%M") < "22:30":
+                        pre_bars.append({"c": float(c["close"]), "v": float(c["volume"])})
+                if len(pre_bars) >= 20 and prevs.get(x):
+                    sig[x] = {"pre_chg": pre_bars[-1]["c"] / prevs[x] - 1,
+                              "rising": pre_bars[-1]["c"] > pre_bars[0]["c"],
+                              "vol_up": sum(b["v"] for b in pre_bars[-10:]) > sum(b["v"] for b in pre_bars[:10])}
+            for x in SYMBOLS:
+                a, qq = sig.get(x) or {}, sig.get("QQQ") or {}
+                sig[x] = bool(a.get("pre_chg", 0) >= 0.005 and a.get("rising") and a.get("vol_up")
+                              and qq.get("pre_chg", 0) >= 0.002)
+        except Exception:
+            sig = {x: False for x in SYMBOLS}
+        st["opening_signal"] = sig
+    rows = []
+    for sym in SYMBOLS:
+        q = quotes.get(sym) or {}
+        pre = {}
+        price = float(pre.get("last_done") or q.get("last_done") or 0)
+        vol = float(pre.get("volume") or q.get("volume") or 0)
+        if price <= 0: continue
+        # frank 2026-12-24 22:41: indicators on 1-minute bars (same as
+        # backtest); 1-second loop only executes orders / watches exits.
+        # Seed with real Longbridge 1m candles for indicator warmup.
+        if st.setdefault("bar_modes", {}).get(sym) != "1m":
+            cr = call("/v1/quote/candlesticks", {"symbol": sym + ".US", "period": 1, "count": 390})
+            seeded = []
+            for c in (cr.get("data") or {}).get("candlesticks") or []:
+                seeded.append({"t": datetime.fromtimestamp(int(c["timestamp"]), BJ).isoformat(),
+                               "ts": int(c["timestamp"]), "minute": datetime.fromtimestamp(int(c["timestamp"]), BJ).strftime("%Y-%m-%dT%H:%M"),
+                               "c": float(c["close"]), "h": float(c["high"]), "l": float(c["low"]),
+                               "o": float(c["open"]), "v": float(c["volume"]), "cumvol": vol})
+            if seeded:
+                st["bars"][sym] = seeded; st["bar_modes"][sym] = "1m"
+        bars = st["bars"].setdefault(sym, [])
+        dv = max(vol - bars[-1]["cumvol"], 0) if bars else 0
+        minute = now.strftime("%Y-%m-%dT%H:%M")
+        if bars and bars[-1].get("minute") == minute:
+            b = bars[-1]; b["c"] = price; b["h"] = max(b["h"], price); b["l"] = min(b["l"], price)
+            b["v"] += dv; b["cumvol"] = vol; b["t"] = now.isoformat()
+        else:
+            bars.append({"t": now.isoformat(), "ts": int(now.timestamp()), "minute": minute, "c": price, "h": price, "l": price, "o": price, "v": dv, "cumvol": vol})
+        bars = bars[-400:]; st["bars"][sym] = bars
+        if len(bars) < 20: continue
+        start_ts = int(datetime.fromisoformat(session_date + "T22:30:00+08:00").timestamp())
+        today_bars = [b for b in bars if b.get("ts", 0) >= start_ts] or bars[-1:]
+        pv = sum(b["c"] * b["v"] for b in today_bars); tv = sum(b["v"] for b in today_bars)
+        vwap = pv / tv if tv else price
+        closes = [b["c"] for b in bars]
+        rr, rp = rsi(closes), rsi(closes[:-1])
+        def kdj_j(bs):
+            k=d=50;j=50; js=[]
+            for ii,bb in enumerate(bs):
+                lo=min(x["l"] for x in bs[max(0,ii-8):ii+1]);hi=max(x["h"] for x in bs[max(0,ii-8):ii+1])
+                rsv=50 if hi==lo else (bb["c"]-lo)/(hi-lo)*100
+                k=2/3*k+1/3*rsv;d=2/3*d+1/3*k;j=3*k-2*d;js.append(j)
+            return k, d, j, js
+        kk, dd, jj, j_hist = kdj_j(bars); kp, dp, jp, _ = kdj_j(bars[:-1])
+        # V3: true per-second cross event vs previous scan KD
+        prev_kd = st.setdefault("prev_kd", {}).get(sym)
+        scan_ts = now.timestamp()
+        prev_scan = st.setdefault("prev_scan_ts", {}).get(sym)
+        scan_interval = round(scan_ts - prev_scan, 3) if prev_scan else None
+        st["prev_scan_ts"][sym] = scan_ts
+        new_golden = bool(prev_kd and prev_kd[0] <= prev_kd[1] and kk > dd and scan_interval is not None and scan_interval <= 10)  # V3.1 stale state rebase only
+        if kk <= dd:
+            st.setdefault("kgolden_wait_reset", {})[sym] = False
+        st["prev_kd"][sym] = [kk, dd]
+        # frank 2026-12-25: normal KDJ only, J must have touched <=5 within
+        # the last 15 bars, then K crosses above D (golden cross) to buy.
+        kdj_zero_golden = kk > dd and kp <= dp  # frank 2026-12-25: normal KDJ, zero-touch removed, golden cross only
+        vol_ok = bars[-1]["v"] > (sum(b["v"] for b in bars[-21:-1])/20*0.8 if len(bars)>=21 else 0)
+        # frank 2026-12-24: KDJ alone is not enough. If MACD histogram is
+        # still expanding downward, the downtrend has room left; no buy.
+        def _ema(vals, n):
+            k = 2/(n+1); e = vals[0]
+            for v in vals[1:]: e = v*k + e*(1-k)
+            return e
+        def _hist(vals):
+            if len(vals) < 35: return 0.0
+            difs = [_ema(vals[:i+1],12)-_ema(vals[:i+1],26) for i in range(25,len(vals))]
+            return difs[-1] - _ema(difs,9)
+        macd_ok = _hist(closes) >= _hist(closes[:-1])
+        atr_v = atr(bars) or price * 0.002
+        # frank 2026-12-24: auto regime, no manual intervention
+        open_px = float(q.get("open") or (bars[0]["c"] if bars else price))  # real session open, not first collected bar
+        day_chg = price / open_px - 1 if open_px else 0
+        # frank 2026-12-24 23:43: NO cooldown, second-level scan.
+        # Regime by price vs VWAP, not day change:冲高回落震荡下跌
+        # (price at/below VWAP) starts VWAP method immediately.
+        if day_chg <= -0.02 and price < vwap:
+            regime = "crash"
+        elif price > vwap * 1.002 and day_chg > 0.01:
+            regime = "up"
+        else:
+            regime = "range"
+        regimes = st.setdefault("regimes", {})
+        regimes[sym] = regime
+        active = ("kgolden",)  # V3.6 isolation: only NVDA kgolden may buy
+        for method in ("kgolden",):  # old methods retained in code but never run
+            key = f"{method}:{sym}"
+            pos = st["pos"].get(key)
+            if pos:
+                held_min=(now-datetime.fromisoformat(pos["ts"])).total_seconds()/60; pos["peak"]=max(pos.get("peak",pos["entry"]),price)
+                # frank 2026-12-24: KDJ fake-rebound exit. Fees ~$2.1 on $10k
+                # = 0.021%, so selling at >=entry+0.03% still nets a little.
+                # 1) small bounce +0.05%~+0.2% then fading: sell, lock tiny profit.
+                # 2) held 2min, never reached +0.1%, now fading: sell at once,
+                #    do not wait for -0.2% stop (may be small loss if already red).
+                fake_rebound = False and method == "kdj" and (  # frank 2026-12-24: hold off, over-sensitive
+                    (pos["peak"] >= pos["entry"]*1.0005 and pos["peak"] < pos["entry"]*1.002
+                     and price <= pos["peak"]*0.9997 and price >= pos["entry"]*1.0003)
+                    or (held_min >= 3 and pos["peak"] < pos["entry"]*1.001
+                        and price <= pos["peak"]*0.9995)
+                    or (held_min >= 1 and jj < jp and jj < kk and price < pos["entry"]*0.9995
+                        and pos["peak"] < pos["entry"]*1.002))
+                if method == "opening" and not pos.get("added"):
+                    mins = (now - datetime.fromisoformat(session_date + "T22:30:00+08:00")).total_seconds() / 60
+                    used0 = sum(v.get("qty",0)*v.get("entry",0) for v in st["pos"].values())
+                    if 0 <= mins < 30 and price >= open_px * 1.008 and price > vwap * 1.002 and used0 + SIZES[sym] * 0.5 <= TOTAL_CAP:
+                        fill0 = price * (1 + SLIP); add_qty = int(SIZES[sym] * 0.5 // fill0)
+                        if add_qty > 0:
+                            pos["entry"] = round((pos["entry"] * pos["qty"] + fill0 * add_qty) / (pos["qty"] + add_qty), 4)
+                            pos["qty"] += add_qty; pos["added"] = True; pos["stop_pct"] = 0.002
+                            rows.append({"ts_bj": now.isoformat(), "session": "regular", "symbol": sym, "method": "opening", "action": "shadow_buy", "shadow": True, "price": round(fill0, 4), "qty": add_qty, "regime": "opening_confirm_add", "take_profit": 0.008})
+                tp = pos.get("take_profit", 0.003 if method == "kdj" else 0.005)
+                exit_ = fake_rebound or (now.hour < 12 and (now.hour,now.minute) >= (1,58) if session_date=="2026-12-24" else now.hour < 12 and (now.hour,now.minute) >= (4,58)) or held_min>=90 or (method == "kgolden" and price >= pos["entry"]*1.0015) or (method not in ("rsi","vwap","kgolden") and (price>=pos["entry"]*(1+tp) or (pos["peak"]>=pos["entry"]*(1.003 if method=="opening" else 1.002) and price<=pos["peak"]*0.998))) or price <= pos["entry"] * (1 - pos.get("stop_pct", 0.003 if method=="vwap" else 0.002)) or (method in ("vwap","rsi") and (price >= pos["entry"] * (1+tp) or (rr and rp and rp>=80 and rr<rp) or (pos["peak"] >= pos["entry"]*1.0035 and price <= pos["entry"]*1.0005)))
+                if exit_:
+                    fill = price * (1 - SLIP)
+                    pnl = (fill - pos["entry"]) * pos["qty"] - FEES
+                    rows.append({"ts_bj": now.isoformat(), "session": "regular", "symbol": sym, "method": method, "action": "shadow_sell", "shadow": True, "price": round(fill, 4), "qty": pos["qty"], "entry": pos["entry"], "pnl_net": round(pnl, 2), "fees": FEES, "entry_regime": pos.get("entry_regime"), "scan_interval_s": scan_interval, "signal_ts": now.isoformat()})
+                    del st["pos"][key]
+                    if method == "kgolden": st.setdefault("kgolden_wait_reset", {})[sym] = True
+                    if method == "opening": st.setdefault("opening_done", {})[sym] = True
+                    risk = st.setdefault("risk", {"day_pnl": 0.0, "consec_losses": 0, "pause_until": None})
+                    risk["day_pnl"] = round(risk.get("day_pnl", 0.0) + pnl, 2)
+                    risk["consec_losses"] = risk.get("consec_losses", 0) + 1 if pnl < 0 else 0
+                    if risk["consec_losses"] >= 3:
+                        risk["pause_until"] = (now + timedelta(minutes=30)).isoformat()
+                    if pnl < 0 and method != "kgolden":  # frank 2026-12-25: anti chain-stop, same method+symbol 5min no rebuy after loss sell
+                        st.setdefault("cooldowns", {})[key] = (now + timedelta(minutes=5)).isoformat()
+                continue
+            cd = st.setdefault("cooldowns", {}).get(key)
+            if cd and now < datetime.fromisoformat(cd): continue  # anti chain-stop cooldown
+            ok,why = gate_ok(now, session_date)
+            if Path(__file__).with_name("HALT_TRADING").exists(): continue  # V3.1 order unknown halt
+            if not in_pre or not ok: continue
+            cutoff = (1,45) if session_date=="2026-12-24" else (4,45)
+            if cutoff <= (now.hour,now.minute) < (5,0): continue
+            # frank: KDJ/RSI separate 1w each, do not block each other
+            risk = st.setdefault("risk", {"day_pnl": 0.0, "consec_losses": 0, "pause_until": None})
+            if False and risk.get("day_pnl", 0.0) <= -100: continue  # frank 2026-12-24 23:44: risk brakes OFF tonight
+            if False and risk.get("pause_until") and now < datetime.fromisoformat(risk["pause_until"]): continue  # frank: pause OFF
+            # one-sided crash guard (Nov 19-20 lesson): 30m slide + new low + below VWAP = no knife catching
+            if regime != "crash" and len(closes)>=30 and closes[-1] <= min(closes[-30:]) and closes[-1] < closes[-30]*0.985 and price < vwap: continue
+            if regime != "crash" and closes and price < max(closes)*0.97 and price < vwap: continue
+            day_low=min(closes); day_high=max(closes)
+            reclaim=(price-day_low)/max(day_high-day_low,0.01) if day_high>day_low else 0
+            used = sum(v.get("qty",0)*v.get("entry",0) for v in st["pos"].values())
+            sym_used = sum(v.get("qty",0)*v.get("entry",0) for k,v in st["pos"].items() if k.endswith(":"+sym))
+            mins_open = (now - datetime.fromisoformat(session_date + "T22:30:00+08:00")).total_seconds() / 60
+            opening_ambush = method == "opening" and 0 <= mins_open < 3 and st.get("opening_signal", {}).get(sym) and not st.get("opening_done", {}).get(sym)
+            opening_confirm = method == "opening" and 0 <= mins_open < 30 and price >= open_px * 1.008 and price > vwap * 1.002 and not st.get("opening_done", {}).get(sym)
+            buy = (opening_ambush or opening_confirm or method in active) and not (sym == "GOOGL" and regimes.get("NVDA") == "up" and method != "opening") and used + SIZES[sym] <= TOTAL_CAP and sym_used + SIZES[sym] <= SYMBOL_CAPS.get(sym, TOTAL_CAP) and (opening_ambush or opening_confirm or (method == "reversal" and price < vwap and reclaim >= 0.6 and rr and rr < 45) or ((method == "kdj" and regime in ("down","crash") and jj < 22 and jj > jp and vol_ok and (rr is None or rr < 45) and macd_ok) or (method == "kdj" and regime == "up" and jj < 35 and jj > jp and kk > kp and vol_ok and macd_ok)) or (method == "kgolden" and new_golden and not st.get("kgolden_wait_reset", {}).get(sym)) or (method == "rsi" and rr and rp and rr < 40 and rr > rp) or (method == "vwap" and len(closes) >= 30 and price < vwap * 0.9975))
+            if buy:
+                fill = price * (1 + SLIP); qty = int((SIZES[sym]*0.5 if (opening_ambush or regime=="down" or why=="reduced") else SIZES[sym]) // fill)
+                if qty > 0:
+                    take_profit = 0.008 if method == "opening" else (0.008 if method == "kdj" else 0.01) if regime == "up" else (0.003 if method == "kdj" else 0.005)
+                    st["pos"][key] = {"entry": round(fill, 4), "qty": qty, "ts": now.isoformat(), "entry_regime": regime, "take_profit": take_profit, "stop_pct": 0.003 if opening_ambush else 0.003 if method == "vwap" else 0.0025 if method in ("kgolden","rsi") else 0.002, "added": bool(opening_confirm)}
+                    rows.append({"ts_bj": now.isoformat(), "session": "regular", "symbol": sym, "method": method, "action": "shadow_buy", "shadow": True, "price": round(fill, 4), "qty": qty, "vwap": round(vwap, 4), "rsi": round(rr, 1) if rr else None, "regime": regime, "take_profit": take_profit, "scan_interval_s": scan_interval, "signal_ts": now.isoformat(), "k": round(kk,3), "d": round(dd,3)})
+    STATE.write_text(json.dumps(st))
+    if rows:
+        with LEDGER.open("a") as f:
+            for row in rows: f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print(json.dumps({"now": now.isoformat(), "rows": rows, "open": st["pos"]}, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
+
+
+===== NOT_RUNNING_REFERENCE original_reference/v36_executor.py SHA256=8d2b5b1e13e1723e3d41aefb0917172078b1d0376b836da61061443a415fe23f bytes=17630 =====
+# V3.4 order-level state management via GET order/execution APIs
+import time, subprocess, sys, json, hashlib, os
+sys.path.insert(0,'/home/hatch/workspace/custom-connectors/custom.longbridge/bin')
+from longbridge import call as real_call
+BASE='/home/hatch/workspace/nvda_four/v36/'
+LEDGER='/home/hatch/workspace/nvda_four/v36/ledger.jsonl'
+HALT=BASE+'HALT_TRADING'; INTENT=BASE+'order_intent.json'; KNOWN=BASE+'known_position.json'; STATE=BASE+'regular_three_state.json'; SPOS=BASE+'strategy_position.json'
+TERMINAL={'FilledStatus':'filled','CanceledStatus':'cancelled','CancelledStatus':'cancelled','RejectedStatus':'rejected'}
+def query_all(call,path,key):
+    items=[]; page=1
+    while True:
+        sep='&' if '?' in path else '?'
+        r=call(f'{path}{sep}page={page}',None,'GET')
+        if not isinstance(r,dict) or r.get('code')!=0: return None
+        data=r.get('data') or {}; items+=data.get(key) or []
+        if not data.get('has_more'): return items
+        page+=1
+        if page>50: return None
+def find_order(call,order_id):
+    for path in ['/v1/trade/order/today?symbol=NVDA.US','/v1/trade/order/history?symbol=NVDA.US']:
+        orders=query_all(call,path,'orders')
+        if orders is None: continue
+        for o in orders:
+            if str(o.get('order_id'))==str(order_id): return o
+    return None
+def executions_for(call,order_id):
+    total=0; found=False; seen_ids=set()
+    for path in ['/v1/trade/execution/today?symbol=NVDA.US','/v1/trade/execution/history?symbol=NVDA.US']:
+        trades=query_all(call,path,'trades')
+        if trades is None: continue
+        for t in trades:
+            if str(t.get('order_id'))==str(order_id) and t.get('trade_id') not in seen_ids:
+                seen_ids.add(t.get('trade_id')); total+=int(float(t.get('quantity') or 0)); found=True
+    return total if found else None
+def classify(order):
+    if not order: return 'unknown'
+    st=order.get('status')
+    if st in TERMINAL: return TERMINAL[st]
+    try:
+        q=int(float(order.get('quantity') or 0)); e=int(float(order.get('executed_quantity') or 0))
+    except: return 'unknown'
+    if 0<e<q: return 'partial'
+    return 'unknown'
+def position_qty(call,sym='NVDA'):
+    acct=call('/v1/asset/stock'); lst=(acct.get('data') or {}).get('list') or [{}]
+    if lst[0].get('account_channel')!='lb_papertrading': return None
+    for x in lst[0].get('stock_info') or []:
+        if x.get('symbol')==sym+'.US': return int(float(x.get('quantity') or 0))
+    return 0
+def atomic_write(path,obj):
+    tmp=path+'.tmp'
+    with open(tmp,'w') as f:
+        json.dump(obj,f); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,path)
+    try:
+        fd=os.open(os.path.dirname(path) or '.',os.O_DIRECTORY); os.fsync(fd); os.close(fd)
+    except: pass
+def executions_detail(call,order_id):
+    seen={}; 
+    for path in ['/v1/trade/execution/today?symbol=NVDA.US','/v1/trade/execution/history?symbol=NVDA.US']:
+        trades=query_all(call,path,'trades')
+        if trades is None: continue
+        for t in trades:
+            if str(t.get('order_id'))==str(order_id) and t.get('trade_id') not in seen: seen[t.get('trade_id')]=t
+    qty=sum(int(float(t.get('quantity') or 0)) for t in seen.values())
+    vwap=sum(float(t.get('price') or 0)*int(float(t.get('quantity') or 0)) for t in seen.values())/qty if qty else None
+    first=min((int(t.get('trade_done_at') or 0) for t in seen.values()),default=None)
+    return {'qty':qty,'vwap':round(vwap,4) if vwap else None,'first_trade_at':first,'trades':list(seen.values())}
+def halt(reason):
+    open(HALT,'w').write(reason+' '+time.strftime('%F %T')); print('HALT',reason,flush=True)
+def resolve_intent(call):
+    # returns terminal status or 'unknown'; never resubmits
+    if not os.path.exists(INTENT): return None
+    intent=json.load(open(INTENT)); oid=intent.get('order_id')
+    if not oid: return 'unknown'
+    order=find_order(call,oid)
+    if not order: return 'unknown'
+    status=classify(order)
+    intent.update({'status':status,'executed_quantity':order.get('executed_quantity'),'quantity':order.get('quantity'),
+                   'submitted_at':order.get('submitted_at'),'updated_at':order.get('updated_at')})
+    atomic_write(INTENT,intent)
+    if status in ('filled','cancelled','rejected'):
+        # P0:终态不删INTENT,账务恢复未完成保留待B/C/D/E核对
+        intent['ledger_state']='BROKER_IDENTIFIED'; atomic_write(INTENT,intent); return 'ledger_pending'
+    return status
+import sys as _sys;_sys.path.insert(0,'/home/hatch/workspace/nvda_four')
+from safety import is_global_halted,global_halt,SellReserve,classify_status
+# V13: old coordinator bypass removed; fund reserve via C layer
+VERSION='v36'
+import fcntl
+def 单实例锁():
+ fd=os.open(BASE+'executor.lock',os.O_CREAT|os.O_RDWR);fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);return fd
+def main():
+    raise RuntimeError('交易安全门:正式B/E未完成,禁止进入下单路径,零下单')
+    _lock=单实例锁()
+    call=real_call
+    # restart recovery: resolve intent via today+history orders
+    if os.path.exists(INTENT):
+        _intent=json.load(open(INTENT))
+        def _bq(oid):
+            o=find_order(call,oid); det=executions_detail(call,oid)
+            return o,det.get('trades') or [],bool(o)
+        def _er(db):
+            import sys as _s,os as _o
+            _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','e_layer_impl'))
+            import e_layer as _E
+            return _E.reconcile(db,'a',[],[],0) is not None
+        recover_intent_v2(_v13_db(),_intent,_bq,_er)
+        os.remove(INTENT)  # 全部成功LEDGER_DONE后才关INTENT
+    while True:
+        subprocess.run([sys.executable,BASE+'strategy.py'],capture_output=True)
+        halted=os.path.exists(HALT)
+        if os.path.exists(INTENT):
+            st=resolve_intent(call)
+            if st not in ('filled','cancelled','rejected',None):
+                time.sleep(5); continue  # unknown: query only, no resubmit, exits wait for terminal
+        try: lines=open(LEDGER).read().splitlines()[-5:]
+        except: lines=[]
+        try: done=set(open(LEDGER+'.done').read().splitlines())
+        except: done=set()
+        for line in lines:
+            if line in done: continue
+            try: row=json.loads(line)
+            except: continue
+            if row.get('action') not in ('shadow_buy','shadow_sell'): continue
+            if (halted or is_global_halted()) and row['action']=='shadow_buy': print('HALT buy rejected',flush=True); continue
+            if row['action']=='shadow_buy' and not (row.get('symbol')=='NVDA' and row.get('method')=='kgolden'):
+                print('WHITELIST buy rejected',row.get('symbol'),row.get('method'),flush=True); continue
+            side='Buy' if row['action']=='shadow_buy' else 'Sell'; qty=int(row['qty'])
+            if is_global_halted() and side=='Buy': print('GLOBAL HALT block BUY allow SELL',flush=True); continue
+            if side=='Sell':
+                sr=SellReserve(BASE+'sell_reserve.json',VERSION)
+                ok,msg=sr.reserve_sell(qty,hashlib.sha256(line.encode()).hexdigest()[:16])
+                if not ok: print('SELL RESERVE rejected',msg,flush=True); continue
+            baseline=position_qty(call)
+            if baseline is None: halt('position query failed'); break
+            if side=='Sell':
+                if baseline<=0: halt('sell no actual position'); break
+                qty=min(qty,baseline)
+            sig=hashlib.sha256(line.encode()).hexdigest()[:16]
+            intent={'sig':sig,'side':side,'symbol':row['symbol'],'qty':qty,'baseline':baseline,'status':'intent_created','ts':time.time()}
+            atomic_write(INTENT,intent)
+            # V13: C层预留先于券商下单
+            _db=_v13_db()  # fail-closed:缺失抛错,券商API调用为0
+            if side=='Buy': v13_reserve_buy(_db,'a',sig,qty,int(qty*float(row.get('price') or 200)*100*1.05))
+            else: v13_reserve_sell(_db,'a',sig,qty)
+            body={'symbol':row['symbol']+'.US','order_type':'MO','side':side,'submitted_quantity':str(qty),'time_in_force':'Day','outside_rth':'ANY_TIME'}
+            r=call('/v1/trade/order',body)
+            print(time.strftime('%H:%M:%S'),side,qty,'resp',r,flush=True)
+            if not isinstance(r,dict) or r.get('code')!=0:
+                intent['status']='unknown'; atomic_write(INTENT,intent); halt('order submit unknown'); break
+            oid=(r.get('data') or {}).get('order_id')
+            if not oid: halt('broker_order_id缺失保留INTENT不重发'); break
+            import sys as _s,os as _o
+            _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','c_layer_impl'))
+            import c_layer as _C
+            _C.bind_broker_order(_v13_db(),'a',V13_VERSION,sig,str(oid),'NVDA.US','BUY' if side=='Buy' else 'SELL',qty)
+            intent.update({'order_id':oid,'status':'submitted'}); atomic_write(INTENT,intent)
+            status='unknown'
+            for _ in range(10):
+                time.sleep(1); order=find_order(call,oid)
+                if order:
+                    status=classify(order)
+                    intent.update({'status':status,'executed_quantity':order.get('executed_quantity')})
+                    atomic_write(INTENT,intent)
+                    if status in ('filled','cancelled','rejected'): break
+            if status in ('filled','cancelled','rejected'):
+                if side=='Sell':
+                    # 成交回报接线: 真实order_id+唯一execution_id幂等更新本版SellReserve
+                    det=executions_detail(call,oid)
+                    sr=SellReserve(BASE+'sell_reserve.json',VERSION)
+                    ex=int(float(order.get('executed_quantity') or 0))
+                    cn={'filled':'全部成交','cancelled':'已取消','rejected':'已拒绝'}[status]
+                    # 成交数量对账: 全部成交时订单累计 vs 明细唯一trade_id累计
+                    if status=='filled' and det.get('qty')!=ex:
+                        global_halt(f'成交数量对账不一致 order={oid} 订单成交{ex} 明细{det.get("qty")} 差异{ex-(det.get("qty") or 0)}',VERSION,str(oid)); break
+                    for tr in det.get('trades') or []:
+                        try: px=float(tr.get('price'))
+                        except: px=0
+                        if not px or px<=0: global_halt(f'成交价格异常 trade_id={tr.get("trade_id")} price={tr.get("price")}',VERSION,str(oid)); break
+                        tid=tr.get('trade_id')
+                        if not tid: global_halt('真实trade_id缺失,成交待核对冻结',VERSION,str(oid)); break
+                        sr.settle_sell(sig,str(tid),int(float(tr.get('quantity') or 0)),cn)
+                    if status in ('cancelled','rejected') and qty-ex>0: sr.release(sig,qty-ex,cn)
+                actual=position_qty(call)
+                if actual is not None: atomic_write(KNOWN,{'NVDA':actual,'ts':time.time()})
+                if side=='Sell':
+                    # 修复: 剩余仓只按本版卖单实际成交算, 禁止用账户总持仓actual
+                    ex=int(float(order.get('executed_quantity') or 0)); remain=max(0,qty-ex)
+                    if remain>0:
+                        try: stt=json.load(open(STATE))
+                        except: stt={}
+                        stt.setdefault('pos',{})['kgolden:NVDA']={'entry':row.get('entry') or row.get('price'),'qty':remain,'ts':row.get('ts_bj'),'take_profit':0.0015,'stop_pct':0.0025}
+                        atomic_write(STATE,stt)
+                atomic_write(SPOS,{'symbol':'NVDA','actual_qty':actual,'strategy_qty':int(float(order.get('executed_quantity') or 0)),
+                 'entry_price':executions_detail(call,oid)['vwap'],'opened_at':executions_detail(call,oid)['first_trade_at'],
+                 'buy_order_id':oid if side=='Buy' else None,'sold_qty':qty-int(actual or 0) if side=='Sell' else 0,
+                 'exit_status':status,'intent_id':sig})
+                # V13: 成交逐笔B验证后C记账,SELL再D处理;成功才关intent
+                _db=_v13_db()
+                if True:
+                    for tr in executions_detail(call,oid).get('trades') or []:
+                        if not tr.get('trade_id'): halt('trade_id缺失保留intent冻结'); break
+                        _px=float(tr.get('price') or 0); _q=int(float(tr.get('quantity') or 0))
+                        v13_record_fill(_db,'a',sig,str(tr['trade_id']),'BUY' if side=='Buy' else 'SELL',_q,int(_px*10000),int(_px*_q*100),_b_verify_fill)
+                        if side=='Sell':
+                            import sys as _s2,os as _o2
+                            _s2.path.insert(0,_o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)),'..','..','v13_project','d_layer_impl'))
+                            import d_layer as _D; _D.process_sell(_db,'a',str(tr['trade_id']))
+                with open(LEDGER+'.done','a') as f: f.write(line+'\n')
+                os.remove(INTENT)
+            else:
+                halt(f'order status {status} manual check'); break
+        time.sleep(0.1)
+
+# --- V13 integration (v36) ---
+V13_VERSION="v36"
+def v13_reserve_buy(db,acct,client,qty,reserve_cents,broker=None):
+    _safety_gate()
+    import sys as _s,os as _o
+    _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','c_layer_impl'))
+    import c_layer as _C
+    return _C.reserve_buy(db,acct,V13_VERSION,client,qty,reserve_cents,broker=broker)
+def v13_reserve_sell(db,acct,client,qty,broker=None):
+    _safety_gate()
+    import sys as _s,os as _o
+    _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','c_layer_impl'))
+    import c_layer as _C
+    return _C.reserve_sell(db,acct,V13_VERSION,client,qty,broker=broker)
+def v13_record_fill(db,acct,client,trade,side,qty,price_1e4,amount,b_verify):
+    _safety_gate()
+    # B层验证必须先通过
+    if b_verify is None or not b_verify({"trade_id":trade,"version":V13_VERSION,"client_order_id":client,"side":side,"qty":qty}):
+        raise RuntimeError("B层成交验证失败")
+    import sys as _s,os as _o
+    _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','c_layer_impl'))
+    import c_layer as _C
+    fn=_C.record_buy_fill if side=='BUY' else _C.record_sell_fill
+    return fn(db,acct,V13_VERSION,client,trade,qty,price_1e4,amount)
+
+def _v13_db():
+    import os as _o,sys as _s
+    path=_o.environ.get('V13_DB')
+    if not path: raise RuntimeError('V13_DB未配置,停止交易fail-closed')
+    _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','c_layer_impl'))
+    import c_layer as _C
+    return _C.connect(path)
+
+def _b_verify_fill(x):
+    raise RuntimeError('正式B未完成,成交入账拒绝执行fail-closed')
+
+def recover_intent(db,intent,broker_fills):
+    _safety_gate()
+    """持久化恢复:逐笔验证->C幂等入账->SELL D处理;失败保留intent抛错"""
+    for tr in broker_fills:
+        for k in ('trade_id','symbol','side','qty','price','trade_done_at'):
+            if tr.get(k) in (None,''): raise RuntimeError(f'成交字段缺失{k},保留INTENT冻结')
+        _sd=str(tr['side']); (_ for _ in ()).throw(RuntimeError('side枚举白名单')) if _sd not in ('Buy','Sell','BUY','SELL') else None; side='BUY' if _sd in ('Buy','BUY') else 'SELL'
+        px=float(tr['price']); q=int(float(tr['qty']))
+        v13_record_fill(db,'a',intent['sig'],str(tr['trade_id']),side,q,int(px*10000),int(px*q*100),_b_verify_fill)
+        if side=='SELL':
+            import sys as _s,os as _o
+            _s.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'..','..','v13_project','d_layer_impl'))
+            import d_layer as _D; _D.process_sell(db,'a',str(tr['trade_id']))
+    intent['ledger_state']='C_RECORDED'
+    return intent
+
+def recover_intent_v2(db,intent,broker_query,e_reconcile):
+    _safety_gate()
+    if e_reconcile is None: raise RuntimeError('E对账强制执行,不得为None')
+    """broker_query(broker_order_id)->(order,fills,complete_bool) 正式适配器查询,不信任调用者字典"""
+    oid=intent.get('order_id')
+    if not oid: raise RuntimeError('broker_order_id缺失保留INTENT')
+    order,fills,complete=broker_query(oid)
+    if not complete: raise RuntimeError('成交分页不完整保留INTENT冻结')
+    # 与C预留逐字段核对
+    row=db.execute("SELECT * FROM orders WHERE broker_order_id=?",(oid,)).fetchone()
+    if not row: raise RuntimeError('C层无此broker_order_id预留,身份不绑定')
+    seen=set()
+    for tr in fills:
+        if tr['trade_id'] in seen: raise RuntimeError('重复trade_id分页')
+        seen.add(tr['trade_id'])
+    recover_intent(db,{'sig':row['client_order_id']},fills)
+    if e_reconcile is not None and not e_reconcile(db):
+        raise RuntimeError('E对账失败冻结保留INTENT不写LEDGER_DONE')
+    intent['ledger_state']='LEDGER_DONE'
+    return intent
+
+def close_intent(intent):
+    need=['BROKER_VERIFIED','B_VERIFIED','C_RECORDED','E_RECONCILED']
+    if intent.get('side') in ('Sell','SELL'): need.append('D_RECORDED')
+    stages=intent.get('stages') or {}
+    if not all(stages.get(k) is True for k in need):
+        raise RuntimeError('阶段证据不全,保留INTENT不写.done不删除')
+    return True
+
+def _safety_gate():
+    raise RuntimeError('BLOCKED:正式B/E未完成,所有下单/入账/恢复入口拒绝执行')
+if __name__=='__main__': main()
