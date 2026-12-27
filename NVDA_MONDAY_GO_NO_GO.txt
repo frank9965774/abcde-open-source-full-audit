@@ -1,0 +1,93 @@
+===== NVDA_EXPERIMENT_V1/reports/NVDA_MONDAY_GO_NO_GO.md =====
+# NVDA_MONDAY_GO_NO_GO — 2026-12-28 22:30 北京时间本地模拟盘启动前最终验收
+验收时间: 2026-12-27 23:22 CST (15:22 UTC, 周日休市)
+结论: CONDITIONAL GO (PARTIAL) — 仅允许周一22:30在真实行情新鲜校验通过后开始本地虚拟资金模拟；现在不能无条件宣布LIVE PASS。关键失败项无（本地），但真实时段行情/信号/成交 NOT VERIFIED，须周一开盘复核fresh=True后才算正式开始。SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN。
+
+## 1 分卷校验 PASS
+part000 0edc8cc490bc3ba41c6cd65a83d5353cc1ac28a49c36bcc61ca87f1f593eac94
+part001 2b96cb8db46132930b162043513ced0ad692fdfd2f7bd938a1e58dc5ff5b89d8
+part002 d3b130ae7b1a68cde4e452ee140cba3674fe900bbfe4245b6ca6580c89da969a
+part003 75e8310a2a8d4635123b485b814bd4eb62f9202c3b8f208083b06dd645c95f2c
+全部与任务给定SHA一致 (sha256sum实测)。
+
+## 2 ZIP完整性 PASS
+合并SHA256 d349983a6c6f893e5a79bc292655e14de383dba77e68f8877ac27a21cee86cb6 与要求一致；unzip -t: No errors detected；127文件。
+ZIP内容: V36/V361/V362/V37A config+db+heartbeat, common_market_data/market_collector.py, supervisor/{engine,worker,supervisor}.py, launch/{start,stop,restart,status,init_db,backup}, tests, reports, original_reference四套strategy/executor。
+ZIP缺失 FAIL: 无README安装说明(有reports/RUNBOOK.md), 无Phase2.1文件(market_time.py/latest_io.py/test_phase2_1.py), ZIP内engine SHA f063e036... 为修复前版。ZIP是Phase2.1前交付包，不能用它覆盖运行目录。
+
+## 3 Phase2.1是否真正安装 PASS(运行目录) / FAIL(ZIP)
+运行目录 /home/hatch/workspace/NVDA_EXPERIMENT_V1
+engine.py f518ae5d8fe1b026fe1fd29008359b8b80f9cee20044bcda730af8a6bccee628 (15:14 mtime, 进程15:15启动加载修复版)
+market_time.py 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c
+latest_io.py 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde
+worker.py 5778b115c4b310a6108204523fc3cf94472dc06ee4697175e0c6bec9a6f3e0fb
+market_collector.py d96ca5bf483f8e86fb049c69d6e9d62e4b39a946a3d3a3e9c06f0c9837305968
+04:58退出: engine is_preclose -> PRECLOSE_15:58_ET (15:58-16:00 ET, 非硬编码北京04:58; config preclose_exit_beijing字段为遗留未用)
+夏冬令时: market_time ZoneInfo America/New_York, is_regular_session 09:30-16:00 ET (冬22:30-05:00/夏21:30-04:00北京)
+latest竞态: latest_io原子写+缺文件等待
+测试实测: python3 -m unittest tests.test_phase2_1 tests.test_experiment tests.test_phase2 -> 17 tests OK EXIT0 (MOCK/LOCAL)
+
+## 4 四套运行 PASS(当前)
+supervisor2746 collector2748 V36=2749 V361=2750 V362=2751 V37A=2752, 15:15 UTC启动, 心跳age<2s
+DB独立各69632B, account 20000/20000/20000/18000 cash=initial realized=0, positions空, sim_orders/fills=0, minute_records各17行持续写入(最后2026-12-27T23:22), signal_events各1(MARKET_STALE)
+注: 验收前15:04进程曾整体消失原因NOT VERIFIED, 已重启; 长期存活NOT VERIFIED。
+
+## 5 真实行情 PARTIAL / NOT VERIFIED
+collector只读 Longbridge /v1/quote/quotes + /v1/quote/candlesticks, 无订单写代码(grep place/submit/cancel/trade无命中)
+当前 price141.83 market_ts为12-24收盘, continuity=STALE_OR_MARKET_CLOSED, fresh=False, 模拟成交被禁(engine fresh门: golden+fresh才买, exit+fresh才卖) PASS(陈旧禁成交)
+真实时段每秒更新/1m连续/KDJ同时间戳/断线恢复: NOT VERIFIED (周日休市)
+
+## 6 是否允许周一22:30启动本地模拟盘 CONDITIONAL GO
+允许条件: 周一22:30前复核 (a)四进程心跳fresh (b)market_ts持续更新continuity=OK fresh=True (c)DB每分钟写入 (d)无订单写。满足则四套独立触发/买卖/盈亏本地模拟, 不影子不制造不重置不覆盖ZIP。
+任一不满足: NO-GO保持现状不强启, 只报告。
+禁止: 真实订单、券商模拟账户订单、改撤、绕E门、接正式Executor。E层BLOCKED不变, 周一22:30 gate任务只报告不下单与本实验本地模拟并行不冲突。
+
+## 7 未验证项目
+LIVE真实行情/信号/模拟成交; 节假日半日市日历; 进程消失原因与长期存活; ZIP重打包含Phase2.1+README; fee_round_trip 2.1 vs回测4.2口径待frank确认(未擅改); spread UNVERIFIED; 滑点假设0.05%未实测。
+
+===== NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_1_INSTALL_ACCEPTANCE.md =====
+# NVDA Phase 2.1 修复与安装状态验收
+时间: 2026-12-27 15:16 UTC / 23:16 Beijing。运行目录: /home/hatch/workspace/NVDA_EXPERIMENT_V1
+备份(修复前): backups/phase2_1_pre_20261227_151427 (源码+四DB/heartbeat/config, SHA见验收日志)
+未重装/未清DB/未重置资金/未改策略参数/未接正式Executor/无券商订单写入。SAFETY_GATE=BLOCKED (四config safety_gate=BLOCKED)。
+
+## 重要事实: 验收开始时四套并不在运行 — FAIL(已修复重启)
+15:14 UTC ps无supervisor/worker/collector; pid文件2832-2838 /proc不存在; heartbeat停在15:04:44 UTC, age约570s。collector.log最后: 15:04:44 ERROR URLError Connection reset by peer。此后进程整体消失(原因未查明, NOT VERIFIED: 可能运行环境回收后台进程)。修复后用 launch/start.sh 重启, 见下。不得再声称"持续运行未中断"。
+
+## 第一部分 检查修复
+1. 04:58收盘退出: 修复前 FAIL — engine.py硬编码北京时间04:58 (冬令时正确, 夏令时美股04:00 BJ收盘后58分钟才触发, 且fresh=False时根本不成交)。修复 PASS(MOCK/LOCAL): 改为 America/New_York 15:58-16:00 ET窗口 (supervisor/market_time.py is_preclose, ZoneInfo自动EST/EDT), reason=PRECLOSE_15:58_ET。
+2. 夏冬令时: 修复前 FAIL — collector硬编码22:30-05:00 BJ (夏令时21:30开盘会以30s间隔漏首小时)。修复 PASS: is_regular_session 09:30-16:00 ET; 冬22:30-05:00 BJ / 夏21:30-04:00 BJ; 非时段sleep封顶到下一09:29:50 ET。节假日/半日市 NOT VERIFIED (未接交易日历)。
+3. latest.json启动竞态: 修复前 PARTIAL — collector tmp+replace原子写, 但worker read_text缺文件/坏JSON抛错且heartbeat不更新。修复 PASS: supervisor/latest_io.py write_json_atomic(唯一tmp+fsync+os.replace), read_latest缺文件返回None, worker写WAITING_LATEST heartbeat等待不崩; heartbeat亦原子写。
+4. 行情陈旧/断线/恢复: PASS(MOCK)+现状证据 — continuity!=OK或market_ts>120s或received>10s则fresh=False禁模拟成交; DISCONNECT分钟只记质量标记不填旧价; MARKET_STALE/RECOVERED事件。注意: 陈旧期间金叉被消费(prev_kd推进), 恢复后须新金叉才买, 不用陈旧信号成交。真实断线恢复 LIVE NOT VERIFIED (休市)。
+5. 测试真执行: python3 -m unittest -v tests.test_phase2_1 tests.test_experiment tests.test_phase2 → 17 tests OK EXIT0 (新5+原12)。原始日志 reports/NVDA_PHASE2_1_TEST_RAW_LOG.txt。分类 MOCK/LOCAL, 非LIVE_MARKET_READ_ONLY, 非REAL_BROKER_ORDER。
+
+## 第二部分 是否安装
+修复代码已写入实际运行目录 PASS。启动脚本 launch/start.sh: cd自身上级(=NVDA_EXPERIMENT_V1)后 nohup python3 supervisor/supervisor.py, supervisor以绝对路径启动collector/worker。
+运行目录 vs 交付ZIP(NVDA_EXPERIMENT_V1_DEPLOYMENT.zip SHA256 d349983a6c6f893e5a79bc292655e14de383dba77e68f8877ac27a21cee86cb6): ZIP是修复前版, 与运行目录不一致(预期, ZIP未更新):
+- supervisor/engine.py run=f518ae5d8fe1b026fe1fd29008359b8b80f9cee20044bcda730af8a6bccee628 zip=f063e0364dc435a89225a28ab419a05fb9e1d928333d326868f77e81a7b47320
+- supervisor/worker.py run=5778b115c4b310a6108204523fc3cf94472dc06ee4697175e0c6bec9a6f3e0fb zip=07bc05e5a19fc2d9aca86199a9a37fa176f7b75e0805a01240d6dfe24096f30c
+- supervisor/market_time.py run=936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c zip=不存在
+- supervisor/latest_io.py run=493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde zip=不存在
+- common_market_data/market_collector.py run=d96ca5bf483f8e86fb049c69d6e9d62e4b39a946a3d3a3e9c06f0c9837305968 zip=45ddddfe62e1103503723c190de56c6d2fc911b2c9dbb714747f6a463c51bd92
+- launch/start.sh run=zip=0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6
+- tests/test_phase2_1.py run=f1618da9245fab4b5686296d023ae367df62a8ddaf696a22794eae4ea62e2175 zip=不存在
+进程加载修复后代码 PASS: 代码mtime 15:14:42-48 UTC, 进程启动15:15:50-51 UTC, cmdline指向运行目录绝对路径。
+ps: 2746 supervisor.py; 2748 market_collector.py; 2749 worker V36; 2750 V361; 2751 V362; 2752 V37A。
+
+## 第三部分 四套运行状态 (2026-12-27T15:16:08Z)
+V36 PID2749 alive heartbeat_age0.4s DB NVDA_EXPERIMENT_V1/V36/db.sqlite 61440B 虚拟资金20000 cash20000 realized0 持仓0 equity20000 sim_orders0 行情STALE_OR_MARKET_CLOSED fresh=False
+V361 PID2750 alive age0.4s DB V361/db.sqlite 61440B 20000/20000/0 持仓0 equity20000 orders0 STALE fresh=False
+V362 PID2751 alive age0.5s DB V362/db.sqlite 61440B 20000/20000/0 持仓0 equity20000 orders0 STALE fresh=False
+V37A PID2752 alive age0.4s DB V37A/db.sqlite 61440B 18000/18000/0 持仓0 equity18000 orders0 STALE fresh=False
+latest.json price141.83 market_ts1798135200(2026-12-24T18:00Z, 12-24收盘陈旧) received_ts持续更新 source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY。休市无新行情, 不伪造LIVE PASS。
+
+## 第四部分 安全
+SAFETY_GATE=BLOCKED PASS (四config); grep supervisor+common_market_data *.py 无 /v1/trade submit_order place_order cancel_order modify_order → NO_ORDER_WRITE_CODE; 未接正式Executor; 仅行情只读+本地模拟。
+
+## 最终回答
+A. Phase2.1是否修复完成? PASS(MOCK/LOCAL) — 04:58/DST/latest竞态/陈旧断线均已修并17测试通过; LIVE未验。
+B. 是否安装到实际运行目录? PASS — 运行目录即修复目录, SHA如上; 交付ZIP仍是修复前版 FAIL(未更新ZIP)。
+C. 四套是否全部运行? 现在PASS (2749-2752 heartbeat<1s); 但验收开始时FAIL(已死约10分钟), 已重启, 中断原因NOT VERIFIED, 持续运行可靠性NOT VERIFIED。
+D. 是否加载修复后代码? PASS — 启动时间晚于代码mtime, cmdline指向运行目录。
+E. 尚未验证: 真实交易时段行情/KDJ/信号/模拟成交 LIVE NOT VERIFIED; 节假日半日市日历; 进程消失原因与长期存活; ZIP重新打包; fee口径2.1 vs回测4.2待确认(未改)。
+
