@@ -1,0 +1,815 @@
+
+================================================================================
+REPORT NVDA_SUPERVISOR_CRITICAL_FIX_REPORT.md
+================================================================================
+# NVDA SUPERVISOR CRITICAL FIX — PHASE 2B 报告
+
+结论：**PARTIAL PASS**。隔离环境核心验收通过：Supervisor 被 SIGKILL 后零孤儿，重启后每组件严格等于 1。真实 systemd `KillMode=control-group` 行为 **NOT VERIFIED**（未在正式 systemd 安装/测试）。本阶段未部署正式环境，停等 Frank 审查。
+
+安全边界保持：SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN。未接触正式数据库，未删 journal，未重置资金，未改策略/手续费，未连券商接口。四套资金 V3.6/V3.6.1/V3.6.2 各 $20,000、V3.7-A $18,000，买入 $2.10、卖出 $2.10、往返 $4.20 均未改。
+
+## 1. 唯一进程所有权方案
+
+- **Supervisor 是 Collector 与四 Worker 生命周期的唯一所有者**：启动、退出检测、退避重启、有序停止全部由 Supervisor 负责。
+- **systemd 只拥有 Supervisor unit**：`KillMode=control-group` 仅作为 unit stop/restart 时的 cgroup 清理兜底，不单独管理任何组件，避免双重管理。
+- **SIGKILL 场景靠内核，不靠清理代码**：每个子进程在 `preexec_fn` 中设置 `PR_SET_PDEATHSIG=SIGTERM`（跨 execve 保留）。Supervisor 被 SIGKILL 时无法运行任何 Python 清理，但内核会向子进程发 SIGTERM。fork 后、exec 前做竞态检查：若 `getppid()` 已不是 Supervisor，子进程自终止。
+- 子进程各自 `start_new_session=True`（独立进程组），有序停止时 Supervisor 对进程组发 SIGTERM，超时后 SIGKILL 进程组。
+- **启动前孤儿 reconcile**：新 Supervisor 取得 flock 后扫描 `/proc`，只匹配本 root 绝对路径的精确 cmdline（其他 NVDA 项目路径不同，永不匹配，不用 pkill、不只靠 PID 文件）。信号前以 pid+starttime+exact cmdline 重新核验身份，防 PID 复用误杀。若组件由另一个同 root Supervisor 拥有则拒绝启动（exit 75）。孤儿先 SIGTERM，宽限期（默认 5s）后 SIGKILL，确认清零才启动自己的组件；清不掉则拒绝启动，绝不制造重复。
+- 评估结论：单独进程组管理无法解决 SIGKILL（组长死亡无人发信号）；单独依赖 systemd cgroup 在本平台 cell 替换/unit 丢失时不可靠且未实测；PDEATHSIG 是唯一不依赖 Supervisor 存活与 systemd 的内核机制，故为主方案，cgroup 为兜底，reconcile 处理旧版本遗留孤儿。
+
+## 2. flock 退出码修复
+
+- 原代码：第二个 Supervisor `sys.exit(0)`，与正常停止无法区分，`Restart=always` 下会形成无意义重启循环。
+- 修复：重复启动记录 `SUPERVISOR_DUPLICATE_REFUSED ... exit=75` 事件并以 **75（EX_TEMPFAIL）** 退出，不启动任何组件。
+- unit 候选：`Restart=on-failure` + `RestartPreventExitStatus=75`。正常 SIGTERM 停止 exit 0 不重启；崩溃/信号故障重启；重复启动 exit 75 明确不重启，systemd 可区分三者。
+
+## 3. 重启退避修复
+
+- 连续失败指数退避 `min(30, 2^n)` 秒，最大 30s（保留原上限）。
+- 新增稳定运行重置：组件存活达到 `NVDA_SUP_STABLE_SEC`（默认 120s，测试用 3s）后死亡，失败计数清零并记录 `BACKOFF_RESET`，下一次延迟回到 2s。原代码计数永不重置，长期运行后单次退出也要等满 30s。
+- Collector 死亡保留原告警：`COLLECTOR_DOWN simulated_fills_prohibited_until_fresh_continuity_revalidated`，引擎 fresh/continuity 门禁不变，禁止模拟成交逻辑未改。
+- 单 Worker 故障只重启该 Worker，其他三个不受影响（测试 B 实证）。
+
+## 4. 源码与 SHA256
+
+- 正式 supervisor.py（未改）：`96d65f38a7195b3ed41408b0aa60be75de1c59f812b3cfeacb9abccf65ef1037`
+- 隔离修复 supervisor_fixed.py：`71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074`
+- 正式 nvda-experiment.service（未改）：`672f6a9ce25426ed2f3c358cab1361cfa4dc5d48bfd9b35a4fcdaba5cf8ffa01`
+- 隔离 unit 候选：`1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6`
+- 测试 harness：`23f1dc960480d298ad73768385db036af6c8ee859ce16047e33c235188942177`
+- 修改前后完整源码、unit、harness、原始测试输出均在整合 TXT 中。
+
+## 5. 隔离测试（正式源码副本 + fake Collector/Worker）
+
+命令：`timeout 180 python3 tests/test_phase2b.py`，结果 **11 PASS / 0 FAIL，EXIT=0**。
+
+- A 正常启动六进程：PASS，counts 每组件=1，进程树证据见整合 TXT（Supervisor 2937，子进程 2938-2942 各自独立 pgid/sid）。
+- B 单 Worker（V362 SIGKILL）恢复：PASS，2941→2955，3.0s，其他组件不变。
+- C Collector SIGKILL 恢复：PASS，2938→2961，2.9s。
+- D 连续故障退避：PASS，恢复延迟 3.0s→5.0s（退避 2s→4s + 1s 轮询）。
+- D2 稳定后退避重置：PASS，稳定 ≥3s 后延迟回到 2.0s，事件日志有 `BACKOFF_RESET`。
+- E 第二 Supervisor：PASS，exit=75，组件计数前后不变，事件 `SUPERVISOR_DUPLICATE_REFUSED`。
+- F SIGTERM Supervisor：PASS，有序停止 exit 0，子进程计数全 0。
+- F2 SIGINT Supervisor：PASS，exit 0，计数全 0。
+- **G SIGKILL Supervisor：PASS，子进程计数全 0，零孤儿**（PDEATHSIG 生效；下一次启动 `ORPHAN_CHECK clean count=0` 亦证明无遗留）。
+- H 模拟 control-group 清理：PASS（精确枚举 unit 进程集并 SIGTERM，计数全 0）；**真实 systemd KillMode 行为 NOT VERIFIED**，未在正式 systemd 安装测试 unit。
+- I/J 清理后重启：PASS，每组件严格等于 1，进程树见整合 TXT。
+- K（额外）旧版遗留孤儿：预先启动无 PDEATHSIG 的 fake V36 孤儿，新 Supervisor 精确 reconcile 终止它（rc=-15）后启动自己的组件，计数仍每组件=1，无重复。
+
+首轮测试曾发现真实缺陷：孤儿被 SIGTERM 后成为僵尸进程，`/proc` 条目仍在导致存活误判、reconcile 误报失败。已修复存活判断（cmdline 精确匹配且 state != Z），复测全过。此缺陷与修复如实记录，不掩盖。
+
+## 6. 正式环境是否被触碰
+
+**未触碰。** 正式 Supervisor/Collector/四 Worker PID 测试前后完全相同（2399/2437/2438/2439/2440/2441），正式 supervisor.py 与 unit SHA256 前后不变。全部开发与测试在 `~/workspace/NVDA_PHASE2B_ISOLATED/` 内，使用 fake 组件与隔离 DB，未读/写正式四套数据库。
+
+## 7. 未验证与残余风险
+
+- 真实 systemd `KillMode=control-group` 在 main process SIGKILL + Restart 时的 cgroup 清理：NOT VERIFIED，需 Frank 批准后在正式 unit 部署时实测；本方案不依赖它解决孤儿问题。
+- PDEATHSIG 绑定父线程：Supervisor 为单线程主循环，fork 均在主线程，当前安全；未来若引入多线程启动子进程必须复核。
+- 子进程若将来安装忽略 SIGTERM 的 handler，PDEATHSIG 将失效；当前正式 worker/collector 无信号 handler，默认终止。部署时须复核，且 reconcile + cgroup 兜底仍在。
+- `preexec_fn` 在多线程进程中不安全；当前 Supervisor 单线程，部署前复核不变。
+- cell 替换后自动恢复仍依赖 15 分钟 watchdog，空窗风险未在本阶段消除（Phase 2A 结论不变）。
+
+## 8. 部署建议（未执行，等 Frank 批准）
+
+1. 备份正式 supervisor.py 与 unit 后，将修复版部署到正式路径，unit 同步 `KillMode=control-group`、`Restart=on-failure`、`RestartPreventExitStatus=75`，并同步 restore 脚本 SHA 清单。
+2. 部署后实测：SIGKILL 正式 Supervisor 后子进程清零、systemd 拉起新 Supervisor、每组件=1、DB/资金/历史不变。
+3. 本阶段到此停止，不自动部署。
+
+
+================================================================================
+SUPERVISOR ORIGINAL (formal, unmodified) SHA256 96d65f38a7195b3ed41408b0aa60be75de1c59f812b3cfeacb9abccf65ef1037
+================================================================================
+"""Supervisor: 4 independent workers + collector. SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN.
+Local simulation only; no broker order path. Health alerts never blind-restart on heartbeat alone;
+STALE market prohibits simulated fills in engine (fresh=False)."""
+import subprocess,sys,time,os,signal,fcntl,json,sqlite3
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+WORKERS=["V36","V361","V362","V37A"]
+HB_STALE=float(os.environ.get("NVDA_SUP_HB_STALE_SEC","60"))
+DB_STALE=float(os.environ.get("NVDA_SUP_DB_STALE_SEC","60"))
+ALERT_EVERY=float(os.environ.get("NVDA_SUP_ALERT_EVERY_SEC","300"))
+procs={}; stopping=False; restarts={}; restart_at={}
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    print("SUPERVISOR_ALREADY_RUNNING",flush=True); sys.exit(0)
+def write_pid_atomic(path,pid):
+    tmp=path.with_suffix(path.suffix+f".tmp.{os.getpid()}")
+    with open(tmp,"w") as f: f.write(str(pid)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,path)
+    dfd=os.open(path.parent,os.O_DIRECTORY)
+    try: os.fsync(dfd)
+    finally: os.close(dfd)
+def cleanup_pid(path,pid):
+    """Remove only our own pid file; never another instance's."""
+    try:
+        if path.read_text().strip()==str(pid): path.unlink()
+    except FileNotFoundError: pass
+    except Exception as e: print(f"PID_CLEANUP_ERROR {path} {e}",flush=True)
+write_pid_atomic(root/"supervisor"/"supervisor.pid",os.getpid())
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def alert(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} ALERT {msg}\n"
+    try:
+        with open(root/"audit_logs"/"alerts.log","a") as f: f.write(line)
+    except Exception as e: print(f"ALERT_LOG_ERROR {e}",flush=True)
+    print(line.strip(),flush=True)
+def start(name):
+    out=None
+    try:
+        out=open(root/"audit_logs"/f"{name}.out","a")
+        p=subprocess.Popen([sys.executable]+cmd_for(name),cwd=str(root),close_fds=True,stdout=out,stderr=subprocess.STDOUT)
+    except Exception as e:
+        alert(f"START_FAILED {name} {type(e).__name__}: {e}")
+        restarts[name]=restarts.get(name,0)+1
+        restart_at[name]=time.time()+min(30,2**min(restarts[name],5))
+        return None
+    finally:
+        if out is not None: out.close()  # parent handle closed; child keeps dup
+    procs[name]=p; restart_at.pop(name,None)
+    write_pid_atomic(root/"supervisor"/f"{name}.pid",p.pid)
+    print(name,p.pid,flush=True); return p
+def on_term(sig,frm):
+    global stopping; stopping=True
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+start("collector")
+for v in WORKERS: start(v)
+last_alert={}
+def throttled(key,msg):
+    if time.time()-last_alert.get(key,0)>ALERT_EVERY:
+        last_alert[key]=time.time(); alert(msg)
+last_db_check=0
+while not stopping:
+    now=time.time()
+    for name in list(procs)+[n for n in restart_at if n not in procs]:
+        p=procs.get(name)
+        if p is not None and p.poll() is not None and not stopping:
+            cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid); del procs[name]
+            restarts[name]=restarts.get(name,0)+1
+            delay=min(30,2**min(restarts[name],5)); restart_at[name]=now+delay
+            alert(f"PROCESS_DEAD {name} pid={p.pid} exit={p.returncode} restart#{restarts[name]} in={delay}s other_workers_unaffected")
+            if name=="collector": alert("COLLECTOR_DOWN simulated_fills_prohibited_until_fresh_continuity_revalidated no_old_market_backfill")
+        elif p is None and not stopping and now>=restart_at.get(name,0):
+            start(name)
+    # Health evidence only: heartbeat/DB/collector staleness alerts, no blind restart.
+    for v in WORKERS:
+        try:
+            hb=json.loads((root/v/"heartbeat.json").read_text()); age=now-float(hb.get("ts") or 0)
+            dbp=root/v/"db.sqlite"; db_age=now-dbp.stat().st_mtime if dbp.exists() else -1
+            if age>HB_STALE:
+                throttled(f"hb{v}",f"HEARTBEAT_STALE {v} age={age:.0f}s pid={hb.get('pid')} db_mtime_age={db_age:.0f}s continuity={hb.get('continuity')} evidence_only_no_blind_restart")
+            if db_age>DB_STALE:
+                throttled(f"db{v}",f"DB_WRITE_STALE {v} db_mtime_age={db_age:.0f}s heartbeat_age={age:.0f}s")
+        except Exception as e:
+            throttled(f"hberr{v}",f"HEARTBEAT_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    try:
+        lp=root/"common_market_data"/"latest.json"
+        if lp.exists():
+            m=json.loads(lp.read_text()); recv=float(m.get("received_ts") or 0)
+            if m.get("continuity")!="OK":
+                throttled("stale",f"MARKET_STALE continuity={m.get('continuity')} market_ts={m.get('market_ts')} received_age={now-recv:.0f}s simulated_fills_prohibited")
+            elif now-recv>60:
+                throttled("collage",f"COLLECTOR_UPDATE_STALE received_age={now-recv:.0f}s simulated_fills_prohibited")
+        else: throttled("nolatest","COLLECTOR_LATEST_MISSING simulated_fills_prohibited")
+    except Exception as e: throttled("collerr",f"COLLECTOR_CHECK_ERROR {type(e).__name__}: {e}")
+    if now-last_db_check>=30:
+        last_db_check=now
+        for v in WORKERS:
+            try:
+                db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+            except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    time.sleep(1)
+print("STOPPING ordered workers then collector restart_disabled",flush=True)
+for name in WORKERS+["collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None: p.terminate()
+    if p:
+        try: p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True); p.kill(); p.wait()
+        print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+        cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid)
+cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+try: fcntl.flock(lockf,fcntl.LOCK_UN)
+finally: lockf.close()
+print("SUPERVISOR_STOPPED lock_released",flush=True)
+
+
+================================================================================
+SUPERVISOR FIXED (isolated candidate, NOT deployed) SHA256 71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074
+================================================================================
+"""Supervisor: 4 independent workers + collector. SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN.
+Local simulation only; no broker order path. Health alerts never blind-restart on heartbeat alone;
+STALE market prohibits simulated fills in engine (fresh=False).
+
+PHASE 2B lifecycle ownership (isolated candidate, not deployed):
+- Supervisor is the sole owner of collector/worker lifecycle.
+- Every child gets PR_SET_PDEATHSIG=SIGTERM, so the kernel terminates children
+  even when this supervisor is SIGKILLed and cannot run cleanup code.
+- Children run in their own sessions/process groups for ordered group stop.
+- Before starting components, exact-cmdline orphans from a previous generation
+  of THIS root are reconciled (identity re-verified by pid+starttime+cmdline).
+- systemd owns only the supervisor unit; KillMode=control-group is a cgroup
+  cleanup backstop, not a second component manager.
+- Duplicate supervisor exits 75 (EX_TEMPFAIL); unit RestartPreventExitStatus=75.
+"""
+import subprocess,sys,time,os,signal,fcntl,json,sqlite3,ctypes
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+WORKERS=["V36","V361","V362","V37A"]
+COMPONENTS=["collector"]+WORKERS
+HB_STALE=float(os.environ.get("NVDA_SUP_HB_STALE_SEC","60"))
+DB_STALE=float(os.environ.get("NVDA_SUP_DB_STALE_SEC","60"))
+ALERT_EVERY=float(os.environ.get("NVDA_SUP_ALERT_EVERY_SEC","300"))
+STABLE_SEC=float(os.environ.get("NVDA_SUP_STABLE_SEC","120"))
+ORPHAN_GRACE_SEC=float(os.environ.get("NVDA_SUP_ORPHAN_GRACE_SEC","5"))
+EXIT_DUPLICATE=75
+procs={}; stopping=False; restarts={}; restart_at={}; started_at={}
+def event(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} EVENT {msg}"
+    print(line,flush=True)
+    try:
+        (root/"audit_logs").mkdir(parents=True,exist_ok=True)
+        with open(root/"audit_logs"/"supervisor_events.log","a") as f: f.write(line+"\n")
+    except Exception as e: print(f"EVENT_LOG_ERROR {e}",flush=True)
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    event(f"SUPERVISOR_DUPLICATE_REFUSED pid={os.getpid()} exit={EXIT_DUPLICATE} no_components_started")
+    sys.exit(EXIT_DUPLICATE)
+def write_pid_atomic(path,pid):
+    tmp=path.with_suffix(path.suffix+f".tmp.{os.getpid()}")
+    with open(tmp,"w") as f: f.write(str(pid)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,path)
+    dfd=os.open(path.parent,os.O_DIRECTORY)
+    try: os.fsync(dfd)
+    finally: os.close(dfd)
+def cleanup_pid(path,pid):
+    """Remove only our own pid file; never another instance's."""
+    try:
+        if path.read_text().strip()==str(pid): path.unlink()
+    except FileNotFoundError: pass
+    except Exception as e: print(f"PID_CLEANUP_ERROR {path} {e}",flush=True)
+write_pid_atomic(root/"supervisor"/"supervisor.pid",os.getpid())
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def expected_cmdline(name):
+    return [sys.executable]+cmd_for(name)
+def proc_identity(pid):
+    """Return (ppid,starttime,cmdline,state) from /proc, or None. Never trust pid files."""
+    try:
+        raw=Path(f"/proc/{pid}/cmdline").read_bytes()
+        cmd=[p.decode(errors="replace") for p in raw.split(b"\0") if p]
+        stat=Path(f"/proc/{pid}/stat").read_text()
+        fields=stat[stat.rindex(")")+2:].split()  # fields[0]=state(field3)
+        return int(fields[1]),int(fields[19]),cmd,fields[0]  # ppid,starttime,cmdline,state
+    except Exception:
+        return None
+def find_orphans():
+    """Exact absolute-path cmdline match for THIS root only; other projects never match."""
+    expected={name:expected_cmdline(name) for name in COMPONENTS}
+    sup_cmd=[sys.executable,str(root/"supervisor"/"supervisor.py")]
+    orphans=[]
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit(): continue
+        pid=int(entry.name)
+        if pid==os.getpid(): continue
+        ident=proc_identity(pid)
+        if not ident: continue
+        ppid,starttime,cmd,state=ident
+        for name,want in expected.items():
+            if cmd==want and ppid!=os.getpid():
+                parent=proc_identity(ppid) if ppid>1 else None
+                foreign_owner=bool(parent and parent[2]==sup_cmd)
+                orphans.append((name,pid,ppid,starttime,foreign_owner))
+    return orphans
+
+def _orphan_alive(o):
+    ident=proc_identity(o[1])
+    return bool(ident and ident[1]==o[3] and ident[2]==expected_cmdline(o[0]) and ident[3]!="Z")
+def reconcile_orphans():
+    """Terminate previous-generation orphans of this root before starting our own.
+    Identity (pid+starttime+exact cmdline) is re-verified immediately before signalling."""
+    orphans=find_orphans()
+    if not orphans:
+        event("ORPHAN_CHECK clean count=0"); return True
+    for name,pid,ppid,starttime,foreign in orphans:
+        if foreign:
+            event(f"ORPHAN_REFUSED {name} pid={pid} owned_by_other_supervisor ppid={ppid} exit={EXIT_DUPLICATE}")
+            return False
+    for name,pid,ppid,starttime,foreign in orphans:
+        ident=proc_identity(pid)
+        if not ident or ident[1]!=starttime or ident[2]!=expected_cmdline(name):
+            event(f"ORPHAN_IDENTITY_CHANGED {name} pid={pid} not_signalled"); continue
+        event(f"ORPHAN_TERMINATE {name} pid={pid} ppid={ppid} sig=SIGTERM")
+        try: os.kill(pid,signal.SIGTERM)
+        except ProcessLookupError: pass
+    deadline=time.time()+ORPHAN_GRACE_SEC
+    while time.time()<deadline:
+        alive=[o for o in orphans if _orphan_alive(o)]
+        if not alive: break
+        time.sleep(0.1)
+    for name,pid,ppid,starttime,foreign in orphans:
+        ident=proc_identity(pid)
+        if ident and ident[1]==starttime and ident[2]==expected_cmdline(name):
+            event(f"ORPHAN_FORCE_KILL {name} pid={pid} sig=SIGKILL after_grace={ORPHAN_GRACE_SEC}s")
+            try: os.kill(pid,signal.SIGKILL)
+            except ProcessLookupError: pass
+    deadline=time.time()+5
+    while time.time()<deadline:
+        alive=[o for o in orphans if _orphan_alive(o)]
+        if not alive:
+            event(f"ORPHAN_RECONCILE_DONE count={len(orphans)} remaining=0"); return True
+        time.sleep(0.1)
+    event(f"ORPHAN_RECONCILE_FAILED remaining={[o[1] for o in alive]} refusing_duplicate_start")
+    return False
+def child_preexec(parent_pid):
+    """Runs in child after fork+setsid, before exec.
+    PR_SET_PDEATHSIG survives execve; kernel sends SIGTERM when parent dies,
+    including SIGKILL of the supervisor. Race check: if parent already gone, self-terminate."""
+    def _preexec():
+        libc=ctypes.CDLL("libc.so.6",use_errno=True)
+        PR_SET_PDEATHSIG=1
+        if libc.prctl(PR_SET_PDEATHSIG,int(signal.SIGTERM),0,0,0)!=0:
+            os._exit(126)
+        if os.getppid()!=parent_pid:
+            os.kill(os.getpid(),signal.SIGTERM)
+            os._exit(126)
+    return _preexec
+def alert(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} ALERT {msg}\n"
+    try:
+        with open(root/"audit_logs"/"alerts.log","a") as f: f.write(line)
+    except Exception as e: print(f"ALERT_LOG_ERROR {e}",flush=True)
+    print(line.strip(),flush=True)
+def start(name):
+    out=None
+    try:
+        out=open(root/"audit_logs"/f"{name}.out","a")
+        p=subprocess.Popen([sys.executable]+cmd_for(name),cwd=str(root),close_fds=True,
+                           stdout=out,stderr=subprocess.STDOUT,start_new_session=True,
+                           preexec_fn=child_preexec(os.getpid()))
+    except Exception as e:
+        alert(f"START_FAILED {name} {type(e).__name__}: {e}")
+        restarts[name]=restarts.get(name,0)+1
+        restart_at[name]=time.time()+min(30,2**min(restarts[name],5))
+        return None
+    finally:
+        if out is not None: out.close()  # parent handle closed; child keeps dup
+    procs[name]=p; restart_at.pop(name,None); started_at[name]=time.time()
+    write_pid_atomic(root/"supervisor"/f"{name}.pid",p.pid)
+    event(f"COMPONENT_STARTED {name} pid={p.pid} pgid={p.pid} pdeathsig=SIGTERM")
+    print(name,p.pid,flush=True); return p
+def on_term(sig,frm):
+    global stopping; stopping=True
+    event(f"SUPERVISOR_SIGNAL sig={sig} ordered_stop_begin")
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+if not reconcile_orphans():
+    cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+    try: fcntl.flock(lockf,fcntl.LOCK_UN)
+    finally: lockf.close()
+    sys.exit(EXIT_DUPLICATE)
+start("collector")
+for v in WORKERS: start(v)
+last_alert={}
+def throttled(key,msg):
+    if time.time()-last_alert.get(key,0)>ALERT_EVERY:
+        last_alert[key]=time.time(); alert(msg)
+last_db_check=0
+while not stopping:
+    now=time.time()
+    for name in list(procs)+[n for n in restart_at if n not in procs]:
+        p=procs.get(name)
+        if p is not None and p.poll() is not None and not stopping:
+            cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid); del procs[name]
+            uptime=now-started_at.pop(name,now)
+            if uptime>=STABLE_SEC and restarts.get(name,0):
+                event(f"BACKOFF_RESET {name} uptime={uptime:.1f}s stable_threshold={STABLE_SEC}s previous_failures={restarts[name]}")
+                restarts[name]=0
+            restarts[name]=restarts.get(name,0)+1
+            delay=min(30,2**min(restarts[name],5)); restart_at[name]=now+delay
+            alert(f"PROCESS_DEAD {name} pid={p.pid} exit={p.returncode} uptime={uptime:.1f}s restart#{restarts[name]} in={delay}s other_workers_unaffected")
+            if name=="collector": alert("COLLECTOR_DOWN simulated_fills_prohibited_until_fresh_continuity_revalidated no_old_market_backfill")
+        elif p is None and not stopping and now>=restart_at.get(name,0):
+            start(name)
+    # Health evidence only: heartbeat/DB/collector staleness alerts, no blind restart.
+    for v in WORKERS:
+        try:
+            hb=json.loads((root/v/"heartbeat.json").read_text()); age=now-float(hb.get("ts") or 0)
+            dbp=root/v/"db.sqlite"; db_age=now-dbp.stat().st_mtime if dbp.exists() else -1
+            if age>HB_STALE:
+                throttled(f"hb{v}",f"HEARTBEAT_STALE {v} age={age:.0f}s pid={hb.get('pid')} db_mtime_age={db_age:.0f}s continuity={hb.get('continuity')} evidence_only_no_blind_restart")
+            if db_age>DB_STALE:
+                throttled(f"db{v}",f"DB_WRITE_STALE {v} db_mtime_age={db_age:.0f}s heartbeat_age={age:.0f}s")
+        except Exception as e:
+            throttled(f"hberr{v}",f"HEARTBEAT_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    try:
+        lp=root/"common_market_data"/"latest.json"
+        if lp.exists():
+            m=json.loads(lp.read_text()); recv=float(m.get("received_ts") or 0)
+            if m.get("continuity")!="OK":
+                throttled("stale",f"MARKET_STALE continuity={m.get('continuity')} market_ts={m.get('market_ts')} received_age={now-recv:.0f}s simulated_fills_prohibited")
+            elif now-recv>60:
+                throttled("collage",f"COLLECTOR_UPDATE_STALE received_age={now-recv:.0f}s simulated_fills_prohibited")
+        else: throttled("nolatest","COLLECTOR_LATEST_MISSING simulated_fills_prohibited")
+    except Exception as e: throttled("collerr",f"COLLECTOR_CHECK_ERROR {type(e).__name__}: {e}")
+    if now-last_db_check>=30:
+        last_db_check=now
+        for v in WORKERS:
+            try:
+                db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+            except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    time.sleep(1)
+print("STOPPING ordered workers then collector restart_disabled",flush=True)
+for name in WORKERS+["collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None:
+        try: os.killpg(p.pid,signal.SIGTERM)  # own session: pgid == child pid
+        except (ProcessLookupError,PermissionError): p.terminate()
+    if p:
+        try: p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True)
+            try: os.killpg(p.pid,signal.SIGKILL)
+            except (ProcessLookupError,PermissionError): p.kill()
+            p.wait()
+        print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+        cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid)
+cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+try: fcntl.flock(lockf,fcntl.LOCK_UN)
+finally: lockf.close()
+print("SUPERVISOR_STOPPED lock_released",flush=True)
+
+
+================================================================================
+UNIT ORIGINAL (formal, unmodified)
+================================================================================
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=default.target
+
+
+================================================================================
+UNIT FIXED (isolated candidate, NOT deployed)
+================================================================================
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+# PHASE 2B candidate only, NOT deployed:
+# systemd owns the supervisor unit; supervisor owns collector/worker lifecycle.
+# KillMode=control-group is only a cgroup cleanup backstop on unit stop/restart.
+KillMode=control-group
+# Crash/signal exits restart; clean SIGTERM exit 0 does not; duplicate supervisor
+# exit 75 is explicitly prevented from forming a restart loop.
+Restart=on-failure
+RestartPreventExitStatus=75
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=default.target
+
+
+================================================================================
+TEST HARNESS tests/test_phase2b.py
+================================================================================
+"""Phase 2B isolation tests A-K. Uses fixed supervisor copy + fake components.
+Never touches formal NVDA_EXPERIMENT_V1 processes or databases."""
+import os,signal,sqlite3,subprocess,sys,time
+from pathlib import Path
+
+ISO=Path(__file__).resolve().parent.parent
+ROOT=ISO/"test_root"
+SUP=[sys.executable,str(ROOT/"supervisor"/"supervisor.py")]
+COMPONENTS=["collector","V36","V361","V362","V37A"]
+RESULTS=[]
+
+def cmdline(name):
+    if name=="collector":
+        return [sys.executable,str(ROOT/"common_market_data"/"market_collector.py")]
+    return [sys.executable,str(ROOT/"supervisor"/"worker.py"),name]
+
+def find(name):
+    want=cmdline(name); out=[]
+    for e in Path("/proc").iterdir():
+        if not e.name.isdigit(): continue
+        try:
+            cmd=[p.decode(errors="replace") for p in (e/"cmdline").read_bytes().split(b"\0") if p]
+        except Exception: continue
+        if cmd==want: out.append(int(e.name))
+    return sorted(out)
+
+def counts():
+    return {n:len(find(n)) for n in COMPONENTS}
+
+def wait_counts(want,timeout=20):
+    deadline=time.time()+timeout
+    while time.time()<deadline:
+        c=counts()
+        if c==want: return c
+        time.sleep(0.1)
+    return counts()
+
+def record(test,ok,detail):
+    RESULTS.append((test,"PASS" if ok else "FAIL",detail))
+    print(f"[{test}] {'PASS' if ok else 'FAIL'} {detail}",flush=True)
+    return ok
+
+def tree(sup_pid):
+    out=subprocess.run(["ps","-o","pid,ppid,pgid,sid,stat,cmd","-g",str(sup_pid)],
+                       capture_output=True,text=True).stdout
+    rows=[]
+    for pid in [sup_pid]+[p for n in COMPONENTS for p in find(n)]:
+        r=subprocess.run(["ps","-o","pid,ppid,pgid,sid,stat,cmd","-p",str(pid)],
+                         capture_output=True,text=True).stdout.strip().splitlines()
+        if len(r)>1: rows.append(r[1])
+    return "\n".join(rows)
+
+def start_supervisor(env_extra=None):
+    env=dict(os.environ,NVDA_SUP_STABLE_SEC="3",NVDA_SUP_ORPHAN_GRACE_SEC="3")
+    if env_extra: env.update(env_extra)
+    log=open(ROOT/"audit_logs"/"supervisor_test.out","a")
+    p=subprocess.Popen(SUP,cwd=str(ROOT),stdout=log,stderr=subprocess.STDOUT,
+                       env=env,start_new_session=True)
+    log.close()
+    return p
+
+def setup_dbs():
+    for v in ["V36","V361","V362","V37A"]:
+        d=ROOT/v; d.mkdir(exist_ok=True)
+        db=sqlite3.connect(d/"db.sqlite")
+        db.execute("CREATE TABLE IF NOT EXISTS second_records(id INTEGER PRIMARY KEY)")
+        db.commit(); db.close()
+
+def main():
+    setup_dbs()
+    assert counts()=={n:0 for n in COMPONENTS}, f"pre-existing test procs {counts()}"
+    # K (extra): legacy orphan without PDEATHSIG must be reconciled, not duplicated
+    orphan=subprocess.Popen(cmdline("V36"),cwd=str(ROOT),start_new_session=True,
+                            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    time.sleep(0.5)
+    print(f"legacy orphan V36 pid={orphan.pid} counts={counts()}",flush=True)
+
+    sup=start_supervisor()
+    c=wait_counts({n:1 for n in COMPONENTS},20)
+    record("A/K normal start + legacy orphan reconcile",
+           c=={n:1 for n in COMPONENTS} and orphan.poll() is not None and sup.poll() is None,
+           f"counts={c} legacy_orphan_rc={orphan.poll()} supervisor_pid={sup.pid}")
+    print("PROCESS TREE A:\n"+tree(sup.pid),flush=True)
+
+    # B single worker exit
+    victim=find("V362")[0]; t0=time.time(); os.kill(victim,signal.SIGKILL)
+    deadline=time.time()+15; new=[]
+    while time.time()<deadline:
+        new=[p for p in find("V362") if p!=victim]
+        if new: break
+        time.sleep(0.1)
+    record("B single worker recovery",bool(new) and counts()=={n:1 for n in COMPONENTS},
+           f"V362 {victim}->{new} in {time.time()-t0:.1f}s counts={counts()}")
+
+    # C collector exit
+    victim=find("collector")[0]; t0=time.time(); os.kill(victim,signal.SIGKILL)
+    deadline=time.time()+15; new=[]
+    while time.time()<deadline:
+        new=[p for p in find("collector") if p!=victim]
+        if new: break
+        time.sleep(0.1)
+    record("C collector recovery",bool(new) and counts()=={n:1 for n in COMPONENTS},
+           f"collector {victim}->{new} in {time.time()-t0:.1f}s counts={counts()}")
+
+    # D continuous failure backoff: kill V36 twice quickly, delays should grow 2s then 4s
+    delays=[]
+    for i in range(2):
+        victim=find("V36")[0]; t0=time.time(); os.kill(victim,signal.SIGKILL)
+        deadline=time.time()+20
+        while time.time()<deadline:
+            if [p for p in find("V36") if p!=victim]: break
+            time.sleep(0.05)
+        delays.append(time.time()-t0)
+    record("D exponential backoff",delays[0]>=1.5 and delays[1]>delays[0]+1,
+           f"recovery delays={[round(d,1) for d in delays]}s (expected ~2s then ~4s, cap 30s in code)")
+    # D2 stable reset: V36 now stable >3s, next delay back to ~2s
+    time.sleep(4)
+    victim=find("V36")[0]; t0=time.time(); os.kill(victim,signal.SIGKILL)
+    deadline=time.time()+20
+    while time.time()<deadline:
+        if [p for p in find("V36") if p!=victim]: break
+        time.sleep(0.05)
+    d=time.time()-t0
+    record("D2 backoff reset after stable run",1.5<=d<3.5,
+           f"delay after >=3s stable={d:.1f}s (expected ~2s reset)")
+
+    # E second supervisor
+    before=counts()
+    r=subprocess.run(SUP,cwd=str(ROOT),capture_output=True,text=True,timeout=15)
+    record("E second supervisor refused exit75",
+           r.returncode==75 and counts()==before and "SUPERVISOR_DUPLICATE_REFUSED" in r.stdout,
+           f"rc={r.returncode} counts_before={before} counts_after={counts()} out={r.stdout.strip()[:160]}")
+
+    # F SIGTERM supervisor: ordered stop, no children left
+    sup.send_signal(signal.SIGTERM)
+    rc=sup.wait(timeout=20); time.sleep(0.5)
+    record("F SIGTERM ordered stop",rc==0 and counts()=={n:0 for n in COMPONENTS},
+           f"supervisor_rc={rc} counts={counts()}")
+
+    # G SIGKILL supervisor: PDEATHSIG must leave zero orphans
+    sup=start_supervisor(); wait_counts({n:1 for n in COMPONENTS},20)
+    print("PROCESS TREE G (before SIGKILL):\n"+tree(sup.pid),flush=True)
+    sup.send_signal(signal.SIGKILL); sup.wait(timeout=10)
+    c=wait_counts({n:0 for n in COMPONENTS},10)
+    record("G SIGKILL supervisor zero orphans",c=={n:0 for n in COMPONENTS},
+           f"counts_after_sigkill={c}")
+
+    # H simulated control-group cleanup (real systemd NOT VERIFIED):
+    # enumerate unit process set exactly and SIGTERM all, as KillMode=control-group would.
+    sup=start_supervisor(); wait_counts({n:1 for n in COMPONENTS},20)
+    members=[sup.pid]+[p for n in COMPONENTS for p in find(n)]
+    for pid in members:
+        try: os.kill(pid,signal.SIGTERM)
+        except ProcessLookupError: pass
+    try: sup.wait(timeout=10)
+    except subprocess.TimeoutExpired: sup.kill(); sup.wait()
+    c=wait_counts({n:0 for n in COMPONENTS},10)
+    record("H simulated control-group cleanup",c=={n:0 for n in COMPONENTS},
+           f"members={members} counts_after={c} NOTE real systemd KillMode NOT VERIFIED")
+
+    # I/J restart after cleanup: each component exactly 1
+    sup=start_supervisor(); c=wait_counts({n:1 for n in COMPONENTS},20)
+    print("PROCESS TREE I/J:\n"+tree(sup.pid),flush=True)
+    record("I/J restart exactly one each",c=={n:1 for n in COMPONENTS} and sup.poll() is None,
+           f"counts={c} supervisor_pid={sup.pid}")
+    sup.send_signal(signal.SIGINT); rc=sup.wait(timeout=20); time.sleep(0.5)
+    record("F2 SIGINT ordered stop",rc==0 and counts()=={n:0 for n in COMPONENTS},
+           f"supervisor_rc={rc} counts={counts()}")
+
+    print("\nSUMMARY")
+    for t,s,d in RESULTS: print(f"{t}: {s} {d}")
+    failed=[r for r in RESULTS if r[1]=="FAIL"]
+    print(f"TOTAL {len(RESULTS)} PASS {len(RESULTS)-len(failed)} FAIL {len(failed)}")
+    return 1 if failed else 0
+
+if __name__=="__main__":
+    sys.exit(main())
+
+
+================================================================================
+FAKE COLLECTOR
+================================================================================
+"""Fake collector for Phase 2B isolation test. No market, no orders."""
+import json,time
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+print("FAKE_COLLECTOR_STARTED",flush=True)
+while True:
+    (root/"common_market_data"/"latest.json").write_text(json.dumps(
+        {"received_ts":time.time(),"market_ts":time.time(),"continuity":"OK","fresh":True}))
+    time.sleep(0.5)
+
+
+================================================================================
+FAKE WORKER
+================================================================================
+"""Fake worker for Phase 2B isolation test. No strategy, no DB writes, no orders."""
+import json,os,sys,time
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+version=sys.argv[1]
+print(f"FAKE_WORKER_STARTED {version} pid={os.getpid()}",flush=True)
+while True:
+    d=root/version; d.mkdir(exist_ok=True)
+    (d/"heartbeat.json").write_text(json.dumps(
+        {"ts":time.time(),"pid":os.getpid(),"continuity":"OK"}))
+    time.sleep(0.5)
+
+
+================================================================================
+TEST RAW OUTPUT (11 PASS 0 FAIL EXIT=0)
+================================================================================
+legacy orphan V36 pid=2936 counts={'collector': 0, 'V36': 1, 'V361': 0, 'V362': 0, 'V37A': 0}
+[A/K normal start + legacy orphan reconcile] PASS counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} legacy_orphan_rc=-15 supervisor_pid=2937
+PROCESS TREE A:
+   2937    2935    2937    2937 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/supervisor.py
+   2938    2937    2938    2938 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/common_market_data/market_collector.py
+   2939    2937    2939    2939 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V36
+   2940    2937    2940    2940 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V361
+   2941    2937    2941    2941 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V362
+   2942    2937    2942    2942 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V37A
+[B single worker recovery] PASS V362 2941->[2955] in 3.0s counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1}
+[C collector recovery] PASS collector 2938->[2961] in 2.9s counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1}
+[D exponential backoff] PASS recovery delays=[3.0, 5.0]s (expected ~2s then ~4s, cap 30s in code)
+[D2 backoff reset after stable run] PASS delay after >=3s stable=2.0s (expected ~2s reset)
+[E second supervisor refused exit75] PASS rc=75 counts_before={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} counts_after={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} out=2026-12-27T22:46:41+0000 EVENT SUPERVISOR_DUPLICATE_REFUSED pid=2975 exit=75 no_components_started
+[F SIGTERM ordered stop] PASS supervisor_rc=0 counts={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+PROCESS TREE G (before SIGKILL):
+   2981    2935    2981    2981 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/supervisor.py
+   2982    2981    2982    2982 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/common_market_data/market_collector.py
+   2983    2981    2983    2983 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V36
+   2984    2981    2984    2984 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V361
+   2985    2981    2985    2985 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V362
+   2986    2981    2986    2986 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V37A
+[G SIGKILL supervisor zero orphans] PASS counts_after_sigkill={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+[H simulated control-group cleanup] PASS members=[2995, 2996, 2997, 2998, 2999, 3000] counts_after={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0} NOTE real systemd KillMode NOT VERIFIED
+PROCESS TREE I/J:
+   3002    2935    3002    3002 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/supervisor.py
+   3003    3002    3003    3003 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/common_market_data/market_collector.py
+   3004    3002    3004    3004 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V36
+   3005    3002    3005    3005 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V361
+   3006    3002    3006    3006 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V362
+   3007    3002    3007    3007 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_PHASE2B_ISOLATED/test_root/supervisor/worker.py V37A
+[I/J restart exactly one each] PASS counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} supervisor_pid=3002
+[F2 SIGINT ordered stop] PASS supervisor_rc=0 counts={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+
+SUMMARY
+A/K normal start + legacy orphan reconcile: PASS counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} legacy_orphan_rc=-15 supervisor_pid=2937
+B single worker recovery: PASS V362 2941->[2955] in 3.0s counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1}
+C collector recovery: PASS collector 2938->[2961] in 2.9s counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1}
+D exponential backoff: PASS recovery delays=[3.0, 5.0]s (expected ~2s then ~4s, cap 30s in code)
+D2 backoff reset after stable run: PASS delay after >=3s stable=2.0s (expected ~2s reset)
+E second supervisor refused exit75: PASS rc=75 counts_before={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} counts_after={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} out=2026-12-27T22:46:41+0000 EVENT SUPERVISOR_DUPLICATE_REFUSED pid=2975 exit=75 no_components_started
+F SIGTERM ordered stop: PASS supervisor_rc=0 counts={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+G SIGKILL supervisor zero orphans: PASS counts_after_sigkill={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+H simulated control-group cleanup: PASS members=[2995, 2996, 2997, 2998, 2999, 3000] counts_after={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0} NOTE real systemd KillMode NOT VERIFIED
+I/J restart exactly one each: PASS counts={'collector': 1, 'V36': 1, 'V361': 1, 'V362': 1, 'V37A': 1} supervisor_pid=3002
+F2 SIGINT ordered stop: PASS supervisor_rc=0 counts={'collector': 0, 'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}
+TOTAL 11 PASS 11 FAIL 0
+
+
+================================================================================
+SUPERVISOR EVENTS LOG
+================================================================================
+2026-12-27T22:46:21+0000 EVENT ORPHAN_TERMINATE V36 pid=2936 ppid=2935 sig=SIGTERM
+2026-12-27T22:46:21+0000 EVENT ORPHAN_RECONCILE_DONE count=1 remaining=0
+2026-12-27T22:46:21+0000 EVENT COMPONENT_STARTED collector pid=2938 pgid=2938 pdeathsig=SIGTERM
+2026-12-27T22:46:21+0000 EVENT COMPONENT_STARTED V36 pid=2939 pgid=2939 pdeathsig=SIGTERM
+2026-12-27T22:46:21+0000 EVENT COMPONENT_STARTED V361 pid=2940 pgid=2940 pdeathsig=SIGTERM
+2026-12-27T22:46:21+0000 EVENT COMPONENT_STARTED V362 pid=2941 pgid=2941 pdeathsig=SIGTERM
+2026-12-27T22:46:21+0000 EVENT COMPONENT_STARTED V37A pid=2942 pgid=2942 pdeathsig=SIGTERM
+2026-12-27T22:46:24+0000 EVENT COMPONENT_STARTED V362 pid=2955 pgid=2955 pdeathsig=SIGTERM
+2026-12-27T22:46:27+0000 EVENT COMPONENT_STARTED collector pid=2961 pgid=2961 pdeathsig=SIGTERM
+2026-12-27T22:46:30+0000 EVENT COMPONENT_STARTED V36 pid=2962 pgid=2962 pdeathsig=SIGTERM
+2026-12-27T22:46:35+0000 EVENT COMPONENT_STARTED V36 pid=2968 pgid=2968 pdeathsig=SIGTERM
+2026-12-27T22:46:39+0000 EVENT BACKOFF_RESET V36 uptime=4.0s stable_threshold=3.0s previous_failures=2
+2026-12-27T22:46:41+0000 EVENT COMPONENT_STARTED V36 pid=2974 pgid=2974 pdeathsig=SIGTERM
+2026-12-27T22:46:41+0000 EVENT SUPERVISOR_DUPLICATE_REFUSED pid=2975 exit=75 no_components_started
+2026-12-27T22:46:41+0000 EVENT SUPERVISOR_SIGNAL sig=15 ordered_stop_begin
+2026-12-27T22:46:43+0000 EVENT ORPHAN_CHECK clean count=0
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED collector pid=2982 pgid=2982 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V36 pid=2983 pgid=2983 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V361 pid=2984 pgid=2984 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V362 pid=2985 pgid=2985 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V37A pid=2986 pgid=2986 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT ORPHAN_CHECK clean count=0
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED collector pid=2996 pgid=2996 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V36 pid=2997 pgid=2997 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V361 pid=2998 pgid=2998 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V362 pid=2999 pgid=2999 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT COMPONENT_STARTED V37A pid=3000 pgid=3000 pdeathsig=SIGTERM
+2026-12-27T22:46:43+0000 EVENT SUPERVISOR_SIGNAL sig=15 ordered_stop_begin
+2026-12-27T22:46:44+0000 EVENT ORPHAN_CHECK clean count=0
+2026-12-27T22:46:44+0000 EVENT COMPONENT_STARTED collector pid=3003 pgid=3003 pdeathsig=SIGTERM
+2026-12-27T22:46:44+0000 EVENT COMPONENT_STARTED V36 pid=3004 pgid=3004 pdeathsig=SIGTERM
+2026-12-27T22:46:44+0000 EVENT COMPONENT_STARTED V361 pid=3005 pgid=3005 pdeathsig=SIGTERM
+2026-12-27T22:46:44+0000 EVENT COMPONENT_STARTED V362 pid=3006 pgid=3006 pdeathsig=SIGTERM
+2026-12-27T22:46:44+0000 EVENT COMPONENT_STARTED V37A pid=3007 pgid=3007 pdeathsig=SIGTERM
+2026-12-27T22:46:44+0000 EVENT SUPERVISOR_SIGNAL sig=2 ordered_stop_begin
+
+
+================================================================================
+FORMAL PROCESSES BEFORE
+================================================================================
+    PID    PPID    PGID     SID CMD
+   2399       1    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+   2437    2399    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+   2438    2399    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36
+   2439    2399    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361
+   2440    2399    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362
+   2441    2399    2399    2399 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A
