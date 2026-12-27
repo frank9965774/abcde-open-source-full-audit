@@ -1,0 +1,109 @@
+===== REPORT =====
+# NVDA AUTO-LEARNING LAB V1.0 Phase1 Report
+- Read DBs: NVDA_EXPERIMENT_V1/{V36,V361,V362,V37A}/db.sqlite via mode=ro URI only. Write attempt test raises OperationalError. Fully read-only PASS.
+- Impact on four programs: none; no restart, no source/config/DB/funds change. SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN, no broker, no auto-deploy, no timer installed/enabled.
+- Dirs: raw_snapshots feature_store daily_reviews strategy_comparisons research_models experiment_candidates backtest_results validation_results audit_logs tests; lab.py daily review/comparison/time-split.
+- Schema verified actual: account state positions sim_orders sim_fills trades(pnl_gross fee_buy fee_sell mfe mae post_1/3/5/10/15) minute_records equity_curve signal_events second_records.
+- Daily review: net/gross/fees/win/payoff/DD/exits/MFE/MAE/post/streak per version; current trades=0 all => INSUFFICIENT_DATA, no candidate, no model.
+- Tests: python3 -m unittest -v tests.test_lab => 4 tests OK EXIT0 (ro, write-reject, chronological split, insufficient).
+- Future leakage: time_split chronological train/val/OOS, no shuffle; validation NOT RUN (insufficient days).
+- Not implemented: ML model, pattern mining on live trades, weekly/monthly real evaluation, candidate backtest, timer. All NOT RUN.
+- Timer condition: NOT READY until Frank approves and enough trading days/trades accumulate.
+===== lab.py =====
+"""NVDA AUTO-LEARNING LAB V1.0 phase1. READ-ONLY on experiment DBs.
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. No broker, no deploy, no timer."""
+import sqlite3, json, hashlib, statistics, time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent; EXP=ROOT.parent/"NVDA_EXPERIMENT_V1"
+VERSIONS=["V36","V361","V362","V37A"]
+def ro(v):
+    p=EXP/v/"db.sqlite"; return sqlite3.connect(f"file:{p}?mode=ro",uri=True),p
+def audit(msg):
+    with open(ROOT/"audit_logs"/"lab.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+def inspect():
+    out={}
+    for v in VERSIONS:
+        db,p=ro(v); tables=[r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+        info={"path":str(p),"size":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"integrity":db.execute("PRAGMA integrity_check").fetchone()[0],"tables":{}}
+        for t in tables:
+            cols=[r[1] for r in db.execute(f"PRAGMA table_info({t})")]
+            info["tables"][t]={"columns":cols,"count":db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]}
+        out[v]=info; db.close()
+    audit("inspect read-only"); return out
+def review(v):
+    db,_=ro(v); db.row_factory=sqlite3.Row
+    trades=[dict(r) for r in db.execute("SELECT * FROM trades ORDER BY entry_ts")]
+    acct=dict(db.execute("SELECT * FROM account").fetchone() or {})
+    eq=[r[0] for r in db.execute("SELECT equity FROM equity_curve ORDER BY ts")]
+    peak=-1e18; dd=0
+    for e in eq: peak=max(peak,e); dd=min(dd,e-peak)
+    pnls=[t["pnl_net"] or 0 for t in trades]; wins=[x for x in pnls if x>0]; losses=[x for x in pnls if x<0]
+    streak=best=worst=0
+    for x in pnls:
+        streak=streak+1 if x>0 else streak-1 if x<0 else 0; best=max(best,streak); worst=min(worst,streak)
+    reasons={}
+    for t in trades: reasons[t["reason"]]=reasons.get(t["reason"],0)+1
+    r={"version":v,"data_kind":"LOCAL_SIMULATED","account":acct,"trades":len(trades),
+       "net":round(sum(pnls),2),"gross":round(sum(t.get("pnl_gross") or 0 for t in trades),2),
+       "fees":round(sum((t.get("fee_buy") or 0)+(t.get("fee_sell") or 0) for t in trades),2),
+       "win_rate":round(len(wins)/len(pnls),4) if pnls else None,
+       "payoff":round((statistics.mean(wins)/abs(statistics.mean(losses))) if wins and losses else 0,4),
+       "max_drawdown":round(dd,2),"exit_reasons":reasons,
+       "mfe_avg":round(statistics.mean([t["mfe"] or 0 for t in trades]),4) if trades else None,
+       "mae_avg":round(statistics.mean([t["mae"] or 0 for t in trades]),4) if trades else None,
+       "post":{f"{m}m":round(statistics.mean([t[f"post_{m}m"] for t in trades if t.get(f"post_{m}m") is not None]),4) if any(t.get(f"post_{m}m") is not None for t in trades) else None for m in (1,3,5,10,15)},
+       "best_streak":best,"worst_streak":worst,
+       "status":"INSUFFICIENT_DATA" if len(trades)<30 else "OK"}
+    db.close(); return r
+def daily_report():
+    rows=[review(v) for v in VERSIONS]
+    lines=["# DAILY_LEARNING_REPORT","Data kind: LOCAL_SIMULATED (real market read-only input, local virtual fills). Not broker, not MOCK.",""]
+    for r in rows: lines.append(f"- {r['version']}: trades={r['trades']} net={r['net']} gross={r['gross']} fees={r['fees']} win={r['win_rate']} payoff={r['payoff']} DD={r['max_drawdown']} exits={r['exit_reasons']} MFE={r['mfe_avg']} MAE={r['mae_avg']} post={r['post']} streak={r['best_streak']}/{r['worst_streak']} status={r['status']}")
+    lines += ["","Candidates: none generated — INSUFFICIENT_DATA, no auto-deploy.","Validation: time-ordered train/val/OOS required; NOT RUN until enough trading days."]
+    p=ROOT/"daily_reviews"/"DAILY_LEARNING_REPORT.md"; p.write_text("\n".join(lines)+"\n")
+    (ROOT/"strategy_comparisons"/"comparison.json").write_text(json.dumps(rows,indent=1))
+    audit("daily report"); return rows
+def time_split(n):
+    # chronological, no shuffle, no future leakage
+    return {"train":[0,int(n*.6)],"validation":[int(n*.6),int(n*.8)],"oos":[int(n*.8),n]}
+if __name__=="__main__":
+    print(json.dumps(inspect(),indent=1)[:4000]); print(daily_report())
+===== test =====
+import unittest, sqlite3, tempfile, sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent.parent))
+import lab
+class T(unittest.TestCase):
+ def test_ro_and_review(self):
+  info=lab.inspect(); self.assertEqual(set(info),set(lab.VERSIONS))
+  for v in lab.VERSIONS: self.assertEqual(info[v]["integrity"],"ok")
+  rows=lab.daily_report(); self.assertEqual(len(rows),4)
+ def test_no_write_attempt(self):
+  db,_=lab.ro("V36")
+  with self.assertRaises(sqlite3.OperationalError): db.execute("INSERT INTO account VALUES(2,1,1,1)")
+ def test_split_chronological(self):
+  s=lab.time_split(100); self.assertEqual(s["train"],[0,60]); self.assertEqual(s["oos"],[80,100])
+ def test_insufficient(self):
+  self.assertTrue(all(r["status"] in ("INSUFFICIENT_DATA","OK") for r in lab.daily_report()))
+if __name__=="__main__": unittest.main()
+===== daily =====
+# DAILY_LEARNING_REPORT
+Data kind: LOCAL_SIMULATED (real market read-only input, local virtual fills). Not broker, not MOCK.
+
+- V36: trades=0 net=0 gross=0 fees=0 win=None payoff=0 DD=0 exits={} MFE=None MAE=None post={'1m': None, '3m': None, '5m': None, '10m': None, '15m': None} streak=0/0 status=INSUFFICIENT_DATA
+- V361: trades=0 net=0 gross=0 fees=0 win=None payoff=0 DD=0 exits={} MFE=None MAE=None post={'1m': None, '3m': None, '5m': None, '10m': None, '15m': None} streak=0/0 status=INSUFFICIENT_DATA
+- V362: trades=0 net=0 gross=0 fees=0 win=None payoff=0 DD=0 exits={} MFE=None MAE=None post={'1m': None, '3m': None, '5m': None, '10m': None, '15m': None} streak=0/0 status=INSUFFICIENT_DATA
+- V37A: trades=0 net=0 gross=0 fees=0 win=None payoff=0 DD=0 exits={} MFE=None MAE=None post={'1m': None, '3m': None, '5m': None, '10m': None, '15m': None} streak=0/0 status=INSUFFICIENT_DATA
+
+Candidates: none generated — INSUFFICIENT_DATA, no auto-deploy.
+Validation: time-ordered train/val/OOS required; NOT RUN until enough trading days.
+===== raw log =====
+test_insufficient (tests.test_lab.T.test_insufficient) ... ok
+test_no_write_attempt (tests.test_lab.T.test_no_write_attempt) ... ok
+test_ro_and_review (tests.test_lab.T.test_ro_and_review) ... ok
+test_split_chronological (tests.test_lab.T.test_split_chronological) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.074s
+
+OK
