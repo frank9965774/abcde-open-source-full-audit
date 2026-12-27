@@ -1,0 +1,350 @@
+===== NVDA_AUTO_LEARNING_LAB/lab2.py =====
+"""AUTO-LEARNING LAB V1.1 phase2. READ-ONLY experiment DBs, local research only.
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. No timer, no deploy, no broker."""
+import sqlite3, json, statistics, time
+from pathlib import Path
+from datetime import datetime, timezone
+try:
+    from zoneinfo import ZoneInfo; ET=ZoneInfo("America/New_York")
+except Exception: ET=timezone.utc
+ROOT=Path(__file__).resolve().parent; EXP=ROOT.parent/"NVDA_EXPERIMENT_V1"
+VERSIONS=["V36","V361","V362","V37A"]; MIN_SAMPLE=30
+def ro(v):
+    p=EXP/v/"db.sqlite"; return sqlite3.connect(f"file:{p}?mode=ro",uri=True),p
+def _gaps(ts,expected):
+    ts=sorted(ts); dup=len(ts)-len(set(ts)); gaps=[]; back=0
+    for a,b in zip(ts,ts[1:]):
+        if b<a: back+=1
+        elif b-a>expected*1.5: gaps.append(round(b-a,1))
+    return {"count":len(ts),"duplicates":dup,"backward":back,"gaps_over_1.5x":len(gaps),
+            "max_gap_s":max(gaps) if gaps else None,
+            "span_s":round(ts[-1]-ts[0],1) if len(ts)>1 else 0,
+            "coverage":round(len(ts)/max(1,(ts[-1]-ts[0])/expected+1),4) if len(ts)>1 else None}
+def data_quality(v):
+    db,_=ro(v); db.row_factory=sqlite3.Row
+    sec=[r[0] for r in db.execute("SELECT ts FROM second_records ORDER BY ts")]
+    mins=[r[0] for r in db.execute("SELECT ts FROM minute_records ORDER BY ts")]
+    trades=[dict(r) for r in db.execute("SELECT * FROM trades ORDER BY entry_ts")]
+    fills=[dict(r) for r in db.execute("SELECT * FROM sim_fills ORDER BY ts")]
+    issues=[]
+    for t in trades:
+        if abs((t.get("fee_buy") or 0)-2.10)>1e-9: issues.append(f"trade{t['id']} fee_buy={t.get('fee_buy')}")
+        if abs((t.get("fee_sell") or 0)-2.10)>1e-9: issues.append(f"trade{t['id']} fee_sell={t.get('fee_sell')}")
+        if t.get("pnl_gross") is not None and abs((t["pnl_net"] or 0)-(t["pnl_gross"]-4.20))>0.011:
+            issues.append(f"trade{t['id']} net!=gross-4.20")
+        for f in ("mfe","mae","post_1m","post_3m","post_5m","post_10m","post_15m"):
+            if t.get(f) is None: issues.append(f"trade{t['id']} missing {f}")
+    for f in fills:
+        if abs((f.get("fee") or 0)-2.10)>1e-9: issues.append(f"fill{f['id']} fee={f.get('fee')}")
+    q={"version":v,"second_records":_gaps(sec,1.0),"minute_records":_gaps(mins,60.0),
+       "trades":len(trades),"fills":len(fills),
+       "buy_fills":sum(1 for f in fills if f["side"]=="BUY"),
+       "sell_fills":sum(1 for f in fills if f["side"]=="SELL"),
+       "issues":issues,"status":"INSUFFICIENT_DATA" if not trades else ("ISSUES" if issues else "OK")}
+    db.close(); return q
+def metrics(trades,initial,equities=None):
+    pnls=[t["pnl_net"] or 0 for t in trades]; wins=[x for x in pnls if x>0]; losses=[x for x in pnls if x<0]
+    peak=-1e18; dd=0
+    for e in (equities or []): peak=max(peak,e); dd=min(dd,e-peak)
+    streak=worst=0
+    for x in pnls: streak=streak-1 if x<0 else 0; worst=min(worst,streak)
+    by_exit={}; by_hour={}; by_kdj={}
+    for t in trades:
+        for d,key in ((by_exit,t.get("reason") or "?"),
+                      (by_hour,datetime.fromtimestamp(t["entry_ts"],ET).strftime("%H") if t.get("entry_ts") else "?"),
+                      (by_kdj,t.get("kdj_bucket") or "UNKNOWN_NO_ENTRY_KDJ_FIELD")):
+            d.setdefault(key,[]).append(t["pnl_net"] or 0)
+    agg=lambda d:{k:{"n":len(v),"net":round(sum(v),2),"win_rate":round(sum(1 for x in v if x>0)/len(v),4)} for k,v in sorted(d.items())}
+    return {"trades":len(trades),"net":round(sum(pnls),2),
+      "net_return_pct":round(sum(pnls)/initial*100,4) if initial else None,
+      "win_rate":round(len(wins)/len(pnls),4) if pnls else None,
+      "payoff":round(statistics.mean(wins)/abs(statistics.mean(losses)),4) if wins and losses else None,
+      "profit_factor":round(sum(wins)/abs(sum(losses)),4) if losses else None,
+      "avg_net":round(statistics.mean(pnls),4) if pnls else None,
+      "max_drawdown":round(dd,2),"max_consecutive_losses":abs(worst),
+      "by_exit":agg(by_exit),"by_hour_et":agg(by_hour),"by_kdj":agg(by_kdj),
+      "status":"INSUFFICIENT_DATA" if len(trades)<MIN_SAMPLE else "OK"}
+def review2(v):
+    db,_=ro(v); db.row_factory=sqlite3.Row
+    trades=[dict(r) for r in db.execute("SELECT * FROM trades ORDER BY entry_ts")]
+    acct=dict(db.execute("SELECT * FROM account").fetchone() or {})
+    eq=[r[0] for r in db.execute("SELECT equity FROM equity_curve ORDER BY ts")]
+    db.close(); return {"version":v,**metrics(trades,acct.get("initial") or 0,eq)}
+# --- anti-leakage ---
+def time_split_trades(trades,embargo_s=900):
+    """Chronological 60/20/20 by entry_ts with embargo gaps; ids disjoint."""
+    ts=sorted(trades,key=lambda t:t["entry_ts"]); n=len(ts)
+    a,b=int(n*.6),int(n*.8)
+    train=ts[:a]; val=[t for t in ts[a:b] if not train or t["entry_ts"]>=train[-1]["exit_ts"]+embargo_s] if train else ts[a:b]
+    oos=[t for t in ts[b:] if not val or t["entry_ts"]>=(val[-1].get("exit_ts") or val[-1]["entry_ts"])+embargo_s] if val else ts[b:]
+    ids=[{t["id"] for t in s} for s in (train,val,oos)]
+    assert not (ids[0]&ids[1] or ids[0]&ids[2] or ids[1]&ids[2]),"trade in multiple splits"
+    return {"train":train,"validation":val,"oos":oos,"embargo_s":embargo_s}
+class TrainOnlyScaler:
+    """Fit on train only; transforming with test-fitted stats is impossible by construction."""
+    def fit(self,xs): self.mu=statistics.mean(xs); self.sd=statistics.pstdev(xs) or 1.0; return self
+    def transform(self,xs): return [(x-self.mu)/self.sd for x in xs]
+def check_feature_times(feature_ts,decision_ts):
+    """Every feature must be known at/before decision time."""
+    bad=[f for f in feature_ts if f>decision_ts]
+    return {"ok":not bad,"future_features":len(bad)}
+def candidate(name,params,trades,days,fee=4.20,slippage_pct=0.05):
+    if len(trades)<MIN_SAMPLE or days<5:
+        return {"name":name,"status":"REJECTED_INSUFFICIENT_DATA","trades":len(trades),"days":days,
+                "note":"no conclusion, no deploy"}
+    ver=f"{name}-v{int(time.time())}"
+    rec={"name":name,"version":ver,"params":params,"sample_trades":len(trades),"sample_days":days,
+         "fee_round_trip":fee,"slippage_pct_per_side":slippage_pct,"status":"RESEARCH_ONLY_NOT_DEPLOYED"}
+    p=ROOT/"experiment_candidates"/f"{ver}.json"; p.write_text(json.dumps(rec,indent=1)); return rec
+if __name__=="__main__":
+    print(json.dumps({"quality":[data_quality(v) for v in VERSIONS],
+                      "review":[review2(v) for v in VERSIONS]},indent=1))
+
+===== NVDA_AUTO_LEARNING_LAB/tests/test_lab2.py =====
+import unittest,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).parent.parent))
+import lab2
+def tr(i,net,entry=None,reason="TP"):
+    e=entry if entry is not None else 1000000+i*10000
+    return {"id":i,"entry_ts":e,"exit_ts":e+600,"pnl_net":net,"reason":reason,"kdj_bucket":"K50-70"}
+class T(unittest.TestCase):
+ def test_quality_real_dbs(self):
+    for v in lab2.VERSIONS:
+        q=lab2.data_quality(v); self.assertIn("second_records",q); self.assertEqual(q["issues"],[])
+ def test_metrics_math(self):
+    m=lab2.metrics([tr(1,10),tr(2,-5),tr(3,-5),tr(4,20)],20000,[20000,20010,20000,20020])
+    self.assertEqual(m["net"],20); self.assertEqual(m["win_rate"],0.5)
+    self.assertEqual(m["profit_factor"],3.0); self.assertEqual(m["max_consecutive_losses"],2)
+    self.assertEqual(m["status"],"INSUFFICIENT_DATA")
+ def test_split_no_leak(self):
+    s=lab2.time_split_trades([tr(i,1) for i in range(100)])
+    ids=[{t["id"] for t in s[k]} for k in ("train","validation","oos")]
+    self.assertFalse(ids[0]&ids[1] or ids[0]&ids[2] or ids[1]&ids[2])
+    self.assertLess(max(t["entry_ts"] for t in s["train"]),min(t["entry_ts"] for t in s["oos"]))
+ def test_scaler_train_only_and_future_check(self):
+    sc=lab2.TrainOnlyScaler().fit([1,2,3]); self.assertAlmostEqual(sc.transform([2])[0],0)
+    self.assertFalse(lab2.check_feature_times([100,200],150)["ok"])
+    self.assertTrue(lab2.check_feature_times([100,150],150)["ok"])
+ def test_candidate_rejects_insufficient(self):
+    r=lab2.candidate("x",{},[tr(1,1)],1); self.assertEqual(r["status"],"REJECTED_INSUFFICIENT_DATA")
+if __name__=="__main__": unittest.main()
+
+===== NVDA_AUTO_LEARNING_LAB_V1_1_REPORT.md =====
+# NVDA AUTO-LEARNING LAB V1.1 第二阶段报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN 只读本地研究，无定时，无部署，无券商。
+## 现状告警
+检查时VM刚重启(uptime约1min)，四Worker/supervisor/collector不在运行，systemd inactive。按指令未重启/未覆盖，等待watchdog/Frank处理。DB完好。
+## 数据质量（真实DB只读）
+四套 second_records 1951-1954条，重复0倒退0，gaps 4-5处 max_gap约615s(VM重启/停机)，coverage约0.70；minute 70条 gaps3 max约675s coverage0.739。trades0 fills0，手续费/MFE/MAE/post校验代码已实现但0样本 INSUFFICIENT_DATA，未虚构。
+## 复盘计算
+lab2.metrics: 净收益率/胜率/盈亏比/最大回撤/ProfitFactor/平均净/连亏/退出原因/时段(ET)/KDJ桶。注: trades表无entry KDJ字段，真实数据KDJ桶=UNKNOWN_NO_ENTRY_KDJ_FIELD，不虚构。合成样本数学测试PASS，真实0成交NOT RUN结论。
+## 防未来泄漏
+time_split_trades时间顺序60/20/20+900s embargo+id不交断言；TrainOnlyScaler仅train拟合；check_feature_times特征时间<=决策时间。测试PASS(MOCK合成)。
+## 候选机制
+candidate()样本<30笔或<5天拒绝结论 REJECTED_INSUFFICIENT_DATA；足够时独立版本JSON记录参数/样本/fee4.20/slippage，研究only不部署。
+## 测试
+python3 -m unittest -v tests.test_lab2 tests.test_lab -> 9 tests OK EXIT0 (5新+4旧)
+## 未完成/NOT RUN
+真实成交复盘、ML模型、候选回测、定时任务(暂缓等Frank)、四Worker当前运行(VM重启后未恢复)。
+778df988d70b5522b1395112da512a65ccd359d268ce569c0ffcfd36aebad57c  NVDA_AUTO_LEARNING_LAB/lab.py
+d040f606784dda4bd5d69cf469e9ec726e0934b3b0378698e65f2a82302ffde9  NVDA_AUTO_LEARNING_LAB/lab2.py
+1b8735e6d1a5a115674e08050405f79a5310157dd0fc3a050e3bcb6e49ba9bb1  NVDA_AUTO_LEARNING_LAB/tests/test_lab.py
+0664509dcd438695d4217fe8b6b497e08b80fab89d3f1b8bf315755fbb4d8bf6  NVDA_AUTO_LEARNING_LAB/tests/test_lab2.py
+
+===== NVDA_AUTO_LEARNING_LAB/audit_logs/test_v11.log =====
+test_candidate_rejects_insufficient (tests.test_lab2.T.test_candidate_rejects_insufficient) ... ok
+test_metrics_math (tests.test_lab2.T.test_metrics_math) ... ok
+test_quality_real_dbs (tests.test_lab2.T.test_quality_real_dbs) ... ok
+test_scaler_train_only_and_future_check (tests.test_lab2.T.test_scaler_train_only_and_future_check) ... ok
+test_split_no_leak (tests.test_lab2.T.test_split_no_leak) ... ok
+test_insufficient (tests.test_lab.T.test_insufficient) ... ok
+test_no_write_attempt (tests.test_lab.T.test_no_write_attempt) ... ok
+test_ro_and_review (tests.test_lab.T.test_ro_and_review) ... ok
+test_split_chronological (tests.test_lab.T.test_split_chronological) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.095s
+
+OK
+
+===== NVDA_AUTO_LEARNING_LAB/audit_logs/quality_v11.json =====
+{
+ "quality": [
+  {
+   "version": "V36",
+   "second_records": {
+    "count": 1951,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 4,
+    "max_gap_s": 615.7,
+    "span_s": 2769.6,
+    "coverage": 0.7042
+   },
+   "minute_records": {
+    "count": 70,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 3,
+    "max_gap_s": 675.4,
+    "span_s": 5621.0,
+    "coverage": 0.7393
+   },
+   "trades": 0,
+   "fills": 0,
+   "buy_fills": 0,
+   "sell_fills": 0,
+   "issues": [],
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V361",
+   "second_records": {
+    "count": 1954,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 4,
+    "max_gap_s": 615.6,
+    "span_s": 2769.6,
+    "coverage": 0.7053
+   },
+   "minute_records": {
+    "count": 70,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 3,
+    "max_gap_s": 675.5,
+    "span_s": 5621.0,
+    "coverage": 0.7393
+   },
+   "trades": 0,
+   "fills": 0,
+   "buy_fills": 0,
+   "sell_fills": 0,
+   "issues": [],
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V362",
+   "second_records": {
+    "count": 1954,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 5,
+    "max_gap_s": 615.6,
+    "span_s": 2769.6,
+    "coverage": 0.7053
+   },
+   "minute_records": {
+    "count": 70,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 3,
+    "max_gap_s": 675.4,
+    "span_s": 5620.9,
+    "coverage": 0.7393
+   },
+   "trades": 0,
+   "fills": 0,
+   "buy_fills": 0,
+   "sell_fills": 0,
+   "issues": [],
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V37A",
+   "second_records": {
+    "count": 1952,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 4,
+    "max_gap_s": 615.9,
+    "span_s": 2769.7,
+    "coverage": 0.7045
+   },
+   "minute_records": {
+    "count": 70,
+    "duplicates": 0,
+    "backward": 0,
+    "gaps_over_1.5x": 3,
+    "max_gap_s": 675.2,
+    "span_s": 5621.0,
+    "coverage": 0.7393
+   },
+   "trades": 0,
+   "fills": 0,
+   "buy_fills": 0,
+   "sell_fills": 0,
+   "issues": [],
+   "status": "INSUFFICIENT_DATA"
+  }
+ ],
+ "review": [
+  {
+   "version": "V36",
+   "trades": 0,
+   "net": 0,
+   "net_return_pct": 0.0,
+   "win_rate": null,
+   "payoff": null,
+   "profit_factor": null,
+   "avg_net": null,
+   "max_drawdown": 0,
+   "max_consecutive_losses": 0,
+   "by_exit": {},
+   "by_hour_et": {},
+   "by_kdj": {},
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V361",
+   "trades": 0,
+   "net": 0,
+   "net_return_pct": 0.0,
+   "win_rate": null,
+   "payoff": null,
+   "profit_factor": null,
+   "avg_net": null,
+   "max_drawdown": 0,
+   "max_consecutive_losses": 0,
+   "by_exit": {},
+   "by_hour_et": {},
+   "by_kdj": {},
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V362",
+   "trades": 0,
+   "net": 0,
+   "net_return_pct": 0.0,
+   "win_rate": null,
+   "payoff": null,
+   "profit_factor": null,
+   "avg_net": null,
+   "max_drawdown": 0,
+   "max_consecutive_losses": 0,
+   "by_exit": {},
+   "by_hour_et": {},
+   "by_kdj": {},
+   "status": "INSUFFICIENT_DATA"
+  },
+  {
+   "version": "V37A",
+   "trades": 0,
+   "net": 0,
+   "net_return_pct": 0.0,
+   "win_rate": null,
+   "payoff": null,
+   "profit_factor": null,
+   "avg_net": null,
+   "max_drawdown": 0,
+   "max_consecutive_losses": 0,
+   "by_exit": {},
+   "by_hour_et": {},
+   "by_kdj": {},
+   "status": "INSUFFICIENT_DATA"
+  }
+ ]
+}
+
