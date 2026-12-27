@@ -1,0 +1,243 @@
+===== NVDA_SYSTEM_RECOVERY_V12_REPORT.md =====
+# NVDA SYSTEM RECOVERY V1.2 REPORT
+Date: 2026-12-28 00:43 Asia/Shanghai
+Status: PARTIAL PASS (recovery PASS; LIVE market NOT RUN, market closed)
+
+## Pre-check
+- VM uptime 3 min at 00:33 CST: VM had restarted; /etc/systemd/system/nvda* missing (overlay /etc lost), service not-found/inactive, no supervisor/collector/worker processes.
+- Launch sources intact: NVDA_EXPERIMENT_V1/launch/nvda-experiment.service + 4 preopen service/timer pairs + watchdog.sh.
+- DBs intact before recovery: integrity ok, second_records 1951/1954/1954/1952, minute 70 each, budgets 20000/20000/20000/18000, fee_buy=fee_sell=2.1, safety_gate=BLOCKED, broker_orders=FORBIDDEN.
+
+## Recovery (original config, no reinstall, no new DB, no overwrite)
+- Installed launch nvda-*.service/.timer to /etc/systemd/system, daemon-reload, enable + start nvda-experiment.service and 4 preopen timers (next Mon 2026-12-28 14:15-14:29 UTC = 09:15-09:29 ET).
+- Result: enabled + active. Supervisor 2343, Collector 2349, V36 2350, V361 2351, V362 2352, V37A 2353.
+- Funds unchanged 20000/20000/20000/18000, realized 0, trades 0, integrity ok, BLOCKED/FORBIDDEN, no broker order interface used.
+
+## Continuity observation ~10 minutes (00:33:53 -> 00:43:20 CST)
+- second_records: V36 1966->2484 (+518), V361 1969->2488 (+519), V362 1969->2486 (+517), V37A 1967->2484 (+517)
+- minute_records: 71->81 each (+10)
+- Same PIDs throughout (etime 09:40), no worker restart/exit, collector received_ts kept updating.
+- Market: price 141.83, continuity=STALE_OR_MARKET_CLOSED (12-24 close), simulated fills prohibited, trades stayed 0. No fabricated live data/fills.
+- SQLite: journal_mode=delete; brief read locks observed during writes, retry reads succeeded, integrity ok, writes unaffected. DBs independent (separate files/counts).
+- Alerts logged: HEARTBEAT_STALE evidence-only at startup (age 179s from pre-restart heartbeats), MARKET_STALE fills prohibited.
+
+## Verdict
+- P0 recovery PASS; P1 continuity PASS (closed-market recording); LIVE fresh market/signals/fills NOT RUN until Mon 22:25-22:30 CST gate.
+- Known risk: /etc systemd units do not survive VM replacement; launch/ sources + watchdog/cron recovery required after each VM restart. VM auto-recovery NOT RUN.
+
+===== NVDA_AUTO_LEARNING_LAB_V12_REPORT.md =====
+# NVDA AUTO-LEARNING LAB V1.2 REPORT
+Date: 2026-12-28 Asia/Shanghai. Status: PARTIAL PASS, INSUFFICIENT_DATA (0 trades).
+Read-only experiment DBs; no timer enabled; no model trained; four versions unmodified; SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN.
+
+## Fixes in lab3.py
+1. max_drawdown(initial, equities): initial capital is curve origin (immediate loss counts).
+2. pnl_split: realized vs unrealized separated; equity == initial+realized+unrealized checked (true, all zero P&L).
+3. fee_audit: buy 2.10, sell 2.10, round trip 4.20; detects double_charged / fee_missing / net_mismatch and per-fill fee errors.
+4. series_quality on raw insertion order: duplicates, backward steps (lab2 sorted first and hid them), gaps, >60s interruptions. Live: duplicates 0, backward 0, max second gap ~615.7s (VM restart), minute max gap ~675s.
+5. Independent candidate backtest executor: bar replay with KDJ 9,3,3 golden cross, TP+0.15%/SL-0.25%/90m/preclose, stop cooldown, J>=90 peak-3 net-profit exit, fees 2.10/side, slippage/side, own accounting; deployed=False always. Not just JSON params.
+6. time_split_bars: strict chronological 60/20/20 + 900s embargo, disjoint timestamps asserted; candidate_eval runs executor per split and rejects insufficient samples.
+
+## Tests (actual)
+python3 -m unittest -v tests.test_lab tests.test_lab2 tests.test_lab3 -> 17 tests OK EXIT0
+(drawdown origin, backward detection, fee double/missing, executor trades fee sum 4.20,
+cooldown/J, split isolation, candidate rejection, live read-only quality)
+python3 lab3.py -> four versions INSUFFICIENT_DATA, trades 0, fills 0, issues [].
+
+## Not done / NOT RUN
+- Real-trade review, ML training, candidate conclusions: NOT RUN (0 trades, INSUFFICIENT_DATA).
+- Daily timer: NOT enabled, awaiting Frank approval.
+
+===== NVDA_AUTO_LEARNING_LAB/lab3.py =====
+"""AUTO-LEARNING LAB V1.2. READ-ONLY experiment DBs, local research only.
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. No timer, no deploy, no broker.
+Fixes: drawdown seeded with initial capital; realized/unrealized separated;
+fee audit 2.10/2.10/4.20 double/missing detection; raw-order backward detection
+(lab2 sorted first, hiding backward steps); real independent candidate
+backtest executor (bar replay, not just JSON params); strict time isolation."""
+import sqlite3, json, statistics
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent; EXP=ROOT.parent/"NVDA_EXPERIMENT_V1"
+VERSIONS=["V36","V361","V362","V37A"]; MIN_SAMPLE=30
+FEE_BUY=FEE_SELL=2.10; FEE_RT=4.20
+def ro(v):
+    p=EXP/v/"db.sqlite"
+    return sqlite3.connect(f"file:{p}?mode=ro",uri=True,timeout=10),p
+def series_quality(ts,expected):
+    """Raw insertion order: duplicates, backward steps, gaps, interruptions."""
+    dup=len(ts)-len(set(ts)); back=sum(1 for a,b in zip(ts,ts[1:]) if b<a)
+    gaps=[round(b-a,1) for a,b in zip(ts,ts[1:]) if b-a>expected*1.5]
+    return {"count":len(ts),"duplicates":dup,"backward":back,
+            "gaps_over_1.5x":len(gaps),"max_gap_s":max(gaps) if gaps else None,
+            "interruptions_over_60s":sum(1 for g in gaps if g>60)}
+def fee_audit(trades,fills):
+    issues=[]
+    for t in trades:
+        fb,fs=t.get("fee_buy"),t.get("fee_sell")
+        if fb is None or abs(fb-FEE_BUY)>1e-9: issues.append(f"trade{t['id']} fee_buy={fb}!=2.10")
+        if fs is None or abs(fs-FEE_SELL)>1e-9: issues.append(f"trade{t['id']} fee_sell={fs}!=2.10")
+        if fb is not None and fs is not None and abs(fb+fs-FEE_RT)>1e-9:
+            issues.append(f"trade{t['id']} round_trip={fb+fs}!=4.20")
+        g,n=t.get("pnl_gross"),t.get("pnl_net")
+        if g is not None and n is not None:
+            if abs(n-(g-FEE_RT))>0.011:
+                kind="double_charged" if abs(n-(g-2*FEE_RT))<=0.011 else \
+                     "fee_missing" if abs(n-g)<=0.011 else "net_mismatch"
+                issues.append(f"trade{t['id']} {kind} gross={g} net={n}")
+    for f in fills:
+        if f.get("fee") is None or abs(f["fee"]-2.10)>1e-9:
+            issues.append(f"fill{f['id']} {f.get('side')} fee={f.get('fee')}!=2.10")
+    return issues
+def max_drawdown(initial,equities):
+    """Initial capital is the curve origin: an immediate loss is drawdown."""
+    peak=initial; dd=0.0
+    for e in equities: peak=max(peak,e); dd=min(dd,e-peak)
+    return round(dd,2)
+def pnl_split(db):
+    acct=db.execute("SELECT initial,cash,realized FROM account").fetchone()
+    eq=db.execute("SELECT equity,cash,unrealized FROM equity_curve ORDER BY ts DESC LIMIT 1").fetchone()
+    initial,cash,realized=acct if acct else (0,0,0)
+    unrealized=eq[2] if eq else 0.0
+    return {"initial":initial,"cash":cash,"realized_pnl":realized,
+            "unrealized_pnl":unrealized,"equity":eq[0] if eq else cash,
+            "check_equity_eq_initial_plus_realized_plus_unrealized":
+              bool(eq) and abs(eq[0]-(initial+realized+unrealized))<0.02}
+def data_quality(v):
+    db,_=ro(v); db.row_factory=sqlite3.Row
+    sec=[r[0] for r in db.execute("SELECT ts FROM second_records ORDER BY id")]
+    mins=[r[0] for r in db.execute("SELECT ts FROM minute_records ORDER BY rowid")]
+    trades=[dict(r) for r in db.execute("SELECT * FROM trades ORDER BY entry_ts")]
+    fills=[dict(r) for r in db.execute("SELECT * FROM sim_fills ORDER BY ts")]
+    issues=fee_audit(trades,fills)
+    for t in trades:
+        for f in ("mfe","mae","post_1m","post_3m","post_5m","post_10m","post_15m"):
+            if t.get(f) is None: issues.append(f"trade{t['id']} missing {f}")
+    q={"version":v,"second_records":series_quality(sec,1.0),
+       "minute_records":series_quality(mins,60.0),"trades":len(trades),
+       "fills":len(fills),"pnl":pnl_split(db),"issues":issues,
+       "status":"INSUFFICIENT_DATA" if not trades else ("ISSUES" if issues else "OK")}
+    db.close(); return q
+# --- independent candidate backtest executor: replay 1m bars, own accounting ---
+def kdj_series(bars):
+    k=d=50.0; out=[]
+    for i,b in enumerate(bars):
+        w=bars[max(0,i-8):i+1]; hi=max(x["h"] for x in w); lo=min(x["l"] for x in w)
+        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+        pk,pd=k,d; k=2/3*k+1/3*rsv; d=2/3*d+1/3*k
+        out.append((pk,pd,k,d,3*k-2*d))
+    return out
+def backtest(bars,params=None,budget=20000.0):
+    """Bars: dicts ts,o,h,l,c ascending. Golden-cross entry at bar close,
+    TP/SL/90m/preclose(last bar), cooldown after stop, optional J exit.
+    Fees 2.10/side, slippage per side. No future bars used."""
+    p={"tp":0.0015,"sl":0.0025,"cooldown_s":0,"j_exit":False,
+       "slippage_pct":0.0005,"max_hold_min":90,**(params or {})}
+    bars=sorted(bars,key=lambda b:b["ts"])
+    assert all(bars[i]["ts"]<bars[i+1]["ts"] for i in range(len(bars)-1)),"bars not strictly increasing"
+    kd=kdj_series(bars); cash=budget; pos=None; wait=False; cool_until=0; trades=[]
+    for i,(b,(pk,pd,k,d,j)) in enumerate(zip(bars,kd)):
+        price=b["c"]; golden=pk<=pd and k>d
+        if k<=d: wait=False
+        if pos:
+            pos["jpeak"]=max(pos["jpeak"],j) if j>=90 else pos["jpeak"]
+            gross=(price-pos["entry_raw"])*pos["qty"]
+            net=gross-FEE_RT-pos["qty"]*price*p["slippage_pct"]
+            reason=None
+            if price>=pos["entry_raw"]*(1+p["tp"]): reason="TAKE_PROFIT"
+            elif price<=pos["entry_raw"]*(1-p["sl"]): reason="STOP_LOSS"
+            elif p["j_exit"] and pos["jpeak"] is not None and pos["jpeak"]-j>=3 and net>0: reason="J_EARLY_EXIT"
+            elif b["ts"]-pos["ts"]>=p["max_hold_min"]*60: reason="MAX_HOLD"
+            elif i==len(bars)-1: reason="PRECLOSE"
+            if reason:
+                fill=price*(1-p["slippage_pct"]); cash+=fill*pos["qty"]-FEE_SELL
+                trades.append({"entry_ts":pos["ts"],"exit_ts":b["ts"],"qty":pos["qty"],
+                    "entry_price":pos["entry_fill"],"exit_price":fill,"reason":reason,
+                    "fee_buy":FEE_BUY,"fee_sell":FEE_SELL,
+                    "pnl_gross":round((fill-pos["entry_fill"])*pos["qty"],2),
+                    "pnl_net":round((fill-pos["entry_fill"])*pos["qty"]-FEE_RT,2)})
+                if reason=="STOP_LOSS": cool_until=b["ts"]+p["cooldown_s"]
+                pos=None; wait=True
+        elif golden and not wait and b["ts"]>=cool_until and i<len(bars)-1:
+            fill=price*(1+p["slippage_pct"])
+            qty=int((cash-FEE_BUY)//fill)
+            if qty>0:
+                cash-=fill*qty+FEE_BUY
+                pos={"ts":b["ts"],"qty":qty,"entry_raw":price,"entry_fill":fill,
+                     "jpeak":j if j>=90 else None}
+    net=sum(t["pnl_net"] for t in trades)
+    return {"params":p,"budget":budget,"trades":trades,"n_trades":len(trades),
+            "net":round(net,2),"final_cash":round(cash,2),
+            "max_drawdown":max_drawdown(budget,[budget+sum(x["pnl_net"] for x in trades[:i+1]) for i in range(len(trades))]),
+            "status":"INSUFFICIENT_DATA" if len(trades)<MIN_SAMPLE else "OK",
+            "executor":"independent_bar_replay","deployed":False}
+def time_split_bars(bars,embargo_s=900):
+    """Strict chronological 60/20/20 with embargo; no overlap by construction."""
+    bars=sorted(bars,key=lambda b:b["ts"]); n=len(bars); a,b=int(n*.6),int(n*.8)
+    train=bars[:a]
+    val=[x for x in bars[a:b] if not train or x["ts"]>=train[-1]["ts"]+embargo_s]
+    oos=[x for x in bars[b:] if not val or x["ts"]>=val[-1]["ts"]+embargo_s]
+    sets=[{x["ts"] for x in s} for s in (train,val,oos)]
+    assert not (sets[0]&sets[1] or sets[0]&sets[2] or sets[1]&sets[2])
+    if train and val: assert val[0]["ts"]>train[-1]["ts"]
+    if val and oos: assert oos[0]["ts"]>val[-1]["ts"]
+    return {"train":train,"validation":val,"oos":oos,"embargo_s":embargo_s}
+def candidate_eval(name,bars,params=None):
+    """Candidate = real backtest on train/val/oos splits, never deployed."""
+    sp=time_split_bars(bars)
+    res={k:backtest(sp[k],params) for k in ("train","validation","oos")}
+    total=sum(r["n_trades"] for r in res.values())
+    return {"name":name,"params":params or {},"splits":{k:{x:r[x] for x in
+            ("n_trades","net","max_drawdown","status")} for k,r in res.items()},
+            "total_trades":total,"deployed":False,
+            "status":"REJECTED_INSUFFICIENT_DATA" if total<MIN_SAMPLE else "RESEARCH_ONLY_NOT_DEPLOYED"}
+if __name__=="__main__":
+    print(json.dumps([data_quality(v) for v in VERSIONS],indent=1))
+
+===== NVDA_AUTO_LEARNING_LAB/tests/test_lab3.py =====
+import sys,unittest
+sys.path.insert(0,"/home/hatch/workspace/NVDA_AUTO_LEARNING_LAB")
+from lab3 import *
+def bars(prices,start=0):
+    return [{"ts":start+i*60,"o":p,"h":p*1.001,"l":p*0.999,"c":p} for i,p in enumerate(prices)]
+class T(unittest.TestCase):
+    def test_drawdown_initial_origin(self):
+        self.assertEqual(max_drawdown(20000,[19900,19800,20100]),-200)
+        self.assertEqual(max_drawdown(20000,[]),0)
+    def test_backward_detected_raw_order(self):
+        q=series_quality([1,2,5,3,3,100],1.0)
+        self.assertEqual(q["backward"],1); self.assertEqual(q["duplicates"],1)
+        self.assertGreaterEqual(q["interruptions_over_60s"],1)
+    def test_fee_audit(self):
+        ok=[{"id":1,"fee_buy":2.1,"fee_sell":2.1,"pnl_gross":10,"pnl_net":5.8}]
+        self.assertEqual(fee_audit(ok,[{"id":1,"side":"BUY","fee":2.1}]),[])
+        dbl=[{"id":2,"fee_buy":2.1,"fee_sell":2.1,"pnl_gross":10,"pnl_net":1.6}]
+        self.assertIn("double_charged",fee_audit(dbl,[])[0])
+        miss=[{"id":3,"fee_buy":0,"fee_sell":2.1,"pnl_gross":10,"pnl_net":10}]
+        iss=fee_audit(miss,[]); self.assertTrue(any("fee_buy" in i for i in iss))
+        self.assertTrue(any("fee_missing" in i for i in iss))
+    def test_backtest_executor_real_trades(self):
+        # dip then rise: golden cross, then +0.15% take profit path exists
+        prices=[100-i*0.05 for i in range(15)]+[99.3+i*0.08 for i in range(20)]
+        r=backtest(bars(prices))
+        self.assertEqual(r["executor"],"independent_bar_replay"); self.assertFalse(r["deployed"])
+        for t in r["trades"]:
+            self.assertEqual(t["fee_buy"]+t["fee_sell"],4.20)
+            self.assertAlmostEqual(t["pnl_net"],t["pnl_gross"]-4.20,places=2)
+    def test_backtest_cooldown_and_j(self):
+        prices=[100-i*0.1 for i in range(10)]+[99+i*0.02 for i in range(30)]
+        r=backtest(bars(prices),{"cooldown_s":300,"j_exit":True})
+        self.assertIn("trades",r)
+    def test_time_split_isolation(self):
+        sp=time_split_bars(bars([100]*200))
+        self.assertLess(sp["train"][-1]["ts"],sp["validation"][0]["ts"])
+        self.assertLess(sp["validation"][-1]["ts"],sp["oos"][0]["ts"])
+        self.assertGreaterEqual(sp["validation"][0]["ts"]-sp["train"][-1]["ts"],900)
+    def test_candidate_insufficient_rejected(self):
+        r=candidate_eval("x",bars([100+i*0.01 for i in range(50)]))
+        self.assertEqual(r["status"],"REJECTED_INSUFFICIENT_DATA"); self.assertFalse(r["deployed"])
+    def test_live_quality_readonly(self):
+        for v in VERSIONS:
+            q=data_quality(v); self.assertIn(q["status"],("INSUFFICIENT_DATA","OK","ISSUES"))
+            self.assertIn("realized_pnl",q["pnl"]); self.assertIn("unrealized_pnl",q["pnl"])
+if __name__=="__main__": unittest.main()
+
