@@ -1,0 +1,296 @@
+# NVDA PRODUCTION SUPERVISOR VERIFICATION
+
+只读代码审计 + 独立隔离测试。正式系统未修改、未终止任何正式进程、未改正式 DB、未删 journal、未重置资金。SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN。资金 20000/20000/20000/18000，费 2.10/2.10/4.20（config 核对）。
+
+## 正式源码
+
+- `NVDA_EXPERIMENT_V1/supervisor/supervisor.py` SHA256 `96d65f38a7195b3ed41408b0aa60be75de1c59f812b3cfeacb9abccf65ef1037`（审计前后一致）
+- `NVDA_EXPERIMENT_V1/launch/restore_systemd.sh` SHA256 `dfd9a184ea4536b4bd3475748f11e9b7569e6e0e939503545e7d65cbd0b106e9`（未改）
+
+## 代码审计（函数/行）
+
+- flock 单实例：L12-15 `fcntl.flock(LOCK_EX|LOCK_NB)`，失败打印 SUPERVISOR_ALREADY_RUNNING 并 `sys.exit(0)`。注意退出码 0（非错误码），systemd Restart=always 下若锁被占会以成功退出被反复拉起——设计弱点，PARTIAL。
+- 启动：L30-31 cmd_for（collector=market_collector.py，worker=worker.py <name>）；L38-52 start() Popen cwd=root close_fds，失败告警+退避排程；L56-57 启动 collector+四 Worker。
+- 退出检测：L63-74 主循环每 1s poll()，退出清理 pid、restarts+1、delay=min(30,2**min(restarts,5))（2/4/8/16/30/30…），到期 start。collector 退出额外告警禁模拟成交 L72。
+- 退避上限 30s：L46、L70。缺陷：restarts 永不重置，长期运行后任何单次退出都等满 30s。
+- 重复防护：flock 只防第二个 Supervisor；Supervisor 本身不查已有 collector/worker 进程，启动即无条件 start 全部 5 个（L56-57）。孤儿子进程存在时会重复（隔离测试 F 实证）。
+- 健康检查 L76-102：heartbeat/DB mtime/latest 只告警不盲重启；DB 只读连接。无 DB 时告警不崩溃（隔离环境实证）。
+- 停止 L104-117：SIGTERM 后有序 terminate workers→collector，10s 超时 SIGKILL，释放 flock。
+- systemd 恢复设计：unit Restart=always RestartSec=5 WantedBy=default.target，未设 KillMode（默认 control-group，理论上主进程退出时 systemd 清理同 cgroup 子进程后重启）。guest minimal systemd 是否真按此执行 NOT VERIFIED。
+
+## 隔离测试（正式 Supervisor 源码复制 + fake collector/worker，/tmp/nvda_sup_iso）
+
+命令：`python3 /tmp/test_prod_supervisor.py`（测试脚本清理 pkill 匹配到自身命令行被 SIGKILL，输出已完整，cleanup remaining=0；正式进程 PID 全程不变 1921/1930/1931/1932/2370/1934）
+
+- A 正常启动六进程 PASS：sup11425 collector11426 V36=11427 V361=11428 V362=11429 V37A=11430 全存活
+- E2 第二 Supervisor PASS（行为）：rc=0 SUPERVISOR_ALREADY_RUNNING，count=1
+- B 终止 Collector PASS：11426→11435，2.2s 恢复，count=1
+- C 分别终止四 Worker PASS：V36 2.8s、V361/V362/V37A 各 3.0s 恢复，count 各=1
+- D 连续终止 V36 退避 PASS：恢复 5.0s→9.0s→17.0s（delay 4/8/16 + poll），指数退避实证；30s 上限由代码 L70 min(30,...) 保证，未实测到顶（需再杀 2 次约 50s）PARTIAL
+- E 重复进程 PASS（正常路径）：五组件 count 各=1
+- F 终止 Supervisor：SIGKILL 后五子进程全部成孤儿存活；直接重拉 Supervisor 后五组件 count 各=2（重复！）。即 Supervisor 自身无孤儿 reconcile，systemd 恢复正确性完全依赖 KillMode=control-group 真实清理子进程——本轮未在正式 systemd 实测，NOT VERIFIED，且为明确风险。
+
+## 恢复脚本审计（未改）
+
+- SHA 覆盖 9/9 unit，校验在安装前，失败 exit2 不安装 PASS（代码+上轮隔离测试）
+- 失败非零退出、restore_failed 记录、restore_done 仅全成功后写 PASS
+- 恢复锁 flock fd9，run_systemctl 关闭 fd 不泄漏 PASS
+- 组件匹配锚定 $ROOT 全路径 + $ 结尾，V36 不误匹配 V361/V362 PASS；其他 checkout 路径不同不误匹配，但同路径第二套无法区分（靠 flock+duplicate 检查 exit4）
+- 不直启 collector/worker、不启第二 Supervisor（supervisor 在而 service inactive exit7）PASS
+- 弱点：count_of 用 pgrep -f 正则，ROOT 含正则元字符时可能误匹配（当前路径无）；pgrep 匹配自身脚本命令行风险由 $ 锚定缓解
+
+## 结论
+
+PARTIAL PASS。单组件恢复/退避/flock/恢复脚本 PASS；Supervisor 强杀后孤儿重复风险实证存在，systemd cgroup 清理 NOT VERIFIED；flock 拒绝退出码 0、restarts 永不重置为设计弱点。正式环境未被触碰（PID/SHA/资金/费不变，service enabled+active）。停等 Frank 审查，不进下一阶段。
+
+===== supervisor.py (formal, SHA 96d65f38) =====
+"""Supervisor: 4 independent workers + collector. SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN.
+Local simulation only; no broker order path. Health alerts never blind-restart on heartbeat alone;
+STALE market prohibits simulated fills in engine (fresh=False)."""
+import subprocess,sys,time,os,signal,fcntl,json,sqlite3
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+WORKERS=["V36","V361","V362","V37A"]
+HB_STALE=float(os.environ.get("NVDA_SUP_HB_STALE_SEC","60"))
+DB_STALE=float(os.environ.get("NVDA_SUP_DB_STALE_SEC","60"))
+ALERT_EVERY=float(os.environ.get("NVDA_SUP_ALERT_EVERY_SEC","300"))
+procs={}; stopping=False; restarts={}; restart_at={}
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    print("SUPERVISOR_ALREADY_RUNNING",flush=True); sys.exit(0)
+def write_pid_atomic(path,pid):
+    tmp=path.with_suffix(path.suffix+f".tmp.{os.getpid()}")
+    with open(tmp,"w") as f: f.write(str(pid)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,path)
+    dfd=os.open(path.parent,os.O_DIRECTORY)
+    try: os.fsync(dfd)
+    finally: os.close(dfd)
+def cleanup_pid(path,pid):
+    """Remove only our own pid file; never another instance's."""
+    try:
+        if path.read_text().strip()==str(pid): path.unlink()
+    except FileNotFoundError: pass
+    except Exception as e: print(f"PID_CLEANUP_ERROR {path} {e}",flush=True)
+write_pid_atomic(root/"supervisor"/"supervisor.pid",os.getpid())
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def alert(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} ALERT {msg}\n"
+    try:
+        with open(root/"audit_logs"/"alerts.log","a") as f: f.write(line)
+    except Exception as e: print(f"ALERT_LOG_ERROR {e}",flush=True)
+    print(line.strip(),flush=True)
+def start(name):
+    out=None
+    try:
+        out=open(root/"audit_logs"/f"{name}.out","a")
+        p=subprocess.Popen([sys.executable]+cmd_for(name),cwd=str(root),close_fds=True,stdout=out,stderr=subprocess.STDOUT)
+    except Exception as e:
+        alert(f"START_FAILED {name} {type(e).__name__}: {e}")
+        restarts[name]=restarts.get(name,0)+1
+        restart_at[name]=time.time()+min(30,2**min(restarts[name],5))
+        return None
+    finally:
+        if out is not None: out.close()  # parent handle closed; child keeps dup
+    procs[name]=p; restart_at.pop(name,None)
+    write_pid_atomic(root/"supervisor"/f"{name}.pid",p.pid)
+    print(name,p.pid,flush=True); return p
+def on_term(sig,frm):
+    global stopping; stopping=True
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+start("collector")
+for v in WORKERS: start(v)
+last_alert={}
+def throttled(key,msg):
+    if time.time()-last_alert.get(key,0)>ALERT_EVERY:
+        last_alert[key]=time.time(); alert(msg)
+last_db_check=0
+while not stopping:
+    now=time.time()
+    for name in list(procs)+[n for n in restart_at if n not in procs]:
+        p=procs.get(name)
+        if p is not None and p.poll() is not None and not stopping:
+            cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid); del procs[name]
+            restarts[name]=restarts.get(name,0)+1
+            delay=min(30,2**min(restarts[name],5)); restart_at[name]=now+delay
+            alert(f"PROCESS_DEAD {name} pid={p.pid} exit={p.returncode} restart#{restarts[name]} in={delay}s other_workers_unaffected")
+            if name=="collector": alert("COLLECTOR_DOWN simulated_fills_prohibited_until_fresh_continuity_revalidated no_old_market_backfill")
+        elif p is None and not stopping and now>=restart_at.get(name,0):
+            start(name)
+    # Health evidence only: heartbeat/DB/collector staleness alerts, no blind restart.
+    for v in WORKERS:
+        try:
+            hb=json.loads((root/v/"heartbeat.json").read_text()); age=now-float(hb.get("ts") or 0)
+            dbp=root/v/"db.sqlite"; db_age=now-dbp.stat().st_mtime if dbp.exists() else -1
+            if age>HB_STALE:
+                throttled(f"hb{v}",f"HEARTBEAT_STALE {v} age={age:.0f}s pid={hb.get('pid')} db_mtime_age={db_age:.0f}s continuity={hb.get('continuity')} evidence_only_no_blind_restart")
+            if db_age>DB_STALE:
+                throttled(f"db{v}",f"DB_WRITE_STALE {v} db_mtime_age={db_age:.0f}s heartbeat_age={age:.0f}s")
+        except Exception as e:
+            throttled(f"hberr{v}",f"HEARTBEAT_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    try:
+        lp=root/"common_market_data"/"latest.json"
+        if lp.exists():
+            m=json.loads(lp.read_text()); recv=float(m.get("received_ts") or 0)
+            if m.get("continuity")!="OK":
+                throttled("stale",f"MARKET_STALE continuity={m.get('continuity')} market_ts={m.get('market_ts')} received_age={now-recv:.0f}s simulated_fills_prohibited")
+            elif now-recv>60:
+                throttled("collage",f"COLLECTOR_UPDATE_STALE received_age={now-recv:.0f}s simulated_fills_prohibited")
+        else: throttled("nolatest","COLLECTOR_LATEST_MISSING simulated_fills_prohibited")
+    except Exception as e: throttled("collerr",f"COLLECTOR_CHECK_ERROR {type(e).__name__}: {e}")
+    if now-last_db_check>=30:
+        last_db_check=now
+        for v in WORKERS:
+            try:
+                db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+            except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    time.sleep(1)
+print("STOPPING ordered workers then collector restart_disabled",flush=True)
+for name in WORKERS+["collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None: p.terminate()
+    if p:
+        try: p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True); p.kill(); p.wait()
+        print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+        cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid)
+cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+try: fcntl.flock(lockf,fcntl.LOCK_UN)
+finally: lockf.close()
+print("SUPERVISOR_STOPPED lock_released",flush=True)
+
+===== restore_systemd.sh (SHA dfd9a184) =====
+#!/bin/bash
+# NVDA SYSTEM RECOVERY (hardened): idempotent systemd restore from workspace source of truth.
+# SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Local simulation only; no broker order path.
+# Component ownership: systemd starts ONLY the Supervisor; Supervisor owns/restarts
+# Collector + V36/V361/V362/V37A (poll loop, backoff <=30s, flock single-instance).
+# This script NEVER starts Collector/Workers directly and never starts a second Supervisor.
+# Test overrides (production defaults unchanged): NVDA_RESTORE_DEST, NVDA_RESTORE_SYSTEMCTL,
+# NVDA_RESTORE_WAIT_SEC, NVDA_RESTORE_POLL_SEC.
+set -Eeuo pipefail
+LAUNCH="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$LAUNCH")"
+DEST="${NVDA_RESTORE_DEST:-/etc/systemd/system}"
+SYSTEMCTL="${NVDA_RESTORE_SYSTEMCTL:-systemctl}"
+WAIT_SEC="${NVDA_RESTORE_WAIT_SEC:-45}"
+POLL_SEC="${NVDA_RESTORE_POLL_SEC:-1}"
+DESIRED="$LAUNCH/desired_state.json"
+STATE="$ROOT/audit_logs/runtime_state.json"
+LOG="$ROOT/audit_logs/recovery.log"
+mkdir -p "$ROOT/audit_logs"
+exec 9>"$LAUNCH/.restore.lock"
+if ! flock -n 9; then echo "restore already running, exit (no restore_done written by this run)"; exit 0; fi
+NOW=$(date -u +%FT%TZ); BOOT=$(cat /proc/sys/kernel/random/boot_id)
+fail() { # reason exitcode
+  echo "$(date -u +%FT%TZ) restore_failed reason=$1 exit=$2" | tee -a "$LOG" >&2
+  exit "$2"
+}
+trap 'fail "ERR line=$LINENO cmd=$BASH_COMMAND" $?' ERR
+run_systemctl() { "$SYSTEMCTL" "$@" 9>&-; }  # never leak restore lock fd to children
+# desired state must exist and keep safety boundary
+[ -f "$DESIRED" ] || fail "desired_state_missing" 3
+grep -q '"safety_gate": *"BLOCKED"' "$DESIRED" || fail "safety_gate_not_BLOCKED" 3
+grep -q '"broker_orders": *"FORBIDDEN"' "$DESIRED" || fail "broker_orders_not_FORBIDDEN" 3
+echo "desired_state: $(cat "$DESIRED")"
+# boot_id / GAP record (never backfill)
+PREV_BOOT=""; LAST_SEEN=""
+if [ -f "$STATE" ]; then
+  PREV_BOOT=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('boot_id',''))" "$STATE" 2>/dev/null || true)
+  LAST_SEEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('last_seen_utc',''))" "$STATE" 2>/dev/null || true)
+fi
+if [ -n "$PREV_BOOT" ] && [ "$PREV_BOOT" != "$BOOT" ]; then
+  echo "$NOW CELL_REPLACED prev_boot=$PREV_BOOT boot=$BOOT last_seen=$LAST_SEEN" | tee -a "$LOG"
+  echo "$NOW GAP from=$LAST_SEEN to=$NOW data_not_backfilled" | tee -a "$LOG"
+fi
+# --- component detection (status check only; recovery action noted per case) ---
+# Patterns anchored to this ROOT so other checkouts/test copies are not confused.
+declare -A PAT=(
+ [supervisor]="$ROOT/supervisor/supervisor.py$"
+ [collector]="$ROOT/common_market_data/market_collector.py$"
+ [V36]="$ROOT/supervisor/worker.py V36$"
+ [V361]="$ROOT/supervisor/worker.py V361$"
+ [V362]="$ROOT/supervisor/worker.py V362$"
+ [V37A]="$ROOT/supervisor/worker.py V37A$"
+)
+count_of() { { pgrep -f -- "$1" 2>/dev/null || true; } | grep -c . || true; }
+pids_of() { pgrep -f -- "$1" 2>/dev/null | tr '\n' ' ' || true; }
+declare -A CNT=()
+for c in supervisor collector V36 V361 V362 V37A; do
+  CNT[$c]=$(count_of "${PAT[$c]}")
+  echo "component $c count=${CNT[$c]} pids=$(pids_of "${PAT[$c]}")"
+  [ "${CNT[$c]}" -le 1 ] || fail "duplicate_component_$c count=${CNT[$c]} manual_intervention_required_no_kill" 4
+done
+if [ "${CNT[supervisor]}" -eq 0 ]; then CASE=A_supervisor_missing_systemd_will_start_supervisor
+elif [ "${CNT[collector]}" -eq 0 ]; then CASE=B_supervisor_present_collector_missing_supervisor_owns_restart
+elif [ "${CNT[V36]}" -eq 0 ] || [ "${CNT[V361]}" -eq 0 ] || [ "${CNT[V362]}" -eq 0 ] || [ "${CNT[V37A]}" -eq 0 ]; then CASE=C_supervisor_present_worker_missing_supervisor_owns_restart
+else CASE=D_all_six_present_no_start_no_restart; fi
+echo "reconcile_case=$CASE"
+# --- SHA256 verify BEFORE any install; any mismatch/missing aborts ---
+declare -A SHA=(
+ [nvda-experiment.service]=672f6a9ce25426ed2f3c358cab1361cfa4dc5d48bfd9b35a4fcdaba5cf8ffa01
+ [nvda-preopen-0915.service]=07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8
+ [nvda-preopen-0915.timer]=91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86
+ [nvda-preopen-0920.service]=cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58
+ [nvda-preopen-0920.timer]=9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2
+ [nvda-preopen-0925.service]=f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81
+ [nvda-preopen-0925.timer]=b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4
+ [nvda-preopen-0929.service]=d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418
+ [nvda-preopen-0929.timer]=0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1
+)
+for f in "${!SHA[@]}"; do
+  [ -f "$LAUNCH/$f" ] || fail "unit_source_missing_$f" 2
+  actual=$(sha256sum "$LAUNCH/$f" | cut -d' ' -f1)
+  [ "$actual" = "${SHA[$f]}" ] || fail "sha_mismatch_$f expected=${SHA[$f]} actual=$actual not_installing" 2
+done
+echo "SHA256 verified: 9/9 unit sources OK"
+# --- install units; any failure aborts ---
+mkdir -p "$DEST" || fail "dest_mkdir_failed_$DEST" 5
+for f in "${!SHA[@]}"; do
+  if cmp -s "$LAUNCH/$f" "$DEST/$f" 2>/dev/null; then echo "unchanged $f"
+  else install -m 0644 "$LAUNCH/$f" "$DEST/$f" || fail "unit_install_failed_$f" 5; echo "installed $f"; fi
+  cmp -s "$LAUNCH/$f" "$DEST/$f" || fail "unit_verify_failed_$f" 5
+done
+# --- systemd: reload/enable/start, every failure aborts ---
+run_systemctl daemon-reload || fail "daemon_reload_failed" 6
+run_systemctl enable nvda-experiment.service nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer || fail "systemctl_enable_failed" 6
+if [ "${CNT[supervisor]}" -eq 1 ]; then
+  # Supervisor already running: starting the service would spawn a second Supervisor
+  # (flock would reject it and Restart=always could loop). Never do that.
+  if run_systemctl is-active --quiet nvda-experiment.service; then
+    echo "service active and supervisor present: no start, no restart"
+  else
+    fail "supervisor_present_but_service_inactive manual_reconcile_required_not_starting_second_supervisor" 7
+  fi
+else
+  if run_systemctl is-active --quiet nvda-experiment.service; then
+    echo "service active but supervisor not yet visible: waiting, not starting again"
+  else
+    run_systemctl start nvda-experiment.service || fail "systemctl_start_service_failed" 6
+    echo "started nvda-experiment.service (systemd->supervisor->collector+workers)"
+  fi
+fi
+run_systemctl start nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer || fail "systemctl_start_timers_failed" 6
+[ "$(run_systemctl is-enabled nvda-experiment.service)" = "enabled" ] || fail "service_not_enabled" 6
+run_systemctl is-active --quiet nvda-experiment.service || fail "service_not_active_after_start" 6
+# --- wait for Supervisor-owned reconcile of collector/workers; no direct starts here ---
+deadline=$(( $(date +%s) + WAIT_SEC ))
+while :; do
+  missing=""
+  for c in supervisor collector V36 V361 V362 V37A; do
+    n=$(count_of "${PAT[$c]}")
+    [ "$n" -le 1 ] || fail "duplicate_component_${c}_during_wait count=$n" 4
+    [ "$n" -eq 1 ] || missing="$missing $c"
+  done
+  [ -z "$missing" ] && break
+  [ "$(date +%s)" -lt "$deadline" ] || fail "components_still_missing_after_${WAIT_SEC}s missing=$missing supervisor_reconcile_did_not_recover" 8
+  echo "waiting supervisor reconcile missing=$missing"
+  sleep "$POLL_SEC"
+done
+for c in supervisor collector V36 V361 V362 V37A; do echo "component $c count=1 pids=$(pids_of "${PAT[$c]}")"; done
+run_systemctl list-timers 'nvda-preopen-*' --no-pager || fail "list_timers_failed" 6
+python3 -c "import json,sys;json.dump({'boot_id':sys.argv[2],'last_seen_utc':sys.argv[3]},open(sys.argv[1],'w'))" "$STATE" "$BOOT" "$NOW" || fail "runtime_state_write_failed" 9
+echo "$(date -u +%FT%TZ) restore_done boot=$BOOT case=$CASE" | tee -a "$LOG"
