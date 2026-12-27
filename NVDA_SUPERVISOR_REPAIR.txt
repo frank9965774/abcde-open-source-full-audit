@@ -1,0 +1,217 @@
+===== supervisor/supervisor.py =====
+"""Supervisor: 4 independent workers + collector. SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN.
+Local simulation only; no broker order path. Health alerts never blind-restart on heartbeat alone;
+STALE market prohibits simulated fills in engine (fresh=False)."""
+import subprocess,sys,time,os,signal,fcntl,json,sqlite3
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+WORKERS=["V36","V361","V362","V37A"]
+HB_STALE=float(os.environ.get("NVDA_SUP_HB_STALE_SEC","60"))
+DB_STALE=float(os.environ.get("NVDA_SUP_DB_STALE_SEC","60"))
+ALERT_EVERY=float(os.environ.get("NVDA_SUP_ALERT_EVERY_SEC","300"))
+procs={}; stopping=False; restarts={}; restart_at={}
+lockf=open(root/"supervisor"/"supervisor.lock","a+")
+try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except OSError:
+    print("SUPERVISOR_ALREADY_RUNNING",flush=True); sys.exit(0)
+def write_pid_atomic(path,pid):
+    tmp=path.with_suffix(path.suffix+f".tmp.{os.getpid()}")
+    with open(tmp,"w") as f: f.write(str(pid)); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp,path)
+    dfd=os.open(path.parent,os.O_DIRECTORY)
+    try: os.fsync(dfd)
+    finally: os.close(dfd)
+def cleanup_pid(path,pid):
+    """Remove only our own pid file; never another instance's."""
+    try:
+        if path.read_text().strip()==str(pid): path.unlink()
+    except FileNotFoundError: pass
+    except Exception as e: print(f"PID_CLEANUP_ERROR {path} {e}",flush=True)
+write_pid_atomic(root/"supervisor"/"supervisor.pid",os.getpid())
+def cmd_for(name):
+    return [str(root/"common_market_data"/"market_collector.py")] if name=="collector" else [str(root/"supervisor"/"worker.py"),name]
+def alert(msg):
+    line=f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} ALERT {msg}\n"
+    try:
+        with open(root/"audit_logs"/"alerts.log","a") as f: f.write(line)
+    except Exception as e: print(f"ALERT_LOG_ERROR {e}",flush=True)
+    print(line.strip(),flush=True)
+def start(name):
+    out=None
+    try:
+        out=open(root/"audit_logs"/f"{name}.out","a")
+        p=subprocess.Popen([sys.executable]+cmd_for(name),cwd=str(root),close_fds=True,stdout=out,stderr=subprocess.STDOUT)
+    except Exception as e:
+        alert(f"START_FAILED {name} {type(e).__name__}: {e}")
+        restarts[name]=restarts.get(name,0)+1
+        restart_at[name]=time.time()+min(30,2**min(restarts[name],5))
+        return None
+    finally:
+        if out is not None: out.close()  # parent handle closed; child keeps dup
+    procs[name]=p; restart_at.pop(name,None)
+    write_pid_atomic(root/"supervisor"/f"{name}.pid",p.pid)
+    print(name,p.pid,flush=True); return p
+def on_term(sig,frm):
+    global stopping; stopping=True
+signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+start("collector")
+for v in WORKERS: start(v)
+last_alert={}
+def throttled(key,msg):
+    if time.time()-last_alert.get(key,0)>ALERT_EVERY:
+        last_alert[key]=time.time(); alert(msg)
+last_db_check=0
+while not stopping:
+    now=time.time()
+    for name in list(procs)+[n for n in restart_at if n not in procs]:
+        p=procs.get(name)
+        if p is not None and p.poll() is not None and not stopping:
+            cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid); del procs[name]
+            restarts[name]=restarts.get(name,0)+1
+            delay=min(30,2**min(restarts[name],5)); restart_at[name]=now+delay
+            alert(f"PROCESS_DEAD {name} pid={p.pid} exit={p.returncode} restart#{restarts[name]} in={delay}s other_workers_unaffected")
+            if name=="collector": alert("COLLECTOR_DOWN simulated_fills_prohibited_until_fresh_continuity_revalidated no_old_market_backfill")
+        elif p is None and not stopping and now>=restart_at.get(name,0):
+            start(name)
+    # Health evidence only: heartbeat/DB/collector staleness alerts, no blind restart.
+    for v in WORKERS:
+        try:
+            hb=json.loads((root/v/"heartbeat.json").read_text()); age=now-float(hb.get("ts") or 0)
+            dbp=root/v/"db.sqlite"; db_age=now-dbp.stat().st_mtime if dbp.exists() else -1
+            if age>HB_STALE:
+                throttled(f"hb{v}",f"HEARTBEAT_STALE {v} age={age:.0f}s pid={hb.get('pid')} db_mtime_age={db_age:.0f}s continuity={hb.get('continuity')} evidence_only_no_blind_restart")
+            if db_age>DB_STALE:
+                throttled(f"db{v}",f"DB_WRITE_STALE {v} db_mtime_age={db_age:.0f}s heartbeat_age={age:.0f}s")
+        except Exception as e:
+            throttled(f"hberr{v}",f"HEARTBEAT_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    try:
+        lp=root/"common_market_data"/"latest.json"
+        if lp.exists():
+            m=json.loads(lp.read_text()); recv=float(m.get("received_ts") or 0)
+            if m.get("continuity")!="OK":
+                throttled("stale",f"MARKET_STALE continuity={m.get('continuity')} market_ts={m.get('market_ts')} received_age={now-recv:.0f}s simulated_fills_prohibited")
+            elif now-recv>60:
+                throttled("collage",f"COLLECTOR_UPDATE_STALE received_age={now-recv:.0f}s simulated_fills_prohibited")
+        else: throttled("nolatest","COLLECTOR_LATEST_MISSING simulated_fills_prohibited")
+    except Exception as e: throttled("collerr",f"COLLECTOR_CHECK_ERROR {type(e).__name__}: {e}")
+    if now-last_db_check>=30:
+        last_db_check=now
+        for v in WORKERS:
+            try:
+                db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+            except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
+    time.sleep(1)
+print("STOPPING ordered workers then collector restart_disabled",flush=True)
+for name in WORKERS+["collector"]:
+    p=procs.get(name)
+    if p and p.poll() is None: p.terminate()
+    if p:
+        try: p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            print(f"FORCE_KILL {name} pid={p.pid} after SIGTERM timeout",flush=True); p.kill(); p.wait()
+        print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+        cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid)
+cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+try: fcntl.flock(lockf,fcntl.LOCK_UN)
+finally: lockf.close()
+print("SUPERVISOR_STOPPED lock_released",flush=True)
+
+===== tests/test_supervisor.py =====
+import os,shutil,signal,sqlite3,subprocess,sys,tempfile,time,unittest,json
+from pathlib import Path
+SRC=Path(__file__).resolve().parent.parent
+class T(unittest.TestCase):
+    def setUp(self):
+        self.tmp=Path(tempfile.mkdtemp()); r=self.tmp
+        for d in ["supervisor","common_market_data","audit_logs","V36","V361","V362","V37A"]: (r/d).mkdir(parents=True)
+        shutil.copy(SRC/"supervisor/supervisor.py",r/"supervisor/supervisor.py")
+        (r/"supervisor/worker.py").write_text("import time,sys,json,os\nfrom pathlib import Path\nr=Path(__file__).resolve().parent.parent;v=sys.argv[1]\nwhile True:\n (r/v/'heartbeat.json').write_text(json.dumps({'pid':os.getpid(),'ts':time.time(),'continuity':'STALE'}))\n open(r/v/'db.sqlite','a').close(); os.utime(r/v/'db.sqlite')\n time.sleep(0.2)\n")
+        (r/"common_market_data/market_collector.py").write_text("import time,json\nfrom pathlib import Path\nr=Path(__file__).resolve().parent.parent\nwhile True:\n (r/'common_market_data/latest.json').write_text(json.dumps({'received_ts':time.time(),'market_ts':time.time(),'continuity':'STALE_OR_MARKET_CLOSED'}))\n time.sleep(0.2)\n")
+        for v in ["V36","V361","V362","V37A"]:
+            db=sqlite3.connect(r/v/"db.sqlite"); db.execute("CREATE TABLE second_records(id INTEGER)"); db.commit(); db.close()
+            (r/v/"heartbeat.json").write_text(json.dumps({"pid":0,"ts":time.time()}))
+        env=dict(os.environ,NVDA_SUP_HB_STALE_SEC="2",NVDA_SUP_DB_STALE_SEC="2",NVDA_SUP_ALERT_EVERY_SEC="1")
+        self.p=subprocess.Popen([sys.executable,str(r/"supervisor/supervisor.py")],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        time.sleep(2)
+    def tearDown(self):
+        if self.p.poll() is None: self.p.send_signal(signal.SIGTERM); self.p.wait(timeout=15)
+        shutil.rmtree(self.tmp,ignore_errors=True)
+    def pid(self,n): return int((self.tmp/"supervisor"/f"{n}.pid").read_text())
+    def alive(self,pid):
+        try: os.kill(pid,0); return True
+        except OSError: return False
+    def test_all_and_duplicate_and_sigterm(self):
+        pids={n:self.pid(n) for n in ["collector","V36","V361","V362","V37A"]}
+        self.assertEqual(len(set(pids.values())),5); self.assertTrue(all(self.alive(p) for p in pids.values()))
+        dup=subprocess.run([sys.executable,str(self.tmp/"supervisor/supervisor.py")],capture_output=True,text=True,timeout=10)
+        self.assertIn("SUPERVISOR_ALREADY_RUNNING",dup.stdout)
+        self.p.send_signal(signal.SIGTERM); out,_=self.p.communicate(timeout=15)
+        self.assertIn("SUPERVISOR_STOPPED",out); self.assertTrue(all(not self.alive(p) for p in pids.values()))
+        self.assertFalse((self.tmp/"supervisor/supervisor.pid").exists())
+    def test_worker_isolation_restart(self):
+        others={n:self.pid(n) for n in ["V36","V362","V37A","collector"]}; victim=self.pid("V361")
+        os.kill(victim,signal.SIGKILL); time.sleep(4)
+        self.assertNotEqual(self.pid("V361"),victim); self.assertTrue(self.alive(self.pid("V361")))
+        for n,p in others.items(): self.assertEqual(self.pid(n),p); self.assertTrue(self.alive(p))
+        self.assertIn("PROCESS_DEAD V361",(self.tmp/"audit_logs/alerts.log").read_text())
+    def test_collector_fault_alert(self):
+        os.kill(self.pid("collector"),signal.SIGKILL); time.sleep(4)
+        log=(self.tmp/"audit_logs/alerts.log").read_text()
+        self.assertIn("COLLECTOR_DOWN",log); self.assertIn("simulated_fills_prohibited",log)
+        self.assertTrue(self.alive(self.pid("collector")))
+    def test_heartbeat_stale_no_blind_restart(self):
+        # Freeze V36 worker: heartbeat goes stale, supervisor must alert but not restart it
+        pid=self.pid("V36"); os.kill(pid,signal.SIGSTOP)
+        try:
+            time.sleep(4)
+            self.assertEqual(self.pid("V36"),pid); self.assertTrue(self.alive(pid))
+            self.assertIn("HEARTBEAT_STALE V36",(self.tmp/"audit_logs/alerts.log").read_text())
+        finally: os.kill(pid,signal.SIGCONT)
+if __name__=="__main__": unittest.main()
+
+===== reports/SUPERVISOR_REPAIR_REPORT.md =====
+# Supervisor 定点安全整改
+修前 SHA256 e31bd0ba7772d3e2aa2fd1d20561621883da84dffbde39032667263a4731d169 (backups/supervisor_pre_20261227_160712/)
+修后 SHA256 96d65f38a7195b3ed41408b0aa60be75de1c59f812b3cfeacb9abccf65ef1037
+- Popen cwd=root close_fds=True 独立日志 启动失败 START_FAILED 告警+退避 父句柄关闭
+- PID 原子写(tmp+fsync+replace+dir fsync) 退出清理仅匹配自身PID Supervisor退出清理自身
+- 健康: 进程退出/心跳>60s证据告警不盲重启/DB mtime>60s/DB只读锁检查30s/Collector latest与STALE告警禁成交(engine fresh=False)
+- 故障隔离: 非阻塞退避重启单进程 Collector死告警禁新成交恢复须fresh连续性 不旧补
+- 关闭: SIGTERM停重启 先四Worker后Collector 各等10s 超时SIGKILL 记录rc 释放flock
+- systemd: /etc/systemd/system/nvda-experiment.service enabled+active Restart=always 单Supervisor各一实例 历史732+条保留 integrity ok VM重启未执行 NOT RUN
+- 安全 SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN 无券商订单
+测试: tests.test_supervisor 4 OK (全启/重复/SIGTERM/Worker隔离/Collector/心跳不盲重启) 原始日志 reports/SUPERVISOR_TEST_RAW.log
+
+===== reports/SUPERVISOR_TEST_RAW.log =====
+test_all_and_duplicate_and_sigterm (tests.test_supervisor.T.test_all_and_duplicate_and_sigterm) ... ok
+test_collector_fault_alert (tests.test_supervisor.T.test_collector_fault_alert) ... ok
+/usr/lib/python3.12/unittest/suite.py:107: ResourceWarning: unclosed file <_io.TextIOWrapper name=3 encoding='utf-8'>
+  for index, test in enumerate(self):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_heartbeat_stale_no_blind_restart (tests.test_supervisor.T.test_heartbeat_stale_no_blind_restart) ... ok
+test_worker_isolation_restart (tests.test_supervisor.T.test_worker_isolation_restart) ... ok
+/usr/lib/python3.12/unittest/suite.py:84: ResourceWarning: unclosed file <_io.TextIOWrapper name=3 encoding='utf-8'>
+  return self.run(*args, **kwds)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+----------------------------------------------------------------------
+Ran 4 tests in 20.447s
+
+OK
+
+===== launch/nvda-experiment.service =====
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target
+
