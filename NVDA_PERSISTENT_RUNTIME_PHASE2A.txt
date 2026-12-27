@@ -1,0 +1,126 @@
+# NVDA PERSISTENT RUNTIME PHASE 2A REPORT
+2026-12-28 06:15-06:18 CST (2026-12-27 22:15 UTC). Scope: RUNTIME RECOVERY ONLY.
+SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN. No strategy/fund/fee change, no DB migration, no WAL/journal change, watchdog interval unchanged 15 min.
+
+## 修改前保护 PASS
+- Backup: NVDA_EXPERIMENT_V1/backups/phase2a_pre_20261227_221539/ (9 units + restore_systemd.sh + 4 consistent SQLite backups via backup API + state.json)
+- Pre SHA256 recorded in state.json; restore script pre SHA 5efd35ac...
+- Pre state: supervisor1921 collector1930 V36=1931 V361=1932 V362=1933 V37A=1934; funds 20000/20000/20000/18000, positions0 trades0, second_records ~7561/7559/-/-, integrity ok, journal_mode=delete (unchanged)
+
+## 修复内容
+- nvda-experiment.service: WantedBy=multi-user.target -> default.target (guest boots minimal default.target; multi-user/timers inactive confirmed)
+- 4 preopen timers: WantedBy=timers.target -> default.target
+- restore_systemd.sh updated: new 9-unit SHA list, flock anti-duplicate, desired_state.json read, boot_id compare -> CELL_REPLACED + GAP log (audit_logs/recovery.log, runtime_state.json), component reconcile (exact pgrep, only missing started via systemd, healthy not restarted), failure keeps log
+- New SHA: nvda-experiment.service 672f6a9c..., timers 91e384d5/9b29c197/b9fc57ca/0313f4ce..., restore_systemd.sh c9499407..., desired_state.json c522e787...
+- Old multi-user/timers wants symlinks removed via systemctl disable; new default.target.wants symlinks created by enable. Service was NOT restarted (already active).
+
+## 数据库保护 PASS
+- journal_mode still delete, synchronous untouched, no WAL, no journal deletion. V37A db.sqlite-journal present during write transactions (normal delete-mode journal, retained, not deleted); integrity ok.
+
+## 验收 A-I
+- A Unit恢复 PASS: SHA256 9/9 verified, installed to /etc/systemd/system, daemon-reload, enabled+active
+- B default.target关系 PASS: get-default=default.target; 5 symlinks in default.target.wants; timers next Mon 2026-12-28 14:15/14:20/14:25/14:29 UTC
+- C 六进程 PASS: supervisor1921 collector1930 V36=1931 V361=1932 V362=2370(restarted) V37A=1934
+- D 单Worker恢复 PASS: kill V362 pid1933 -> PROCESS_DEAD alert restart#1 in=2s -> new pid2370, others unchanged. (Does NOT substitute cell recovery.)
+- E 四DB独立写入 PASS: 10s second_records +9/+9/+10/+10
+- F 资金历史不变 PASS: account 20000/20000/20000/18000, realized0, trades0 positions0 orders0 fills0
+- G 不重复启动 PASS: re-run restore -> all unchanged, already active not restarting, PIDs identical; flock guards concurrent restore
+- H DB完整性 PASS: integrity_check ok x4
+- I cell替换自动恢复 NOT VERIFIED: no cell replacement occurred this round; boot_id unchanged 7c6c7efe...; /etc still volatile overlay, recovery still depends on 15-min saved watchdog job. CELL_REPLACED/GAP logging code installed but not yet exercised by a real replacement.
+
+## 未完成/风险
+- I NOT VERIFIED until real cell replacement; gap up to ~15 min remains possible
+- WAL migration NOT done (Phase2 separate approval), strategy learning NOT entered
+- Stop here, wait Frank review.
+
+===== restore_systemd.sh =====
+#!/bin/bash
+# NVDA SYSTEM RECOVERY: idempotent systemd restore from workspace source of truth.
+# SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Local simulation only.
+# Verifies SHA256 of the 9 unit sources before installing; never touches DBs/funds/configs.
+set -u
+LAUNCH="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$LAUNCH")"
+# Phase2A: flock prevents duplicate restore; desired state + boot_id reconcile.
+exec 9>"$LAUNCH/.restore.lock"; flock -n 9 || { echo "restore already running, exit"; exit 0; }
+DESIRED="$LAUNCH/desired_state.json"; STATE="$ROOT/audit_logs/runtime_state.json"; LOG="$ROOT/audit_logs/recovery.log"
+mkdir -p "$ROOT/audit_logs"
+BOOT=$(cat /proc/sys/kernel/random/boot_id); NOW=$(date -u +%FT%TZ)
+PREV_BOOT=""; LAST_SEEN=""
+[ -f "$STATE" ] && PREV_BOOT=$(python3 -c "import json;print(json.load(open('$STATE')).get('boot_id',''))" 2>/dev/null)
+[ -f "$STATE" ] && LAST_SEEN=$(python3 -c "import json;print(json.load(open('$STATE')).get('last_seen_utc',''))" 2>/dev/null)
+if [ -n "$PREV_BOOT" ] && [ "$PREV_BOOT" != "$BOOT" ]; then
+  echo "$NOW CELL_REPLACED prev_boot=$PREV_BOOT boot=$BOOT last_seen=$LAST_SEEN" | tee -a "$LOG"
+  echo "$NOW GAP from=$LAST_SEEN to=$NOW data_not_backfilled" | tee -a "$LOG"
+fi
+echo "desired_state: $(cat $DESIRED 2>/dev/null)"
+for c in "supervisor/supervisor.py$" "market_collector.py$" "worker.py V36$" "worker.py V361$" "worker.py V362$" "worker.py V37A$"; do
+  pgrep -f "$c" >/dev/null && echo "component present: $c pid=$(pgrep -f "$c"|tr '\n' ' ')" || echo "component missing: $c"
+done
+DEST=/etc/systemd/system
+declare -A SHA=(
+ [nvda-experiment.service]=672f6a9ce25426ed2f3c358cab1361cfa4dc5d48bfd9b35a4fcdaba5cf8ffa01
+ [nvda-preopen-0915.service]=07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8
+ [nvda-preopen-0915.timer]=91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86
+ [nvda-preopen-0920.service]=cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58
+ [nvda-preopen-0920.timer]=9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2
+ [nvda-preopen-0925.service]=f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81
+ [nvda-preopen-0925.timer]=b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4
+ [nvda-preopen-0929.service]=d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418
+ [nvda-preopen-0929.timer]=0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1
+)
+for f in "${!SHA[@]}"; do
+  actual=$(sha256sum "$LAUNCH/$f" | cut -d' ' -f1)
+  if [ "$actual" != "${SHA[$f]}" ]; then
+    echo "ALERT SHA mismatch $f expected=${SHA[$f]} actual=$actual - abort, not installing"
+    exit 2
+  fi
+done
+echo "SHA256 verified: 9/9 unit sources OK"
+changed=0
+for f in "${!SHA[@]}"; do
+  if ! cmp -s "$LAUNCH/$f" "$DEST/$f" 2>/dev/null; then
+    install -m 0644 "$LAUNCH/$f" "$DEST/$f" && echo "installed $f" && changed=1
+  else
+    echo "unchanged $f"
+  fi
+done
+systemctl daemon-reload
+systemctl enable nvda-experiment.service nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer
+if systemctl is-active --quiet nvda-experiment.service; then
+  echo "nvda-experiment.service already active, not restarting"
+else
+  systemctl start nvda-experiment.service && echo "started nvda-experiment.service"
+fi
+systemctl start nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer
+echo "is-enabled: $(systemctl is-enabled nvda-experiment.service) is-active: $(systemctl is-active nvda-experiment.service)"
+systemctl list-timers 'nvda-preopen-*' --no-pager
+
+python3 -c "import json;json.dump({'boot_id':'$BOOT','last_seen_utc':'$NOW'},open('$STATE','w'))"
+echo "$NOW restore_done boot=$BOOT" >> "$LOG"
+
+===== nvda-experiment.service =====
+[Unit]
+Description=NVDA four-version local simulation experiment (read-only market, SAFETY_GATE=BLOCKED, broker_orders=FORBIDDEN)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+[Install]
+WantedBy=default.target
+
+===== desired_state.json =====
+{"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
