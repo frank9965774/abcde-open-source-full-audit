@@ -1,0 +1,443 @@
+===== repair2/REPAIR2_REPORT.md =====
+# E_LAYER_REPAIR 第二轮安全复核修复报告
+MOCK/offline only, REAL BROKER NOT RUN, SAFETY_GATE=BLOCKED, 等独立审计不宣布交易。
+备份 ~/workspace/E_LAYER_STAGING_BACKUP_R2_1430.tar.gz SHA256 35bdd83b11ee1f21f4b68053f3b5992c7b0994d4e318615fbf20af799f29768c
+修前复现 repair2/PRE_FIX_REPRO.log: R1 freeze token=None ALLOWED, R2 forged verified ALLOWED, R3 evidence_complete=True RECOVERY_CLEAN, R4 tail delete verify True.
+P0-R1 freeze/unfreeze强制_check(token必填,account/instance/epoch/secret),缺失/错账户/过期测试PASS
+P0-R2 resolve_unknown可信verifier接口,evidence绑account/intent/client_order/source/state/evidence_id,无verifier/伪造/跨账户/重复拒,MOCK需allow_mock
+P0-R3 recover忽略evidence_complete,需trusted evidence+MOCK/BROKER_FACT区分,MOCK不授权真实,伪造/缺失/跨账户/重复/未知FAILED冻结
+P0-R4 verify_chain自动读account anchor查链尾,删尾/全删/篡改anchor检出,set_anchor拒回退覆盖. SQLite内部anchor无法抵御整库+anchor同时恶意重写;外部锚方案:独立进程/只写存储定期签名(seq,head,account,epoch) CAS单调,启动比对,未部署UNVERIFIED.
+额外 Token加secret hash存fence,伪造Token拒;公开写入统一_check;trade_id跨账户冲突拒;数量/终态/UNKNOWN fill拒;迁移加列保留数据测试PASS,回滚靠备份tar.
+旧测试仅fixture适配证据接口断言未放宽. 28 tests OK EXIT0 (7新+21旧)
+未解决: verifier进程隔离/密钥托管、外部锚部署、真实券商字段分页、SendGateway隔离 UNVERIFIED.
+
+===== repair2/PRE_FIX_REPRO.log =====
+R1 freeze token=None: ALLOWED BUG
+R2 forged verified: ALLOWED BUG
+R3 recover evidence_complete=True no fills: FAILED
+R4 verify after tail delete (no anchor arg): (True, 'GENESIS')
+R3 clean forged evidence_complete: {'state': 'RECOVERY_CLEAN', 'states': ['BOOT_LOCKED', 'INSTANCE_CHECK', 'EVIDENCE_COLLECTION', 'BROKER_RECONCILIATION', 'LEDGER_RECONCILIATION', 'RISK_EVALUATION', 'RECOVERY_CLEAN'], 'reasons': [], 'session_id': 'fa59159708c845329b630062a0f0f605', 'trading_allowed': False, 'safety_gate': 'BLOCKED'}
+
+===== repair2/TEST_RAW_LOG.txt =====
+test_migration_preserves (tests.test_repair2.R2.test_migration_preserves) ... ok
+test_r1_freeze_unfreeze_token (tests.test_repair2.R2.test_r1_freeze_unfreeze_token) ... ok
+test_r2_resolve_evidence (tests.test_repair2.R2.test_r2_resolve_evidence) ... ok
+test_r3_recover_evidence (tests.test_repair2.R2.test_r3_recover_evidence) ... ok
+test_r4_anchor_auto (tests.test_repair2.R2.test_r4_anchor_auto) ... ok
+test_token_forgery (tests.test_repair2.R2.test_token_forgery) ... ok
+test_trade_cross_account_terminal (tests.test_repair2.R2.test_trade_cross_account_terminal) ... ok
+test_concurrent_8_same_and_multi_account (tests.test_repair.R.test_concurrent_8_same_and_multi_account) ... ok
+test_cross_account_old_plain_restart (tests.test_repair.R.test_cross_account_old_plain_restart) ... ok
+test_fill_ownership_partial (tests.test_repair.R.test_fill_ownership_partial) ... ok
+test_journal_isolation_tamper_anchor (tests.test_repair.R.test_journal_isolation_tamper_anchor) ... ok
+test_kill_writer_chain_intact (tests.test_repair.R.test_kill_writer_chain_intact) ... ok
+test_nonce_anchor_freeze_scope (tests.test_repair.R.test_nonce_anchor_freeze_scope) ... ok
+test_recover_clean_and_fail (tests.test_repair.R.test_recover_clean_and_fail) ... ok
+test_unknown_freeze_resolve (tests.test_repair.R.test_unknown_freeze_resolve) ... ok
+test_fence_stale (tests.test_e_layer.T.test_fence_stale) ... ok
+test_fifo_risk_freeze (tests.test_e_layer.T.test_fifo_risk_freeze) ... ok
+test_fill_dedupe_inferred_reconcile (tests.test_e_layer.T.test_fill_dedupe_inferred_reconcile) ... ok
+test_journal_idempotent_conflict_chain_anchor (tests.test_e_layer.T.test_journal_idempotent_conflict_chain_anchor) ... ok
+test_order_lifecycle (tests.test_e_layer.T.test_order_lifecycle) ... ok
+test_recovery_clean_not_normal (tests.test_e_layer.T.test_recovery_clean_not_normal) ... ok
+test_g1_freeze_nonce_recovery_anchor_isolation (tests.test_phase2.Phase2.test_g1_freeze_nonce_recovery_anchor_isolation) ... ok
+test_g1_journal_isolation_and_cross_replay (tests.test_phase2.Phase2.test_g1_journal_isolation_and_cross_replay) ... ok
+test_g1_orders_fills_cross_account (tests.test_phase2.Phase2.test_g1_orders_fills_cross_account) ... ok
+test_g2_concurrent_journal_no_chain_break (tests.test_phase2.Phase2.test_g2_concurrent_journal_no_chain_break) ... ok
+test_g2_two_process_acquire_old_token_rejected (tests.test_phase2.Phase2.test_g2_two_process_acquire_old_token_rejected) ... ok
+test_g3_unknown_no_resubmit_no_zero_fill (tests.test_phase2.Phase2.test_g3_unknown_no_resubmit_no_zero_fill) ... ok
+test_g4_recovery_evidence_first_fail_closed (tests.test_phase2.Phase2.test_g4_recovery_evidence_first_fail_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 0.737s
+
+OK
+
+===== repair2/SHA256SUMS.txt =====
+bc8b8146e4fcc2e4d64b125835a0620da814f77d670061b9ced2cf27b6742095  e_layer_core.py
+8e2fcbbbfac1324f010f0cefc99515138103ca972517917ca2d2000570c2686f  tests/test_e_layer.py
+07b486d2a964a5442c1e71940328824a1c30f85c5fe29d7ed13fbdd6edba1e56  tests/test_phase2.py
+892eb32a1276688053fcb076eb3cfd3d70446f6154d3634a4b4d4bc457516fb2  tests/test_repair.py
+32d7089dbcd2e5190251d6761b7c5b9dbb08ec74a3a671e865c227698e997efb  tests/test_repair2.py
+093608f0a668dcbaf34187755ea52fa748ce5f1a4905ee91079d71ed073d7382  repair2/PRE_FIX_REPRO.log
+db6de7f6ab51e8acc1315bef87ba5b624aed078cae4279f8a8ac2c1736c40064  repair2/REPAIR2_REPORT.md
+ecf380aed05b5d49ae3b6e4adfbcc7f2211b823ed2b366603733850a9470b365  repair2/ROUND1_21PASS_LOG.txt
+5634cc5e7f91ba47877ba4a9da3930f1e43ac04a169601dab543e9fa78515855  repair2/TEST_RAW_LOG.txt
+
+===== e_layer_core.py =====
+"""E-layer staging candidate, repair round1. Original adaptation, ideas only from open-source projects (no code copied). MOCK/offline only. SAFETY_GATE=BLOCKED, no broker, no orders."""
+import sqlite3,hashlib,json,uuid,secrets,hmac
+SAFETY_GATE="BLOCKED"
+TRANSITIONS={"BOOT_LOCKED":{"INSTANCE_CHECK","FAILED"},"INSTANCE_CHECK":{"EVIDENCE_COLLECTION","FAILED"},"EVIDENCE_COLLECTION":{"BROKER_RECONCILIATION","FAILED"},"BROKER_RECONCILIATION":{"LEDGER_RECONCILIATION","FAILED"},"LEDGER_RECONCILIATION":{"RISK_EVALUATION","FAILED"},"RISK_EVALUATION":{"RECOVERY_CLEAN","FAILED"},"RECOVERY_CLEAN":set(),"FAILED":set()}
+ORDER_TRANSITIONS={"RECORDED":{"CLAIMED","QUARANTINED"},"CLAIMED":{"SENDING","QUARANTINED"},"SENDING":{"SEND_ATTEMPTED","UNKNOWN","QUARANTINED"},"SEND_ATTEMPTED":{"ACKNOWLEDGED","UNKNOWN","QUARANTINED"},"ACKNOWLEDGED":{"PARTIALLY_FILLED","FILLED","CANCEL_PENDING","REJECTED","UNKNOWN"},"PARTIALLY_FILLED":{"PARTIALLY_FILLED","FILLED","CANCEL_PENDING","UNKNOWN"},"CANCEL_PENDING":{"CANCELLED","PARTIALLY_FILLED","FILLED","UNKNOWN"},"FILLED":set(),"CANCELLED":set(),"REJECTED":set(),"UNKNOWN":{"QUARANTINED"},"QUARANTINED":set()}
+QUOTAS={"V3.6":2000000,"V3.6.1":2000000,"V3.6.2":2000000,"V3.7-A":1800000}
+class EError(Exception): pass
+class Token(int):
+ """Fencing token bound to account+instance+epoch. Int value = epoch for compat; plain int is NOT a valid token."""
+ def __new__(cls,account,instance,epoch,secret=None):
+  o=int.__new__(cls,epoch);o.account=account;o.instance=instance;o.epoch=int(epoch);o.secret=secret;return o
+ def __reduce__(self): return (Token,(self.account,self.instance,self.epoch,self.secret))
+def _cols(c,t): return [r[1] for r in c.execute(f"PRAGMA table_info({t})")]
+def connect(path):
+ c=sqlite3.connect(path,timeout=10,isolation_level=None);c.row_factory=sqlite3.Row
+ c.execute("PRAGMA journal_mode=WAL");c.execute("PRAGMA synchronous=FULL");c.execute("PRAGMA foreign_keys=ON");c.execute("PRAGMA busy_timeout=10000")
+ c.executescript("""
+ CREATE TABLE IF NOT EXISTS fence(account_id TEXT PRIMARY KEY,epoch INTEGER NOT NULL CHECK(epoch>=1),holder TEXT,boot_id TEXT);
+ CREATE TABLE IF NOT EXISTS claim(account_id TEXT,executor TEXT,claim_gen INTEGER NOT NULL,holder TEXT,boot_id TEXT,PRIMARY KEY(account_id,executor));
+ CREATE TABLE IF NOT EXISTS journal(lsn INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL,seq INTEGER NOT NULL,event_type TEXT,idempotency_key TEXT,payload TEXT,prev_hash TEXT,hash TEXT,epoch INTEGER,instance_id TEXT,UNIQUE(account_id,event_type,idempotency_key),UNIQUE(account_id,seq));
+ CREATE TABLE IF NOT EXISTS recovery(session_id TEXT PRIMARY KEY,account_id TEXT,state TEXT,epoch INTEGER,evidence TEXT);
+ CREATE TABLE IF NOT EXISTS inbox(raw_hash TEXT PRIMARY KEY,account_id TEXT,raw TEXT,verdict TEXT NOT NULL,provenance TEXT CHECK(provenance IN('BROKER_FACT','INFERRED','INTERNAL')));
+ CREATE TABLE IF NOT EXISTS orders(intent_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,executor TEXT,client_order_id TEXT,state TEXT,qty INTEGER,filled INTEGER DEFAULT 0,UNIQUE(account_id,client_order_id));
+ CREATE TABLE IF NOT EXISTS fills(trade_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,intent_id TEXT NOT NULL,qty INTEGER,price_cents INTEGER,provenance TEXT);
+ CREATE TABLE IF NOT EXISTS freeze(account_id TEXT PRIMARY KEY,frozen INTEGER,reason TEXT);
+ CREATE TABLE IF NOT EXISTS used_nonce(account_id TEXT NOT NULL,nonce TEXT NOT NULL,PRIMARY KEY(account_id,nonce));
+ CREATE TABLE IF NOT EXISTS anchor(account_id TEXT PRIMARY KEY,seq INTEGER,head_hash TEXT);
+ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT,action TEXT,detail TEXT);
+ CREATE TABLE IF NOT EXISTS used_evidence(account_id TEXT NOT NULL,evidence_id TEXT NOT NULL,PRIMARY KEY(account_id,evidence_id));
+ """)
+ # migrate pre-repair DBs (backup preserved separately)
+ if "holder" not in _cols(c,"fence"): c.execute("ALTER TABLE fence ADD COLUMN holder TEXT");c.execute("ALTER TABLE fence ADD COLUMN boot_id TEXT")
+ if "seq" not in _cols(c,"journal"): c.execute("ALTER TABLE journal ADD COLUMN seq INTEGER");c.execute("ALTER TABLE journal ADD COLUMN instance_id TEXT")
+ if "account_id" not in _cols(c,"anchor"):
+  c.execute("ALTER TABLE anchor RENAME TO anchor_legacy_v0");c.execute("CREATE TABLE anchor(account_id TEXT PRIMARY KEY,seq INTEGER,head_hash TEXT)")
+ if "account_id" not in _cols(c,"used_nonce"):
+  c.execute("ALTER TABLE used_nonce RENAME TO used_nonce_legacy_v0");c.execute("CREATE TABLE used_nonce(account_id TEXT NOT NULL,nonce TEXT NOT NULL,PRIMARY KEY(account_id,nonce))")
+ if "account_id" not in _cols(c,"freeze"):
+  c.execute("ALTER TABLE freeze RENAME TO freeze_legacy_v0");c.execute("CREATE TABLE freeze(account_id TEXT PRIMARY KEY,frozen INTEGER,reason TEXT)")
+ if "evidence" not in _cols(c,"recovery"): c.execute("ALTER TABLE recovery ADD COLUMN evidence TEXT")
+ if "secret_hash" not in _cols(c,"fence"): c.execute("ALTER TABLE fence ADD COLUMN secret_hash TEXT")
+ return c
+def _txn(c,fn):
+ c.execute("BEGIN IMMEDIATE")
+ try: r=fn();c.execute("COMMIT");return r
+ except BaseException:
+  try:c.execute("ROLLBACK")
+  except Exception:pass
+  raise
+def acquire(c,account,holder):
+ instance=f"{holder}:{uuid.uuid4().hex}"
+ def f():
+  r=c.execute("SELECT epoch FROM fence WHERE account_id=?",(account,)).fetchone()
+  epoch=(r[0]+1) if r else 1
+  secret=secrets.token_hex(32);sh=hashlib.sha256(secret.encode()).hexdigest()
+  c.execute("INSERT INTO fence(account_id,epoch,holder,boot_id,secret_hash) VALUES(?,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET epoch=excluded.epoch,holder=excluded.holder,boot_id=excluded.boot_id,secret_hash=excluded.secret_hash",(account,epoch,holder,instance,sh))
+  return Token(account,instance,epoch,secret)
+ t=_txn(c,f);return t,t.instance
+def _check(c,account,token):
+ if not isinstance(token,Token): raise EError("plain epoch not a fencing token")
+ if token.account!=account: raise EError("cross-account token rejected")
+ r=c.execute("SELECT epoch,boot_id,secret_hash FROM fence WHERE account_id=?",(account,)).fetchone()
+ if not r or r[0]!=token.epoch or r[1]!=token.instance: raise EError("stale epoch/instance rejected")
+ if not token.secret or not r[2] or not hmac.compare_digest(hashlib.sha256(token.secret.encode()).hexdigest(),r[2]): raise EError("forged token rejected")
+def check_epoch(c,account,token): _check(c,account,token)
+_VERIFIERS={}
+def register_evidence_verifier(c,verifier):
+ """Register trusted verifier callable(evidence)->bool. NOTE: in-process registry is NOT a security boundary; production verifier must run in separate process with broker credentials/keys unavailable to callers."""
+ _VERIFIERS[id(c)]=verifier
+def _verify_evidence(c,evidence,verifier,allow_mock):
+ v=verifier or _VERIFIERS.get(id(c))
+ if v is None: raise EError("no trusted evidence verifier registered")
+ if not isinstance(evidence,dict): raise EError("evidence must be dict")
+ prov=evidence.get("provenance")
+ if prov=="MOCK" and not allow_mock: raise EError("MOCK evidence cannot authorize real recovery/resolution")
+ if prov not in ("BROKER_FACT","MOCK"): raise EError("evidence provenance must be BROKER_FACT (or MOCK offline)")
+ if not evidence.get("source") or not evidence.get("evidence_id"): raise EError("evidence source/evidence_id required")
+ try: ok=v(evidence)
+ except Exception as e: raise EError(f"evidence verifier failed: {e}")
+ if ok is not True: raise EError("evidence verification failed")
+ return evidence
+def _hash(prev,account,seq,etype,key,body,epoch):
+ return hashlib.sha256(f"{prev}|{account}|{seq}|{etype}|{key}|{body}|{epoch}".encode()).hexdigest()
+def journal(c,account,etype,key,payload,token):
+ body=json.dumps(payload,sort_keys=True)
+ def f():
+  _check(c,account,token)
+  old=c.execute("SELECT payload,hash FROM journal WHERE account_id=? AND event_type=? AND idempotency_key=?",(account,etype,key)).fetchone()
+  if old:
+   if old[0]==body: return old[1]
+   raise EError("same key different content quarantined")
+  r=c.execute("SELECT seq,hash FROM journal WHERE account_id=? ORDER BY seq DESC LIMIT 1",(account,)).fetchone()
+  seq=(r[0]+1) if r else 1;prev=r[1] if r else "GENESIS"
+  h=_hash(prev,account,seq,etype,key,body,token.epoch)
+  c.execute("INSERT INTO journal(account_id,seq,event_type,idempotency_key,payload,prev_hash,hash,epoch,instance_id) VALUES(?,?,?,?,?,?,?,?,?)",(account,seq,etype,key,body,prev,h,token.epoch,token.instance))
+  return h
+ try: return _txn(c,f)
+ except sqlite3.OperationalError as e: raise EError(f"journal txn failed: {e}")
+def verify_chain(c,account=None,anchor=None):
+ accounts=[account] if account else [r[0] for r in c.execute("SELECT DISTINCT account_id FROM journal")]
+ heads={}
+ for acct in accounts:
+  prev="GENESIS";expect=1;last=0
+  for r in c.execute("SELECT * FROM journal WHERE account_id=? ORDER BY seq",(acct,)):
+   if r["seq"]!=expect: return False,f"seq gap {acct}"
+   if r["prev_hash"]!=prev: return False,f"chain break {acct}"
+   if _hash(prev,acct,r["seq"],r["event_type"],r["idempotency_key"],r["payload"],r["epoch"])!=r["hash"]: return False,f"hash mismatch {acct}"
+   prev=r["hash"];last=r["seq"];expect+=1
+  heads[acct]=(last,prev)
+ # auto-check persisted per-account anchor (tail truncation / rollback detection)
+ for acct,(seq,head) in heads.items():
+  row=c.execute("SELECT seq,head_hash FROM anchor WHERE account_id=?",(acct,)).fetchone()
+  if row and (seq<row[0] or (seq==row[0] and head!=row[1])): return False,f"tail truncation/rollback vs persisted anchor {acct}"
+ # accounts with anchor but no journal rows
+ for row in c.execute("SELECT account_id,seq FROM anchor WHERE seq>0"):
+  if row[0] not in heads and (account is None or account==row[0]): return False,f"journal missing vs anchor {row[0]}"
+ if anchor is not None:
+  # anchor: (seq,head) for single/account chain, or dict account->(seq,head)
+  items=anchor.items() if isinstance(anchor,dict) else [(account or (accounts[0] if len(accounts)==1 else None),anchor)]
+  for acct,(seq,head) in items:
+   if acct is None or heads.get(acct)!=(seq,head): return False,"tail truncation/rollback vs anchor"
+ return True,(heads[account][1] if account else heads)
+def set_anchor(c,account,token):
+ def f():
+  _check(c,account,token);ok,head=verify_chain(c,account)
+  if not ok: raise EError("chain invalid, anchor refused")
+  r=c.execute("SELECT MAX(seq) FROM journal WHERE account_id=?",(account,)).fetchone();seq=r[0] or 0
+  head=head if seq else "GENESIS"
+  old=c.execute("SELECT seq,head_hash FROM anchor WHERE account_id=?",(account,)).fetchone()
+  if old and (seq<old[0] or (seq==old[0] and head!=old[1])): raise EError("anchor rollback/overwrite rejected")
+  c.execute("INSERT INTO anchor VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET seq=excluded.seq,head_hash=excluded.head_hash",(account,seq,head))
+  return seq,head
+ return _txn(c,f)
+def transition_order(cur,new):
+ if new not in ORDER_TRANSITIONS.get(cur,set()): raise EError(f"illegal {cur}->{new}")
+ return new
+def create_order(c,account,token,intent,executor,client_order_id,qty,state="RECORDED"):
+ if state!="RECORDED": raise EError("orders must start RECORDED")
+ def f():
+  _check(c,account,token)
+  c.execute("INSERT INTO orders VALUES(?,?,?,?,?,?,0)",(intent,account,executor,client_order_id,state,qty))
+ try:return _txn(c,f)
+ except sqlite3.IntegrityError as e:raise EError(f"duplicate order: {e}")
+def record_fill(c,trade_id,account,intent,qty,price,provenance="BROKER_FACT",token=None):
+ if provenance=="INFERRED": raise EError("INFERRED not in real fills")
+ if not isinstance(qty,int) or qty<=0: raise EError("qty must be positive int")
+ if not isinstance(price,int) or price<0: raise EError("price_cents must be non-negative int")
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o: raise EError("intent does not exist")
+  if o["account_id"]!=account: raise EError("cross-account intent rejected")
+  if o["state"] in ("FILLED","CANCELLED","REJECTED","QUARANTINED","UNKNOWN"):raise EError("fill on terminal/UNKNOWN order")
+  if o["filled"]+qty>o["qty"]: raise EError("fill exceeds order qty")
+  ex=c.execute("SELECT account_id,intent_id,qty,price_cents FROM fills WHERE trade_id=?",(trade_id,)).fetchone()
+  if ex: raise EError("duplicate trade_id" if ex[0]==account else "trade_id cross-account conflict quarantined")
+  c.execute("INSERT INTO fills VALUES(?,?,?,?,?,?)",(trade_id,account,intent,qty,price,provenance))
+  filled=o["filled"]+qty
+  state="FILLED" if filled==o["qty"] else "PARTIALLY_FILLED"
+  c.execute("UPDATE orders SET filled=?,state=? WHERE intent_id=?",(filled,state,intent))
+  return filled,state
+ return _txn(c,f)
+def mark_unknown(c,account,token,intent,reason="timeout"):
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o:raise EError("intent does not exist")
+  if o["account_id"]!=account:raise EError("cross-account intent rejected")
+  transition_order(o["state"],"UNKNOWN")
+  c.execute("UPDATE orders SET state='UNKNOWN' WHERE intent_id=?",(intent,))
+  c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,f"UNKNOWN {intent}: {reason}"))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"mark_unknown",f"{intent}:{reason}"))
+ return _txn(c,f)
+def list_unknown(c,account):
+ return [dict(r) for r in c.execute("SELECT * FROM orders WHERE account_id=? AND state='UNKNOWN'",(account,))]
+def resolve_unknown(c,account,token,intent,evidence,verifier=None,allow_mock=False):
+ """Trusted evidence only; caller {verified:true} is NOT accepted."""
+ new=evidence.get("state") if isinstance(evidence,dict) else None
+ if new not in ("ACKNOWLEDGED","PARTIALLY_FILLED","FILLED","CANCELLED","QUARANTINED"): raise EError("invalid resolved state")
+ _verify_evidence(c,evidence,verifier,allow_mock)
+ if evidence.get("account_id")!=account or evidence.get("intent_id")!=intent: raise EError("evidence account/intent mismatch")
+ def f():
+  _check(c,account,token)
+  o=c.execute("SELECT * FROM orders WHERE intent_id=?",(intent,)).fetchone()
+  if not o or o["account_id"]!=account:raise EError("intent/account mismatch")
+  if evidence.get("client_order_id")!=o["client_order_id"]:raise EError("evidence client_order_id mismatch")
+  if o["state"]!="UNKNOWN":raise EError("order not UNKNOWN")
+  try:c.execute("INSERT INTO used_evidence VALUES(?,?)",(account,evidence["evidence_id"]))
+  except sqlite3.IntegrityError:raise EError("evidence replay rejected")
+  c.execute("UPDATE orders SET state=? WHERE intent_id=?",(new,intent))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"resolve_unknown",f"{intent}->{new}:{evidence.get('source','')}:{evidence.get('provenance')}"))
+ return _txn(c,f)
+def reconcile(c,broker_fills,account=None):
+ q="SELECT * FROM fills WHERE provenance='BROKER_FACT'"+(" AND account_id=?" if account else "")
+ local={r["trade_id"]:(r["qty"],r["price_cents"]) for r in c.execute(q,(account,) if account else ())}
+ diffs=[]
+ for f in broker_fills:
+  if f["trade_id"] not in local:diffs.append(("missing_local",f["trade_id"]))
+  elif local[f["trade_id"]]!=(f["qty"],f["price_cents"]):diffs.append(("mismatch",f["trade_id"]))
+ for t in local:
+  if t not in {f["trade_id"] for f in broker_fills}:diffs.append(("missing_broker",t))
+ return diffs
+def recover(c,account,token,broker_fills=None,evidence_complete=False,evidence=None,verifier=None,allow_mock=False):
+ """Evidence-first recovery. Returns dict; RECOVERY_CLEAN != trading allowed. Fail-closed."""
+ sid=uuid.uuid4().hex;states=["BOOT_LOCKED"]
+ def persist(state,ev):
+  c.execute("INSERT INTO recovery VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET state=excluded.state,evidence=excluded.evidence",(sid,account,state,token.epoch if isinstance(token,Token) else None,json.dumps(ev,sort_keys=True,default=str)))
+ reasons=[]
+ try:
+  _check(c,account,token)
+ except Exception as e:
+  _txn(c,lambda:persist("FAILED",{"reason":str(e)}));return {"state":"FAILED","states":states+["FAILED"],"reasons":[str(e)],"trading_allowed":False,"safety_gate":SAFETY_GATE}
+ for state in ["INSTANCE_CHECK","EVIDENCE_COLLECTION","BROKER_RECONCILIATION","LEDGER_RECONCILIATION","RISK_EVALUATION"]:
+  states.append(state)
+  if state=="EVIDENCE_COLLECTION":
+   ok,msg=verify_chain(c,account)
+   if not ok:reasons.append(f"chain:{msg}")
+   # caller evidence_complete flag is ignored; trusted evidence object required
+   if evidence is None:reasons.append("trusted broker evidence missing")
+   else:
+    try:
+     _verify_evidence(c,evidence,verifier,allow_mock)
+     if evidence.get("account_id")!=account:reasons.append("evidence account mismatch")
+     bf=evidence.get("broker_fills")
+     if bf is None:reasons.append("evidence broker_fills missing")
+     elif broker_fills is None:broker_fills=bf
+     # cross-account / duplicate fills in evidence
+     tids=[f.get("trade_id") for f in (bf or [])]
+     if len(tids)!=len(set(tids)):reasons.append("duplicate fills in evidence")
+     if any(f.get("account_id") not in (None,account) for f in (bf or [])):reasons.append("cross-account fill in evidence")
+    except EError as e:reasons.append(f"evidence:{e}")
+  if state=="BROKER_RECONCILIATION" and broker_fills is not None:
+   d=reconcile(c,broker_fills,account)
+   if d:reasons.append(f"broker diffs:{d}")
+  if state=="LEDGER_RECONCILIATION":
+   if list_unknown(c,account):reasons.append("UNKNOWN orders pending")
+   bad=c.execute("SELECT COUNT(*) FROM orders WHERE account_id=? AND filled>qty",(account,)).fetchone()[0]
+   if bad:reasons.append("filled exceeds qty")
+  if state=="RISK_EVALUATION":
+   fr=c.execute("SELECT frozen FROM freeze WHERE account_id=?",(account,)).fetchone()
+   if fr and fr[0]:reasons.append("account frozen")
+  _txn(c,lambda s=state:persist(s,{"reasons":reasons}))
+  if reasons:break
+ final="FAILED" if reasons else "RECOVERY_CLEAN";states.append(final)
+ def fin():
+  persist(final,{"reasons":reasons})
+  if reasons:c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,"recovery failed: "+";".join(reasons)))
+ _txn(c,fin)
+ return {"state":final,"states":states,"reasons":reasons,"session_id":sid,"trading_allowed":False,"safety_gate":SAFETY_GATE}
+def fifo(lots,sell_qty,sell_price_cents):
+ pnl=0;rem=[]
+ for q,cost in lots:
+  if sell_qty==0:rem.append((q,cost));continue
+  take=min(q,sell_qty);alloc=cost if take==q else round(cost*take/q)
+  pnl+=take*sell_price_cents-alloc;sell_qty-=take
+  if q-take:rem.append((q-take,cost-alloc))
+ if sell_qty:raise EError("sell exceeds lots")
+ return pnl,rem
+def risk_check(executor,amount_cents,used_cents,total_used_cents):
+ if executor not in QUOTAS:raise EError("unknown executor")
+ if used_cents+amount_cents>QUOTAS[executor]:raise EError("version quota exceeded")
+ if total_used_cents+amount_cents>7800000:raise EError("account total exceeded")
+ return True
+def freeze(c,account,reason,token=None):
+ def f():
+  _check(c,account,token)
+  c.execute("INSERT INTO freeze VALUES(?,1,?) ON CONFLICT(account_id) DO UPDATE SET frozen=1,reason=excluded.reason",(account,reason))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"freeze",reason))
+ return _txn(c,f)
+def unfreeze(c,account,nonce,evidence,token=None,verifier=None,allow_mock=False):
+ _verify_evidence(c,evidence,verifier,allow_mock)
+ if evidence.get("account_id")!=account:raise EError("evidence account mismatch")
+ def f():
+  _check(c,account,token)
+  if list_unknown(c,account):raise EError("UNKNOWN orders block unfreeze")
+  try:c.execute("INSERT INTO used_nonce VALUES(?,?)",(account,nonce))
+  except sqlite3.IntegrityError:raise EError("nonce replay")
+  try:c.execute("INSERT INTO used_evidence VALUES(?,?)",(account,evidence["evidence_id"]))
+  except sqlite3.IntegrityError:raise EError("evidence replay rejected")
+  c.execute("UPDATE freeze SET frozen=0 WHERE account_id=?",(account,))
+  c.execute("INSERT INTO audit(account_id,action,detail) VALUES(?,?,?)",(account,"unfreeze",nonce))
+ return _txn(c,f)
+
+===== tests/test_repair2.py =====
+"""Repair round2 tests MOCK/offline SAFETY_GATE=BLOCKED"""
+import sys,unittest,pathlib,tempfile,sqlite3
+sys.path.insert(0,str(pathlib.Path(__file__).parent.parent))
+from e_layer_core import *
+def ev(acct,eid,**kw):
+ d={"provenance":"MOCK","source":"mock-verifier","evidence_id":eid,"account_id":acct,"mock_sig":"ok"};d.update(kw);return d
+def verifier(e): return e.get("mock_sig")=="ok"
+class R2(unittest.TestCase):
+ def setUp(self):
+  self.c=connect(":memory:");self.ea,_=acquire(self.c,"A","sA");self.eb,_=acquire(self.c,"B","sB")
+ def test_r1_freeze_unfreeze_token(self):
+  with self.assertRaises(EError):freeze(self.c,"A","x")
+  with self.assertRaises(EError):freeze(self.c,"A","x",token=None)
+  with self.assertRaises(EError):freeze(self.c,"B","x",token=self.ea)
+  old=self.ea;new,_=acquire(self.c,"A","new")
+  with self.assertRaises(EError):freeze(self.c,"A","x",token=old)
+  freeze(self.c,"A","x",token=new)
+  with self.assertRaises(EError):unfreeze(self.c,"A","n1",ev("A","e1"),verifier=verifier,allow_mock=True)
+  with self.assertRaises(EError):unfreeze(self.c,"A","n1",ev("A","e1"),token=self.eb,verifier=verifier,allow_mock=True)
+  with self.assertRaises(EError):unfreeze(self.c,"A","n1",ev("A","e1"),token=old,verifier=verifier,allow_mock=True)
+  unfreeze(self.c,"A","n1",ev("A","e1"),token=new,verifier=verifier,allow_mock=True)
+ def test_token_forgery(self):
+  forged=Token("A",self.ea.instance,self.ea.epoch)
+  with self.assertRaises(EError):journal(self.c,"A","e","k",{},forged)
+  forged2=Token("A",self.ea.instance,self.ea.epoch,"wrongsecret")
+  with self.assertRaises(EError):journal(self.c,"A","e","k",{},forged2)
+ def _unknown(self):
+  create_order(self.c,"A",self.ea,"iA","V3.6","c1",10)
+  self.c.execute("UPDATE orders SET state='SEND_ATTEMPTED' WHERE intent_id='iA'")
+  mark_unknown(self.c,"A",self.ea,"iA")
+ def test_r2_resolve_evidence(self):
+  self._unknown()
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA",{"verified":True,"state":"FILLED"})
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA",ev("A","e1",intent_id="iA",client_order_id="c1",state="ACKNOWLEDGED"))  # no verifier
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA",ev("B","e2",intent_id="iA",client_order_id="c1",state="ACKNOWLEDGED"),verifier=verifier,allow_mock=True)
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA",ev("A","e3",intent_id="iA",client_order_id="WRONG",state="ACKNOWLEDGED"),verifier=verifier,allow_mock=True)
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA",ev("A","e4",intent_id="iA",client_order_id="c1",state="ACKNOWLEDGED"),verifier=verifier)  # MOCK not allowed real
+  resolve_unknown(self.c,"A",self.ea,"iA",ev("A","e5",intent_id="iA",client_order_id="c1",state="ACKNOWLEDGED"),verifier=verifier,allow_mock=True)
+  # replay same evidence_id on another unknown
+  create_order(self.c,"A",self.ea,"iA2","V3.6","c2",10);self.c.execute("UPDATE orders SET state='SEND_ATTEMPTED' WHERE intent_id='iA2'");mark_unknown(self.c,"A",self.ea,"iA2")
+  with self.assertRaises(EError):resolve_unknown(self.c,"A",self.ea,"iA2",ev("A","e5",intent_id="iA2",client_order_id="c2",state="ACKNOWLEDGED"),verifier=verifier,allow_mock=True)
+ def test_r3_recover_evidence(self):
+  r=recover(self.c,"A",self.ea,broker_fills=[],evidence_complete=True)
+  self.assertEqual(r["state"],"FAILED")
+  r=recover(self.c,"A",self.ea,evidence=ev("A","r1",broker_fills=[]),verifier=verifier)  # MOCK real
+  self.assertEqual(r["state"],"FAILED")
+  # need unfreeze first (failed recovery froze)
+  unfreeze(self.c,"A","n1",ev("A","u1"),token=self.ea,verifier=verifier,allow_mock=True)
+  r=recover(self.c,"A",self.ea,evidence=ev("B","r2",broker_fills=[]),verifier=verifier,allow_mock=True)
+  self.assertEqual(r["state"],"FAILED")
+  unfreeze(self.c,"A","n2",ev("A","u2"),token=self.ea,verifier=verifier,allow_mock=True)
+  r=recover(self.c,"A",self.ea,evidence=ev("A","r3",broker_fills=[{"trade_id":"x","qty":1,"price_cents":1,"account_id":"B"}]),verifier=verifier,allow_mock=True)
+  self.assertEqual(r["state"],"FAILED")
+  unfreeze(self.c,"A","n3",ev("A","u3"),token=self.ea,verifier=verifier,allow_mock=True)
+  r=recover(self.c,"A",self.ea,evidence=ev("A","r4",broker_fills=[{"trade_id":"x","qty":1,"price_cents":1},{"trade_id":"x","qty":1,"price_cents":1}]),verifier=verifier,allow_mock=True)
+  self.assertEqual(r["state"],"FAILED")
+  unfreeze(self.c,"A","n4",ev("A","u4"),token=self.ea,verifier=verifier,allow_mock=True)
+  self._unknown()
+  r=recover(self.c,"A",self.ea,evidence=ev("A","r5",broker_fills=[]),verifier=verifier,allow_mock=True)
+  self.assertEqual(r["state"],"FAILED")
+ def test_r4_anchor_auto(self):
+  journal(self.c,"A","e","k1",{"q":1},self.ea);journal(self.c,"A","e","k2",{"q":2},self.ea)
+  set_anchor(self.c,"A",self.ea)
+  self.assertTrue(verify_chain(self.c,"A")[0])
+  self.c.execute("DELETE FROM journal WHERE account_id='A' AND seq=2")
+  self.assertFalse(verify_chain(self.c,"A")[0])  # tail delete auto-detected
+  self.c.execute("DELETE FROM journal WHERE account_id='A'")
+  self.assertFalse(verify_chain(self.c,"A")[0])
+  # anchor rollback via set_anchor refused (chain now invalid/shorter)
+  with self.assertRaises(EError):set_anchor(self.c,"A",self.ea)
+  # tamper anchor head
+  journal(self.c,"B","e","k1",{"q":1},self.eb);set_anchor(self.c,"B",self.eb)
+  self.c.execute("UPDATE anchor SET head_hash='deadbeef' WHERE account_id='B'")
+  self.assertFalse(verify_chain(self.c,"B")[0])
+  self.assertFalse(verify_chain(self.c)[0])
+ def test_trade_cross_account_terminal(self):
+  create_order(self.c,"A",self.ea,"iA","V3.6","c1",10);create_order(self.c,"B",self.eb,"iB","V3.6","c1",10)
+  record_fill(self.c,"t1","A","iA",10,100,token=self.ea)
+  with self.assertRaises(EError):record_fill(self.c,"t1","B","iB",10,100,token=self.eb)
+  with self.assertRaises(EError):record_fill(self.c,"t2","A","iA",1,100,token=self.ea)  # terminal FILLED
+  with self.assertRaises(EError):record_fill(self.c,"t3","B","iB",0,100,token=self.eb)
+  with self.assertRaises(EError):record_fill(self.c,"t3","B","iB",11,100,token=self.eb)
+ def test_migration_preserves(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=f"{d}/old.db";c=sqlite3.connect(p)
+   c.executescript("CREATE TABLE fence(account_id TEXT PRIMARY KEY,epoch INTEGER);INSERT INTO fence VALUES('A',3);CREATE TABLE journal(lsn INTEGER PRIMARY KEY,account_id TEXT,event_type TEXT,idempotency_key TEXT,payload TEXT,prev_hash TEXT,hash TEXT,epoch INTEGER);")
+   c.commit();c.close()
+   c2=connect(p)
+   self.assertEqual(c2.execute("SELECT epoch FROM fence WHERE account_id='A'").fetchone()[0],3)
+   self.assertIn("secret_hash",[r[1] for r in c2.execute("PRAGMA table_info(fence)")])
+if __name__=="__main__":unittest.main(verbosity=2)
+
