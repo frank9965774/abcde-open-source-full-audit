@@ -1,0 +1,18 @@
+2026-12-27T23:47:51,104629938+08:00
+enabled
+active
+   2256       1 Ss   /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+   2258    2256 S    /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+   2259    2256 S    /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36
+   2260    2256 S    /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361
+   2261    2256 D    /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362
+   2262    2256 S    /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A
+V36
+102400 ok [('second_records', 186), ('minute_records', 36), ('signal_events', 2), ('sim_orders', 0), ('sim_fills', 0), ('trades', 0), ('equity_curve', 39)]
+V361
+102400 ok [('second_records', 187), ('minute_records', 36), ('signal_events', 2), ('sim_orders', 0), ('sim_fills', 0), ('trades', 0), ('equity_curve', 39)]
+V362
+102400 ok [('second_records', 187), ('minute_records', 36), ('signal_events', 2), ('sim_orders', 0), ('sim_fills', 0), ('trades', 0), ('equity_curve', 39)]
+V37A
+102400 ok [('second_records', 185), ('minute_records', 36), ('signal_events', 2), ('sim_orders', 0), ('sim_fills', 0), ('trades', 0), ('equity_curve', 38)]
+{'price': 141.83, 'market_ts': 1798135200, 'received_ts': 1798385823.2977839, 'fresh': None, 'continuity': 'STALE_OR_MARKET_CLOSED', 'data_quality': 'STALE_OR_MARKET_CLOSED'}
