@@ -1,0 +1,346 @@
+===== NVDA_PHASE2A_RECOVERY_HARDENING_REPORT.md =====
+# NVDA PHASE 2A — RECOVERY SCRIPT HARDENING REPORT
+Date: 2026-12-28 (Asia/Shanghai) | SAFETY_GATE=BLOCKED | broker_orders=FORBIDDEN
+Scope: restore script error handling + actual recovery logic only. No reinstall, no strategy change,
+no WAL/journal change, no DB/fund reset, no broker orders. Stop after this report, wait Frank review.
+
+## Verdict: PARTIAL PASS
+Hardening + independent tests PASS; formal Case D idempotent run PASS.
+Cell-replacement auto-recovery this round: NOT VERIFIED (no cell replacement occurred).
+
+## 1. Defects found in previous restore_systemd.sh (SHA c9499407…)
+- Only `set -u`: install/daemon-reload/enable/start failures were ignored, script continued.
+- `restore_done` written unconditionally at end even after failures.
+- Component check was status-print only (pgrep echo); no A/B/C/D distinction, no wait/reconcile.
+- pgrep patterns unanchored: `worker.py V36` also matches V361/V362 (false duplicate/missing logic).
+- Report claim "component reconcile implemented" was therefore overstated: it was state check only.
+  Actual recovery action previously: systemd start service (if inactive) + Supervisor's own restart loop.
+- Lock fd could be inherited by children spawned via systemctl stub path (found in tests).
+
+## 2. Fixes (launch/restore_systemd.sh, new SHA dfd9a184ea4536b4bd3475748f11e9b7569e6e0e939503545e7d65cbd0b106e9)
+Backup: NVDA_EXPERIMENT_V1/backups/phase2a_hardening_pre_20261227_221813/
+- `set -Eeuo pipefail` + ERR trap; every failure writes `restore_failed reason=… exit=…` to
+  audit_logs/recovery.log and exits non-zero. `restore_done` only after ALL steps verified.
+- SHA256: missing source or any of 9 mismatches -> exit 2 before installing anything.
+- Unit install + post-install cmp verify; failure -> exit 5.
+- daemon-reload / enable / start service / start timers / is-enabled / is-active /
+  list-timers failures -> exit 6. Desired-state safety fields checked (BLOCKED/FORBIDDEN).
+- flock single restore; lock fd closed for systemctl children (9>&-).
+- Component patterns anchored to ROOT and end-of-cmdline ($), V36 no longer matches V361/V362.
+- Duplicate component (>1) -> exit 4, report only, never kills.
+
+## 3. Component recovery logic vs ownership (report/code now consistent)
+Supervisor reconcile capability VERIFIED in supervisor.py (SHA 96d65f38…, unchanged):
+flock single-instance; starts collector+4 workers; poll loop detects dead child,
+restarts with backoff min(30,2^n)s; heartbeat/DB staleness is alert-only (no blind restart).
+- A Supervisor missing: systemd starts service -> Supervisor -> collector+workers. Script waits
+  (default 45s) until all six count==1, else restore_failed exit 8.
+- B Supervisor present, Collector missing: script does NOT start collector; waits for Supervisor
+  restart; timeout -> restore_failed. No second collector possible from this script.
+- C Supervisor present, Worker missing: same, Supervisor-owned restart, script only waits/verifies.
+- D All six present: no start, no restart (formal run below).
+- Supervisor present but service inactive: exit 7 restore_failed, refuses to start a second
+  Supervisor (flock rejection + Restart=always loop risk); manual reconcile required.
+- systemd owns: unit install/enable, service+timers start, Restart=always for Supervisor.
+  Restore script owns: SHA/install/reload/enable/start-service-if-supervisor-missing/verify/log.
+  Supervisor owns: collector/worker start+restart. Nobody else starts components.
+
+## 4. Independent tests (tests/test_restore_hardening.py SHA a3860e7e…)
+Tmp root + stub systemctl + fake supervisor/collector/workers; formal processes/DBs untouched,
+no formal process killed. Command: python3 -m unittest tests.test_restore_hardening -v
+Result: Ran 6 tests OK EXIT=0
+- SHA mismatch -> exit2, restore_failed, zero units installed, no restore_done PASS
+- Install failure (unwritable dest) -> non-zero, restore_failed, no restore_done PASS
+- daemon-reload/enable/start-service/start-timers failures -> non-zero, restore_failed each PASS
+- Case A supervisor missing -> started via (stub) systemd, six components, restore_done;
+  rerun Case D idempotent, same supervisor PID, no duplicates PASS
+- Case C worker killed + Case B collector killed (tmp env only) -> recovered by supervisor,
+  supervisor PID unchanged, exactly one each PASS
+- Supervisor present + service inactive -> exit7, still exactly one supervisor PASS
+
+## 5. Formal environment verification (Case D only, non-destructive)
+bash launch/restore_systemd.sh -> EXIT=0, reconcile_case=D_all_six_present_no_start_no_restart,
+SHA 9/9, units unchanged, service active, PIDs unchanged supervisor1921 collector1930
+V36=1931 V361=1932 V362=2370 V37A=1934, restore_done written.
+DB integrity ok x4, trades 0 x4, second_records ~7770-7785 and growing.
+Funds/config unchanged: V36/V361/V362 $20,000, V37A $18,000; fee_buy 2.10 fee_sell 2.10
+round-trip 4.20; SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN in all configs.
+
+## 6. Not verified / limits
+- Cell replacement auto-recovery: NOT VERIFIED this round (no replacement occurred).
+- Supervisor restart backoff worst case 30s < 45s wait; a repeatedly crashing worker will
+  correctly end in restore_failed, not PASS.
+- LIVE market/fills: NOT RUN (unchanged, out of scope).
+
+Stop here. Wait Frank review. No DB migration, no strategy learning.
+
+===== launch/restore_systemd.sh =====
+#!/bin/bash
+# NVDA SYSTEM RECOVERY (hardened): idempotent systemd restore from workspace source of truth.
+# SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Local simulation only; no broker order path.
+# Component ownership: systemd starts ONLY the Supervisor; Supervisor owns/restarts
+# Collector + V36/V361/V362/V37A (poll loop, backoff <=30s, flock single-instance).
+# This script NEVER starts Collector/Workers directly and never starts a second Supervisor.
+# Test overrides (production defaults unchanged): NVDA_RESTORE_DEST, NVDA_RESTORE_SYSTEMCTL,
+# NVDA_RESTORE_WAIT_SEC, NVDA_RESTORE_POLL_SEC.
+set -Eeuo pipefail
+LAUNCH="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$LAUNCH")"
+DEST="${NVDA_RESTORE_DEST:-/etc/systemd/system}"
+SYSTEMCTL="${NVDA_RESTORE_SYSTEMCTL:-systemctl}"
+WAIT_SEC="${NVDA_RESTORE_WAIT_SEC:-45}"
+POLL_SEC="${NVDA_RESTORE_POLL_SEC:-1}"
+DESIRED="$LAUNCH/desired_state.json"
+STATE="$ROOT/audit_logs/runtime_state.json"
+LOG="$ROOT/audit_logs/recovery.log"
+mkdir -p "$ROOT/audit_logs"
+exec 9>"$LAUNCH/.restore.lock"
+if ! flock -n 9; then echo "restore already running, exit (no restore_done written by this run)"; exit 0; fi
+NOW=$(date -u +%FT%TZ); BOOT=$(cat /proc/sys/kernel/random/boot_id)
+fail() { # reason exitcode
+  echo "$(date -u +%FT%TZ) restore_failed reason=$1 exit=$2" | tee -a "$LOG" >&2
+  exit "$2"
+}
+trap 'fail "ERR line=$LINENO cmd=$BASH_COMMAND" $?' ERR
+run_systemctl() { "$SYSTEMCTL" "$@" 9>&-; }  # never leak restore lock fd to children
+# desired state must exist and keep safety boundary
+[ -f "$DESIRED" ] || fail "desired_state_missing" 3
+grep -q '"safety_gate": *"BLOCKED"' "$DESIRED" || fail "safety_gate_not_BLOCKED" 3
+grep -q '"broker_orders": *"FORBIDDEN"' "$DESIRED" || fail "broker_orders_not_FORBIDDEN" 3
+echo "desired_state: $(cat "$DESIRED")"
+# boot_id / GAP record (never backfill)
+PREV_BOOT=""; LAST_SEEN=""
+if [ -f "$STATE" ]; then
+  PREV_BOOT=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('boot_id',''))" "$STATE" 2>/dev/null || true)
+  LAST_SEEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('last_seen_utc',''))" "$STATE" 2>/dev/null || true)
+fi
+if [ -n "$PREV_BOOT" ] && [ "$PREV_BOOT" != "$BOOT" ]; then
+  echo "$NOW CELL_REPLACED prev_boot=$PREV_BOOT boot=$BOOT last_seen=$LAST_SEEN" | tee -a "$LOG"
+  echo "$NOW GAP from=$LAST_SEEN to=$NOW data_not_backfilled" | tee -a "$LOG"
+fi
+# --- component detection (status check only; recovery action noted per case) ---
+# Patterns anchored to this ROOT so other checkouts/test copies are not confused.
+declare -A PAT=(
+ [supervisor]="$ROOT/supervisor/supervisor.py$"
+ [collector]="$ROOT/common_market_data/market_collector.py$"
+ [V36]="$ROOT/supervisor/worker.py V36$"
+ [V361]="$ROOT/supervisor/worker.py V361$"
+ [V362]="$ROOT/supervisor/worker.py V362$"
+ [V37A]="$ROOT/supervisor/worker.py V37A$"
+)
+count_of() { { pgrep -f -- "$1" 2>/dev/null || true; } | grep -c . || true; }
+pids_of() { pgrep -f -- "$1" 2>/dev/null | tr '\n' ' ' || true; }
+declare -A CNT=()
+for c in supervisor collector V36 V361 V362 V37A; do
+  CNT[$c]=$(count_of "${PAT[$c]}")
+  echo "component $c count=${CNT[$c]} pids=$(pids_of "${PAT[$c]}")"
+  [ "${CNT[$c]}" -le 1 ] || fail "duplicate_component_$c count=${CNT[$c]} manual_intervention_required_no_kill" 4
+done
+if [ "${CNT[supervisor]}" -eq 0 ]; then CASE=A_supervisor_missing_systemd_will_start_supervisor
+elif [ "${CNT[collector]}" -eq 0 ]; then CASE=B_supervisor_present_collector_missing_supervisor_owns_restart
+elif [ "${CNT[V36]}" -eq 0 ] || [ "${CNT[V361]}" -eq 0 ] || [ "${CNT[V362]}" -eq 0 ] || [ "${CNT[V37A]}" -eq 0 ]; then CASE=C_supervisor_present_worker_missing_supervisor_owns_restart
+else CASE=D_all_six_present_no_start_no_restart; fi
+echo "reconcile_case=$CASE"
+# --- SHA256 verify BEFORE any install; any mismatch/missing aborts ---
+declare -A SHA=(
+ [nvda-experiment.service]=672f6a9ce25426ed2f3c358cab1361cfa4dc5d48bfd9b35a4fcdaba5cf8ffa01
+ [nvda-preopen-0915.service]=07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8
+ [nvda-preopen-0915.timer]=91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86
+ [nvda-preopen-0920.service]=cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58
+ [nvda-preopen-0920.timer]=9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2
+ [nvda-preopen-0925.service]=f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81
+ [nvda-preopen-0925.timer]=b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4
+ [nvda-preopen-0929.service]=d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418
+ [nvda-preopen-0929.timer]=0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1
+)
+for f in "${!SHA[@]}"; do
+  [ -f "$LAUNCH/$f" ] || fail "unit_source_missing_$f" 2
+  actual=$(sha256sum "$LAUNCH/$f" | cut -d' ' -f1)
+  [ "$actual" = "${SHA[$f]}" ] || fail "sha_mismatch_$f expected=${SHA[$f]} actual=$actual not_installing" 2
+done
+echo "SHA256 verified: 9/9 unit sources OK"
+# --- install units; any failure aborts ---
+mkdir -p "$DEST" || fail "dest_mkdir_failed_$DEST" 5
+for f in "${!SHA[@]}"; do
+  if cmp -s "$LAUNCH/$f" "$DEST/$f" 2>/dev/null; then echo "unchanged $f"
+  else install -m 0644 "$LAUNCH/$f" "$DEST/$f" || fail "unit_install_failed_$f" 5; echo "installed $f"; fi
+  cmp -s "$LAUNCH/$f" "$DEST/$f" || fail "unit_verify_failed_$f" 5
+done
+# --- systemd: reload/enable/start, every failure aborts ---
+run_systemctl daemon-reload || fail "daemon_reload_failed" 6
+run_systemctl enable nvda-experiment.service nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer || fail "systemctl_enable_failed" 6
+if [ "${CNT[supervisor]}" -eq 1 ]; then
+  # Supervisor already running: starting the service would spawn a second Supervisor
+  # (flock would reject it and Restart=always could loop). Never do that.
+  if run_systemctl is-active --quiet nvda-experiment.service; then
+    echo "service active and supervisor present: no start, no restart"
+  else
+    fail "supervisor_present_but_service_inactive manual_reconcile_required_not_starting_second_supervisor" 7
+  fi
+else
+  if run_systemctl is-active --quiet nvda-experiment.service; then
+    echo "service active but supervisor not yet visible: waiting, not starting again"
+  else
+    run_systemctl start nvda-experiment.service || fail "systemctl_start_service_failed" 6
+    echo "started nvda-experiment.service (systemd->supervisor->collector+workers)"
+  fi
+fi
+run_systemctl start nvda-preopen-0915.timer nvda-preopen-0920.timer nvda-preopen-0925.timer nvda-preopen-0929.timer || fail "systemctl_start_timers_failed" 6
+[ "$(run_systemctl is-enabled nvda-experiment.service)" = "enabled" ] || fail "service_not_enabled" 6
+run_systemctl is-active --quiet nvda-experiment.service || fail "service_not_active_after_start" 6
+# --- wait for Supervisor-owned reconcile of collector/workers; no direct starts here ---
+deadline=$(( $(date +%s) + WAIT_SEC ))
+while :; do
+  missing=""
+  for c in supervisor collector V36 V361 V362 V37A; do
+    n=$(count_of "${PAT[$c]}")
+    [ "$n" -le 1 ] || fail "duplicate_component_${c}_during_wait count=$n" 4
+    [ "$n" -eq 1 ] || missing="$missing $c"
+  done
+  [ -z "$missing" ] && break
+  [ "$(date +%s)" -lt "$deadline" ] || fail "components_still_missing_after_${WAIT_SEC}s missing=$missing supervisor_reconcile_did_not_recover" 8
+  echo "waiting supervisor reconcile missing=$missing"
+  sleep "$POLL_SEC"
+done
+for c in supervisor collector V36 V361 V362 V37A; do echo "component $c count=1 pids=$(pids_of "${PAT[$c]}")"; done
+run_systemctl list-timers 'nvda-preopen-*' --no-pager || fail "list_timers_failed" 6
+python3 -c "import json,sys;json.dump({'boot_id':sys.argv[2],'last_seen_utc':sys.argv[3]},open(sys.argv[1],'w'))" "$STATE" "$BOOT" "$NOW" || fail "runtime_state_write_failed" 9
+echo "$(date -u +%FT%TZ) restore_done boot=$BOOT case=$CASE" | tee -a "$LOG"
+
+===== tests/test_restore_hardening.py =====
+"""Independent-env tests for launch/restore_systemd.sh hardening.
+Uses tmp root + stub systemctl + fake supervisor/collector/workers.
+Never touches formal processes or DBs. SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN."""
+import os, shutil, signal, subprocess, sys, tempfile, time, unittest
+from pathlib import Path
+SRC = Path(__file__).resolve().parent.parent
+
+FAKE_SUP = '''
+import subprocess, sys, time
+from pathlib import Path
+root = Path(__file__).resolve().parent.parent
+kids = {}
+def spawn(name, cmd):
+    kids[name] = subprocess.Popen([sys.executable]+cmd)
+spawn("collector",[str(root/"common_market_data"/"market_collector.py")])
+for v in ["V36","V361","V362","V37A"]:
+    spawn(v,[str(root/"supervisor"/"worker.py"),v])
+while True:
+    for n,p in list(kids.items()):
+        if p.poll() is not None:
+            cmd=[str(root/"common_market_data"/"market_collector.py")] if n=="collector" else [str(root/"supervisor"/"worker.py"),n]
+            spawn(n,cmd)
+    time.sleep(0.2)
+'''
+SLEEPER = "import time\nwhile True: time.sleep(1)\n"
+STUB = '''#!/bin/bash
+ROOT="__ROOT__"; STATE="$ROOT/stub_state"
+mkdir -p "$STATE"
+case "$1" in
+ daemon-reload) [ -f "$STATE/fail_daemon" ] && exit 1; exit 0;;
+ enable) [ -f "$STATE/fail_enable" ] && exit 1; touch "$STATE/enabled"; exit 0;;
+ is-enabled) echo enabled; exit 0;;
+ is-active) [ -f "$STATE/active" ] && exit 0 || exit 3;;
+ start)
+   if [ "$2" = "nvda-experiment.service" ]; then
+     [ -f "$STATE/fail_start" ] && exit 1
+     touch "$STATE/active"
+     nohup python3 "$ROOT/supervisor/supervisor.py" >"$ROOT/sup.out" 2>&1 &
+     exit 0
+   fi
+   [ -f "$STATE/fail_timers" ] && exit 1; exit 0;;
+ list-timers) echo "stub timers"; exit 0;;
+ *) exit 0;;
+esac
+'''
+
+class RestoreHardening(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="nvda_restore_test_"))
+        self.root = self.tmp/"NVDA_EXPERIMENT_V1"
+        (self.root/"launch").mkdir(parents=True)
+        (self.root/"supervisor").mkdir(); (self.root/"common_market_data").mkdir()
+        (self.root/"audit_logs").mkdir()
+        for f in (SRC/"launch").iterdir():
+            if f.suffix in (".service",".timer") or f.name in ("restore_systemd.sh","desired_state.json"):
+                shutil.copy(f, self.root/"launch"/f.name)
+        (self.root/"supervisor"/"supervisor.py").write_text(FAKE_SUP)
+        (self.root/"supervisor"/"worker.py").write_text(SLEEPER)
+        (self.root/"common_market_data"/"market_collector.py").write_text(SLEEPER)
+        self.stub = self.tmp/"systemctl_stub"
+        self.stub.write_text(STUB.replace("__ROOT__", str(self.root))); self.stub.chmod(0o755)
+        self.dest = self.tmp/"etc_systemd"; self.dest.mkdir()
+        self.env = dict(os.environ, NVDA_RESTORE_DEST=str(self.dest),
+                        NVDA_RESTORE_SYSTEMCTL=str(self.stub),
+                        NVDA_RESTORE_WAIT_SEC="15", NVDA_RESTORE_POLL_SEC="0.2")
+    def tearDown(self):
+        subprocess.run(["pkill","-f",str(self.root)], capture_output=True)
+        time.sleep(0.3); shutil.rmtree(self.tmp, ignore_errors=True)
+    def run_restore(self, env=None):
+        return subprocess.run(["bash",str(self.root/"launch"/"restore_systemd.sh")],
+                              capture_output=True, text=True, env=env or self.env, timeout=60)
+    def log(self):
+        p=self.root/"audit_logs"/"recovery.log"
+        return p.read_text() if p.exists() else ""
+    def pids(self, pat):
+        r=subprocess.run(["pgrep","-f","--",pat],capture_output=True,text=True)
+        return [int(x) for x in r.stdout.split()]
+    def sup_pid(self): return self.pids(str(self.root/"supervisor"/"supervisor.py"))
+
+    def test_sha_mismatch_aborts_no_install(self):
+        u=self.root/"launch"/"nvda-experiment.service"
+        u.write_text(u.read_text()+"#tamper\n")
+        r=self.run_restore()
+        self.assertEqual(r.returncode,2,r.stdout+r.stderr)
+        self.assertIn("restore_failed",self.log()); self.assertNotIn("restore_done",self.log())
+        self.assertEqual(list(self.dest.iterdir()),[])
+    def test_install_failure_aborts(self):
+        env=dict(self.env, NVDA_RESTORE_DEST="/proc/nvda_nope/sub")
+        r=self.run_restore(env)
+        self.assertNotEqual(r.returncode,0,r.stdout+r.stderr)
+        self.assertIn("restore_failed",self.log()); self.assertNotIn("restore_done",self.log())
+    def test_daemon_enable_start_failures_abort(self):
+        for flag in ("fail_daemon","fail_enable","fail_start","fail_timers"):
+            (self.root/"stub_state").mkdir(exist_ok=True)
+            (self.root/"stub_state"/flag).touch()
+            before=self.log()
+            r=self.run_restore()
+            self.assertNotEqual(r.returncode,0,flag+r.stdout+r.stderr)
+            self.assertIn("restore_failed",self.log()[len(before):],flag)
+            self.assertNotIn("restore_done",self.log()[len(before):],flag)
+            (self.root/"stub_state"/flag).unlink()
+            subprocess.run(["pkill","-f",str(self.root)],capture_output=True); time.sleep(0.3)
+            (self.root/"stub_state"/"active").unlink(missing_ok=True)
+    def test_caseA_start_then_caseD_idempotent_no_duplicates(self):
+        r=self.run_restore(); self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+        self.assertIn("A_supervisor_missing",r.stdout)
+        self.assertIn("restore_done",self.log())
+        sup=self.sup_pid(); self.assertEqual(len(sup),1)
+        r2=self.run_restore(); self.assertEqual(r2.returncode,0,r2.stdout+r2.stderr)
+        self.assertIn("D_all_six_present",r2.stdout)
+        self.assertEqual(self.sup_pid(),sup)  # same supervisor, no duplicate
+        for pat in ["market_collector.py","worker.py V36","worker.py V361","worker.py V362","worker.py V37A"]:
+            self.assertEqual(len(self.pids(str(self.root)+"/"+ ("common_market_data/" if "collector" in pat else "supervisor/")+pat+"$")),1,pat)
+    def test_caseC_worker_and_caseB_collector_recovered_by_supervisor(self):
+        r=self.run_restore(); self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+        sup=self.sup_pid()
+        for pat,case in [(str(self.root/"supervisor"/"worker.py")+" V362","C_supervisor_present_worker_missing"),
+                         (str(self.root/"common_market_data"/"market_collector.py"),"B_supervisor_present_collector_missing")]:
+            pid=self.pids(pat); self.assertEqual(len(pid),1)
+            os.kill(pid[0],signal.SIGKILL)
+            r=self.run_restore()  # restore script waits; fake supervisor respawns (ownership)
+            self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+            self.assertTrue(case in r.stdout or "D_all_six_present" in r.stdout, r.stdout)  # supervisor may respawn before restore checks: either is supervisor-owned recovery
+            self.assertEqual(self.sup_pid(),sup)
+            new=self.pids(pat); self.assertEqual(len(new),1); self.assertNotEqual(new,pid)
+    def test_supervisor_present_service_inactive_refuses_second(self):
+        r=self.run_restore(); self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+        sup=self.sup_pid()
+        (self.root/"stub_state"/"active").unlink()
+        r=self.run_restore()
+        self.assertEqual(r.returncode,7,r.stdout+r.stderr)
+        self.assertIn("restore_failed",self.log())
+        self.assertEqual(self.sup_pid(),sup)  # still exactly one
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
