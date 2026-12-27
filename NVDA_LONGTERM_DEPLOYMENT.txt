@@ -1,0 +1,16 @@
+# NVDA四版本长期运行最终部署核验
+时间: 2026-12-28 00:25 CST起
+结论: PARTIAL/CONDITIONAL GO 长期运行已启用，LIVE行情休市NOT RUN
+四套: V36 20000无冷却 / V361 20000冷却3m / V362 20000冷却5m / V37A 18000 J提前，独立本地模拟非影子
+进程: supervisor1785 collector1791 V36=1792 V361=1793 V362=1794 V37A=1795
+systemd: nvda-experiment.service enabled+active Restart=always
+timers: nvda-preopen-0915/0920/0925/0929.timer 全部enabled，下次Mon2026-12-28 14:15UTC(09:15ET)起，America/New_York夏令自动
+timer not-found修复证据: /etc/systemd/system下9个nvda unit存在，list-timers显示4 timer，list-unit-files enabled；另加15分钟watchdog cron nvda-experiment-watchdog，VM重启丢/etc时从launch/重装
+DB: NVDA_EXPERIMENT_V1/{V36,V361,V362,V37A}/db.sqlite 各282624B integrity ok
+60秒写入: second +55/+55/+55/+56，minute 65->66
+行情: 141.83 STALE_OR_MARKET_CLOSED fresh=False禁模拟成交，只读quotes+candlesticks
+安全: SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN fee_buy2.1 fee_sell2.1
+自动恢复: systemd Restart + supervisor单worker退避重启 + watchdog cron重装单元；VM整机替换后/etc丢失风险仍在，靠watchdog恢复，真实VM重启NOT RUN
+备份: backups/多份，恢复副本integrity ok
+未真实验证: LIVE fresh行情/信号/成交、开盘性能、VM重启自动恢复、spread滑点实测
+持续运行不停止，收盘/周末不删不清不重置
