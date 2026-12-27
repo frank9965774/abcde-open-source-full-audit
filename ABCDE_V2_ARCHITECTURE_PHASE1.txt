@@ -1,0 +1,2089 @@
+===== ACCOUNT_LEDGER_INVARIANTS_V1_3.md =====
+# ACCOUNT_LEDGER_INVARIANTS_V1_3 账户账本不变量与逐笔公式
+
+状态：`ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED`
+`BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED`
+测试：`NOT RUN`（未建库、未写交易代码、未连券商、未改现有系统）
+
+权威关系：`DATABASE_SCHEMA_V1_3.sql` 是唯一权威全集；
+`ACCOUNT_LEDGER_SCHEMA_V1_3.sql` 是其中账本子集的逐字抽取 + 公式注释，
+**禁止与全集叠加执行，禁止单独执行建库**。本文只定义公式与状态转移，
+与全集 DDL 冲突时以全集为准并登记为缺陷；本文标注的 DDL 缺口（U 系列）
+在修复并独立审计前一律 fail-closed，不得靠口头约定放行。
+
+## 1. 记号与字段口径
+
+金额一律整数分（cents），数量整数股，价格 Decimal 字符串，禁止 float。
+
+| 记号 | 定义 |
+|---|---|
+| `cash` | `account_balance.cash_cents`，总现金（含预留） |
+| `reserved_cash` | `account_balance.reserved_cents`，已预留现金 |
+| `avail_cash` | `cash - reserved_cash`，必须 `>= 0` |
+| `qty` / `reserved_qty` | `position_balance.qty` / `.reserved_qty`，总持仓 / 已预留股数 |
+| `avail_qty` | `qty - reserved_qty`，必须 `>= 0` |
+| `R` | BUY 预留额 `fund_reservation.amount_cents`（含手续费预留，见 3.1） |
+| `Q` | SELL 预留股数 `fund_reservation.qty` |
+| `q_i, price_i, amount_i, fee_i` | 第 i 笔 fill 的股数、价、毛额（分）、手续费（分） |
+| BUY `filled_cents` | 累计 `Σ(amount_i + fee_i)`，即含费总借记，**不是**仅毛额 |
+| BUY `rem_c` | `R - filled_cents - released_cents >= 0`，剩余预留 |
+| SELL `filled_qty` / `rem_q` | 累计成交股数 / `Q - filled_qty - released_qty >= 0` |
+
+### 1.1 字段互斥与非负
+
+| 对象 | 必须成立 | DDL 是否强制 |
+|---|---|---|
+| `account_balance` | `reserved_cash >= 0` 且 `cash >= reserved_cash`（故 `cash>=0, avail>=0`）；币种 3 位大写 | 是 |
+| `position_balance` | `qty >= 0`，`0 <= reserved_qty <= qty` | 是 |
+| `version_quota` | `0 <= used_cents <= limit_cents`；version ∈ {v36,v361,v362,v37a} | 是（币种大写未强制，U-2） |
+| BUY_CASH 预留 | `currency/amount_cents/symbol` 非空，`qty IS NULL`，`amount>0`，`filled+released<=R` | 是 |
+| SELL_QTY 预留 | `symbol/qty` 非空，`amount/currency IS NULL`，`qty>0`，`filled_qty+released_qty<=Q` | 是 |
+| BUY 预留余项 | `released_qty=0`；`filled_qty<=intent.qty`；`filled_qty` 为累计成交股数 | 否，事务层校验（U-2） |
+| SELL 预留余项 | `filled_cents=released_cents=0` | 否，事务层校验（U-2） |
+| `RELEASED` | `filled+released=` 总量（BUY 用分，SELL 用股） | 是 |
+| `CONSUMED` | 全部成交且 `filled+released=` 总量（BUY 的 released 为价差/费差余量，SELL 的 `released_qty=0`） | 否，事务层校验（U-2） |
+| `lot` | `0<=qty_open<=qty_original`，`0<=cost_open<=cost_original`，`qty_open=0 <=> cost_open=0`；成本含买入手续费 | 是（来源 fill 一致性有触发器） |
+| `fifo_allocation` | `qty>0`，各金额 `>=0`，`realized=proceeds-cost-commission` | 是 |
+| `ledger_adjustment` | `approver/reason/idempotency_key` 非空；`qty` 非空时 `<>0` | 是 |
+
+`filled_* / released_*` 只增不减（触发器 `reservation_mono`）；
+终态 `RELEASED/CONSUMED` 不可复活（`reservation_terminal`）；预留禁删除。
+
+## 2. 全局不变量（任一时刻、任一事务提交后）
+
+- I-1 现金：`avail_cash = cash - reserved_cash >= 0`。
+- I-2 预留现金勾稽：`reserved_cash = Σ rem_c`（同 account/currency 下
+  state ∈ {ACTIVE, PARTIAL, FROZEN} 的 BUY_CASH 预留；终态 rem 必须为 0）。
+- I-3 预留股数勾稽：每 symbol `reserved_qty = Σ rem_q`（同 account/symbol 下
+  state ∈ {ACTIVE, PARTIAL, FROZEN} 的 SELL_QTY 预留）。
+- I-4 持仓勾稽：每 symbol `qty = Σ lot.qty_open`（同 account/symbol）。
+  前提是持仓全部来自 BUY fill；外部转入/期初持仓无 lot 来源，见 U-8。
+- I-5 额度勾稽：每 (account, version, currency)
+  `used_cents = Σ BUY rem_c + Σ lot.cost_cents_open`
+  （预留按 version/currency，lot 按 version 且币种取其 BUY 预留币种；lot 无币种字段，U-8）。
+- I-6 现金守恒：`cash = 期初现金 + 入金 - 出金 - Σ BUY(amount+fee)
+  + Σ SELL(amount-fee) + Σ 现金类 adjustment`，每一项须有 journal 事件锚定；
+  无 journal 的余额变化一律视为损坏，冻结新风险。
+- I-7 BUY 守恒：单 intent `R = rem_c + released_cents + Σ该 intent 产生的 lot.cost_original`
+  在卖出前成立；卖出后 lot 成本转入 FIFO，`used` 随之释放（见 4.2）。
+- I-8 一 intent 一预留（`intent_id UNIQUE`）；一 fill 一 link
+  （主键 `(account_id,venue,trade_id)`）；一 BUY fill 一 lot；一 (SELL fill, lot) 一分配。
+- I-9 `epoch/lsn`：余额、持仓、额度、预留每次变更同事务写入当前 fence epoch
+  与本事务 journal lsn，且 lsn 单调不减；旧 epoch 写入必须被 CAS 拒绝（U-3）。
+- I-10 UNKNOWN 不释放：intent 为 UNKNOWN 或预留为 FROZEN 时，
+  `reserved_cash/reserved_qty/used/filled/released` 全部冻结（见 3.3/4.3）。
+
+## 3. BUY 逐笔状态转移
+
+预留状态机：`ACTIVE -> PARTIAL -> CONSUMED | RELEASED`，任意非终态可进 `FROZEN`，
+`FROZEN` 只能凭券商事实回到 `ACTIVE/PARTIAL` 或进终态（见 9.2）。
+
+### 3.1 预留（发单前，单事务）
+
+```
+R = ceil_to_cent(limit_price * intent.qty) + fee_reserve_cents
+前置: limit_price 非空且为合法 Decimal(>0, <=4dp); fee_reserve 覆盖已核实费率表下
+      该 intent 的最坏总手续费; avail_cash >= R;
+      quota.used + R <= quota.limit; Σ四版 used + R <= 账户总限额(见 6.3);
+      fence epoch/holder 有效; account ACTIVE; 安全门(当前 BLOCKED,恒拒绝)
+变更: reserved_cash += R; cash 不变; avail_cash -= R; quota.used += R
+      fund_reservation(kind=BUY_CASH, filled=0, released=0, state=ACTIVE)
+```
+
+`limit_price` 为 NULL（市价单）时 R 无上界，**禁止预留、禁止发单**（U-1），
+不得用现价估算代替。费率表未核实前 `fee_reserve_cents` 无合法来源，同样禁止。
+
+### 3.2 成交与终态
+
+| 事件 | 前置（券商事实） | 现金公式 | 预留/quota 公式 | 状态 |
+|---|---|---|---|---|
+| 部分成交 i | fill q_i，累计 filled_qty < intent.qty；`debit_i=amount_i+fee_i <= rem_c` | `cash-=debit_i; reserved_cash-=debit_i; avail 不变` | `filled_cents+=debit_i; filled_qty+=q_i;` 新 lot(q_i, 成本 debit_i)；`used 不变` | PARTIAL |
+| 全部成交（未终态确认） | 累计 filled_qty = intent.qty，但订单终态事实未到 | 同上逐笔入账 | rem_c 继续保留，不得提前释放价差余量 | PARTIAL |
+| 全部成交 + 终态确认 | FILLED 终态事实 | 最后一笔同上；释放余量不动 cash | `rel=rem_c; reserved_cash-=rel; released_cents+=rel; used-=rel` | CONSUMED |
+| 撤单确认 | CANCELLED 终态事实，filled_qty < intent.qty | cash 不变 | `rel=rem_c; reserved_cash-=rel; released_cents+=rel; used-=rel; avail+=rel` | RELEASED |
+| 拒绝 | REJECTED 终态事实（无成交，或拒绝剩余量） | cash 不变（已有 fill 不回滚） | 同撤单释放 rem_c | RELEASED |
+| 过期 | EXPIRED 终态事实（**仅券商确认**，本地时钟到点不算） | cash 不变 | 同撤单释放 rem_c | RELEASED |
+| UNKNOWN | 已发送未确认 / 撤单请求未确认 / 对账未决 | 全部不变 | 全部不变，禁止释放、禁止重发 | FROZEN |
+
+异常分支（fail-closed，不部分入账）：`debit_i > rem_c`（成交价超限价或手续费超预留）、
+累计 filled_qty > intent.qty（超量成交）、fill 的 symbol/side/currency 与 intent 不符
+——整笔隔离（quarantine + conflict_evidence），预留转 FROZEN，冻结该账户新风险，
+人工凭券商原始证据裁决；禁止自动补预留、禁止改 R、禁止先入账后补。
+
+### 3.3 UNKNOWN 冻结
+
+进入 UNKNOWN 的典型路径：SENDING 已落盘后崩溃、发送超时无回执、撤单请求已发未确认
+（intent 枚举无 CANCEL_PENDING，撤单未确认一律按 UNKNOWN 处理，U-9）。
+冻结期间：不释放预留、不退 quota、不自动重发、不自动判失败；
+只允许查询/对账类动作。解冻只能凭券商订单/成交事实走 9.2 对账。
+
+## 4. SELL 逐笔状态转移
+
+### 4.1 预留（发单前，单事务）
+
+```
+前置: avail_qty >= Q;
+      本 version 可卖股数 = Σ lot.qty_open(version,symbol)
+                          - Σ 本 version SELL rem_q  >=  Q   (防卖其他 version 的 lot, U-4)
+      fence 有效; account ACTIVE; 安全门(当前 BLOCKED,恒拒绝)
+变更: reserved_qty += Q; qty 不变; avail_qty -= Q; quota.used 不变
+      fund_reservation(kind=SELL_QTY, filled_qty=0, released_qty=0, state=ACTIVE)
+```
+
+无 lot 支撑的卖出（裸卖/期初持仓）不在本设计内，禁止预留（U-8）。
+
+### 4.2 成交与终态
+
+| 事件 | 前置 | 现金/持仓公式 | 预留/quota 公式 | 状态 |
+|---|---|---|---|---|
+| 部分成交 i | `q_i <= rem_q`，累计 < Q | `credit_i=amount_i-fee_i; cash+=credit_i; reserved_cash 不变; qty-=q_i; reserved_qty-=q_i; avail_qty 不变` | `filled_qty+=q_i;` FIFO 分配（7.3）；`used -= Σ分配 cost_cents` | PARTIAL |
+| 全部成交 + 终态 | filled_qty=Q 且 FILLED 终态 | 同上逐笔 | `released_qty=0` | CONSUMED |
+| 撤/拒/过期确认 | 终态事实，filled_qty < Q | cash/qty 不变（已有 fill 不回滚） | `rel_q=rem_q; reserved_qty-=rel_q; released_qty+=rel_q; avail_qty+=rel_q` | RELEASED |
+| UNKNOWN | 同 3.3 | 全部不变 | 全部不变，禁止释放 reserved_qty | FROZEN |
+
+要点：`used` 只按 FIFO 成本释放，卖出利润留在账户现金、不扩大 version 额度；
+卖出亏损同样释放全部成本占用，实际再投入仍受 `avail_cash` 与总限额双重约束。
+`fee_i > amount_i` 时 `credit_i` 为负，cash 净减少，入账前须校验
+`cash+credit_i >= reserved_cash`，否则隔离冻结（U-6）。
+
+## 5. 重复 trade 与乱序
+
+- 幂等键：fills/link 主键 `(account_id, venue, trade_id)`；
+  lot `UNIQUE(account_id,venue,buy_trade_id)`；fifo `UNIQUE(account_id,venue,sell_trade_id,lot_id)`。
+- 同 trade 重放：唯一冲突后**读回比对**全部字段（intent/side/symbol/qty/price/amount/fee/currency）；
+  完全一致则幂等返回原 lsn，余额/预留/quota/lot/FIFO **一律不二次变更**；
+  任一字段不同则写 conflict_evidence + quarantine，预留 FROZEN，禁止覆盖、禁止二次入账。
+  禁止用 `INSERT OR IGNORE` 盲吞冲突（会掩盖同键异内容）。
+- 乱序到达的部分成交：按到达顺序逐笔入账，累计口径与顺序无关（求和）；
+  但 FIFO 分配顺序以 SELL fill 入账顺序为准，lot 顺序固定（7.3），保证可重放。
+- 终态事实先于最后一笔 fill 到达：先冻结释放动作，等 fill 补齐或对账确认
+  filled_qty 与终态一致后再释放 rem；不得先释放后入账（reserved 会变负或 avail 虚增）。
+- 推断（inferred）不是 fill：不入现金/持仓/quota 真实累计；
+  真实 fill 到达时同事务冲销推断（见 INFERRED_FILL_REVERSAL_MODEL_V1），现金只按真实 fill 记一次。
+
+## 6. version_quota：来源、释放、恢复与四版总限额
+
+### 6.1 来源与变更
+
+- 额度来源只能是审批过的 journal 事件（如 QUOTA_SET，含 approver/reason/币种/限额），
+  禁止代码常量静默生效、禁止 executor 自行扩额。初始 `used=0` 仅当该 version
+  无预留、无 lot 时成立。
+- 当前拟定模拟额度（待审计确认，**非 DDL 常量**，不得写死进代码）：
+  v36 / v361 / v362 各 20,000 USD（2,000,000 分），v37a 18,000 USD（1,800,000 分），
+  合计 78,000 USD（7,800,000 分）。
+- 限额上调：journal 事件 + 审批，同事务更新 limit/epoch/lsn。
+  限额下调：仅当新 limit >= 当前 used 时允许（DDL CHECK 兜底），否则拒绝，
+  不得靠强制释放预留凑下调。币种各自独立行，不做汇率折算（U-8）。
+
+### 6.2 占用与释放（与 I-5 勾稽）
+
+| 动作 | used 变化 |
+|---|---|
+| BUY 预留 | `+= R` |
+| BUY 成交（部分/全部） | 不变（预留剩余转 lot 成本，总和守恒） |
+| BUY 终态释放余量 rel（CONSUMED/RELEASED） | `-= rel` |
+| SELL 预留 / 撤单释放股数 | 不变 |
+| SELL 成交 | `-= Σ FIFO 分配 cost_cents` |
+| UNKNOWN 冻结/解冻 | 不变 |
+| 冲正（第 8 节） | 按冲正方向反向调整，且与 adjustment 同事务 |
+
+### 6.3 四 executor 账户总限额
+
+四版共享同一 `account_balance` 现金行与同一 `position_balance` 持仓行，
+version 只是归属与子限额，不是独立账户。BUY 预留必须同时满足三式：
+
+```
+R <= avail_cash
+quota[version].used + R <= quota[version].limit
+Σ四版 used + R <= 账户总限额        (拟定 7,800,000 分 USD, 见 6.1)
+```
+
+任一不满足即拒绝预留（不排队、不借用其他 version 额度、不透支 avail）。
+并发竞争靠 `BEGIN IMMEDIATE` 串行化 + epoch/lsn CAS，后到者重读重判。
+账户总限额目前无专表存放，靠审批 journal 事件锚定配置（U-7）；
+在专表/锚定方案审计通过前，总限额校验视为 UNPROVEN。
+
+### 6.4 恢复
+
+重启后按 I-5 重算每版 `used' = Σ BUY rem_c + Σ lot.cost_open` 与库中 used 比对；
+一致才允许进入后续对账；不一致则账户 BLOCKED、冻结新风险，
+禁止自动改 used 凑平（差异即证据，须人工凭 journal 重放定位）。
+
+## 7. 手续费、Decimal 精度与舍入
+
+### 7.1 价格与金额
+
+- 价格字符串须匹配 `^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$` 且 `>0`（事务层校验；
+  全集 DDL 的 GLOB 只查字符集与单点号，不足以保证 4dp，U-2）。
+- `amount_i` 以券商回报的整数分为权威；本地校验值
+  `quantize(qty_i * Decimal(price_i) * 100, 1 分, ROUND_HALF_UP)` 仅作比对，
+  差 1 分也隔离待查（券商舍入模式未核实，U-6），禁止自动改账凑平。
+- `fee_i` 以券商回报整数分为权威；若券商手续费为亚分精度（非整数分），
+  整数分账本无法无损表示，整笔隔离，禁止静默四舍五入（U-6）。
+
+### 7.2 部分成交累计
+
+每笔 fill 独立记录自己的 `amount_i/fee_i`，累计一律求和：
+`filled_cents = Σ(amount_i+fee_i)`（BUY），`filled_qty = Σ q_i`（SELL）。
+禁止用累计均价反推总额、禁止最后一笔做差额找平（plug），
+否则与券商逐笔回报脱钩且不可重放。
+
+### 7.3 FIFO 分配舍入（确定性）
+
+SELL fill 按 `lot.created_lsn, lot_id` 升序取本 version、同 symbol、`qty_open>0` 的 lot：
+
+```
+对每个 lot 分配 a 股 (a = min(rem_q_fill, lot.qty_open)):
+  cost_alloc = (a == lot.qty_open) ? lot.cost_open
+               : floor(lot.cost_open * a / lot.qty_open)
+  proceeds_alloc / commission_alloc: 非末笔 floor(amount_i * a / q_i) / floor(fee_i * a / q_i),
+               末笔取余量 amount_i - Σ已分配 / fee_i - Σ已分配
+  realized_alloc = proceeds_alloc - cost_alloc - commission_alloc
+  lot.qty_open -= a; lot.cost_open -= cost_alloc
+校验: Σa = q_i; Σproceeds = amount_i; Σcommission = fee_i;
+      Σrealized = amount_i - Σcost - fee_i
+```
+
+例：lot 成本 100 分/3 股，卖 1 股分配 cost=floor(100/3)=33，余 67 分/2 股；
+再卖 1 股 cost=floor(67/2)=33，余 34 分/1 股；清仓取尽 34。Σcost=100，分毫不差。
+
+## 8. 冲正（reversal / adjustment）
+
+原则：fills/fifo/link/adjustment 不可 UPDATE/DELETE（触发器）；
+冲正只追加 `ledger_adjustment(kind=REVERSAL)` + 反向余额变更 + journal，同事务；
+幂等键 `UNIQUE(account,kind,ref_type,ref_id,idempotency_key)` 防重复冲正；
+须 approver + reason。MANUAL 调整同理，且不得用于掩盖对账差异（差异先隔离）。
+
+| 冲正对象 | 反向公式（与原入账严格镜像） | 备注 |
+|---|---|---|
+| BUY fill 作废 | `cash += amount+fee`；对应 lot `qty_open/cost_open` 扣减至与作废量一致；`used -= 作废成本`；预留已终态则不复活，差额走 adjustment | lot 已被卖出部分无法简单扣减，先冻结人工裁决 |
+| SELL fill 作废 | `cash -= (amount-fee)`；`qty += q`；lot 按原 FIFO 分配恢复 `qty_open/cost_open`；`used += Σ原分配 cost` | 恢复后 lot 再卖会撞 fifo 总量触发器（U-5） |
+| 推断冲销 | 不动现金/持仓/quota（推断从未入真实累计） | 见推断模型文档 |
+| 手工调整 | `amount_cents/qty` 带符号，方向在 reason 中明示，余额同事务变更 | 须双人审批口径待定（U-10） |
+
+U-5 是硬缺口：fifo 不可变 + 总量触发器按历史分配求和，
+SELL 冲正恢复的 lot 再次卖出必然超 cap 被拒。在 V1.4 给出
+“冲正分配抵销”设计并审计前，SELL fill 冲正后该 lot 冻结、不得再卖。
+
+## 9. 事务原子性与崩溃恢复
+
+### 9.1 同事务清单（全有或全无）
+
+每一账本事件单事务（`BEGIN IMMEDIATE`）内完成，任一步失败整事务回滚：
+
+1. fence 校验：epoch/holder/boot 与 `fence`、`executor_claim` 一致，旧 epoch 拒绝；
+2. journal 插入（取得 lsn，幂等键冲突按第 5 节读回比对）；
+3. 业务行变更：fill + link + 预留状态/累计 + 余额（cash/reserved 或 qty/reserved_qty）
+   + quota.used + lot/FIFO（按事件类型取舍，见 3/4 节表）；
+4. `account_current` lsn/head_hash/epoch 更新；
+5. outbox 插入 `UNIQUE(lsn,kind,recipient)`，投递在事务外 at-least-once，
+   消费端按 `(lsn,kind,recipient)` 幂等。
+
+禁止拆事务：如先入 fill 后补预留、先释放后写 journal、先改余额后写 outbox。
+
+### 9.2 崩溃点矩阵
+
+| 崩溃点 | 恢复口径 |
+|---|---|
+| 事务提交前 | WAL 回滚，视为未发生；重放 inbox 原文重新处理（幂等键防重） |
+| 预留已提交、未发送 | intent 非终态且无发送标记：凭 client_order_id 向券商查无此单后，才可释放预留；查不到确切结论按 UNKNOWN 冻结 |
+| SENDING 已落盘、回执未到 | UNKNOWN 冻结（3.3），禁止重发；对账确认已受理/已拒绝/无此单后分别走成交、释放或人工裁决 |
+| fill 事务已提交、outbox 未投递 | 重启补投 outbox；重复投递由消费端幂等吸收；账本不重记 |
+| 终态释放事务已提交、通知未发 | 同上补投；预留终态不可复活，重复终态事实幂等忽略 |
+| 重启接管 | BOOT_LOCKED 起步，epoch 递增 fencing 旧 holder；先做 I-2/I-3/I-5 勾稽与 UNKNOWN 清单对账，全部通过才谈 RECOVERY_CLEAN；RECOVERY_CLEAN 不等于可交易，安全门仍 BLOCKED |
+
+对账数据源（订单/成交/持仓/资金快照）的分页完整性、水位语义、字段口径
+均未核实（Longbridge UNVERIFIED），对账结论在核实前一律 UNPROVEN。
+
+## 10. 未解决 / UNPROVEN（全部 fail-closed，测试 NOT RUN）
+
+- U-1 市价/无 limit BUY 的有界预留额、手续费预留量：券商费率表未核实，禁估算发单。
+- U-2 DDL 未强制项：CONSUMED 等式、BUY/SELL 跨字段互斥余项、价格 4dp 格式、
+  quota 币种大写——仅事务层设计校验，未实测。
+- U-3 balance/quota/lot 的 epoch 与 fence 一致性无触发器，靠事务 CAS，未实测。
+- U-4 position 账户级总量 vs version lot 归属（防跨 version 卖出）无 DDL 约束，未实测。
+- U-5 SELL 冲正恢复 lot 与 fifo 总量触发器冲突，须 V1.4 设计裁决（见第 8 节）。
+- U-6 手续费亚分精度、券商 amount 舍入模式、fee>amount 负净入账口径未核实。
+- U-7 账户总限额无专表，四版 SUM 上限靠 journal 锚定配置，未实测。
+- U-8 期初持仓/外部转入无 lot 来源、lot 无币种字段、多币种/汇率口径未定。
+- U-9 intent 无 CANCEL_PENDING 状态，撤单未确认按 UNKNOWN 处理为设计约定，未实测。
+- U-10 MANUAL adjustment 审批口径（双人/限额）未定；直写 DB 绕过靠权限与锚检测，UNPROVEN。
+- 全部公式、状态机、触发器、恢复路径均未运行验证：`测试 NOT RUN`，
+  不得据本文解除安全门、启动 executor、模拟盘或实盘。
+
+`ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED`
+
+===== ANCHOR_RECOVERY_STATE_MACHINE_V1_3.md =====
+# Anchor Recovery State Machine V1.3（设计文档）
+
+状态：ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试：NOT RUN
+
+本文只定义 global/account 双锚的序号、epoch_vector_hash 规范化计算、账户集合变更与半成功恢复状态机。不写代码、不建库、不改现有系统、不连券商、不选型锚存储。承接 `GLOBAL_AND_ACCOUNT_ANCHOR_PROTOCOL_V1_2.md` 的双锚顺序（global 先行、account 随后）与单锚定协调者串行化；本文补齐恢复细节。文中“必须/禁止”是未来实现与审计的验收条件，不表示已经实现或通过。
+
+核心禁令先行：**global 锚成功不等于账户锚完成，更不等于可以开放新风险。** 新风险开放条件是第 9 节的合取条件，任一不满足即 BLOCKED。
+
+## 1. 序号与水位定义
+
+| 名称 | 范围 | 单调性 | 含义 |
+|---|---|---|---|
+| `global_anchor_seq` | 全库一条序列 | 严格递增，每次成功 global CAS 加 1 | 第几次 global 锚定；与账户序号不可比较、不可混用 |
+| `account_anchor_seq` | 每账户一条独立序列 | 该账户内严格递增，每次成功 account CAS 加 1 | 该账户第几次锚定；不同账户的 seq 数值无可比性 |
+| `anchored_global_lsn` | 全局 journal LSN | 不减 | 已被 global 锚覆盖的最高全局 LSN |
+| `anchored_account_lsn` | 全局 journal LSN 坐标 | 该账户内不减 | 该账户链已锚定的水位：账户在该 LSN 处的 head hash 已锚定；该 LSN 是全局坐标，不是账户内计数 |
+| `epoch` | 每账户一条 | 不减，接管/停用/恢复时递增 | fence 世代；旧 epoch 的写入与锚定请求一律拒绝 |
+| `account_set_version` | 全库一条序列 | 账户集合每次变更加 1 | 账户集合（新增/停用/恢复）的版本 |
+
+约束：
+
+1. account 锚记录必须绑定其所依据的 `global_anchor_seq`，且 `anchored_account_lsn ≤ 该 global 锚的 anchored_global_lsn`。账户水位超前于其绑定的 global 水位，判定 DIVERGED。
+2. 序号只增不减，旧 LSN 永不覆盖新水位；CAS 期望值必须是外部锚的当前 seq 与当前 hash 二者，缺一不可（只比 seq 不比 hash 时，同 seq 异内容无法检出）。
+3. 账户无任何 journal 事件时，其锚定水位为创世值：`anchored_account_lsn = 0`、head hash 为协议定义的创世常量。创世常量必须在实现前以书面形式定版并纳入审计；未定版前不得各自实现。
+4. 墙钟时间只作审计记录，不参与单调性、排序或恢复判定。
+
+## 2. epoch_vector_hash 规范化计算
+
+epoch_vector 是某一 `account_set_version` 下全部账户的 fence 与锚定状态快照，global 锚以其哈希绑定“锚定时刻的账户集合与各账户 epoch”。任一账户新增、停用、恢复、epoch 递增，vector 必须改变，哈希随之改变；反之，vector 内容不变时哈希必须逐字节可复现。
+
+### 2.1 Vector 内容
+
+vector 包含账户注册表中的每一行，包括 `__UNKNOWN__` 哨兵行（哨兵不可交易，但其存在性必须被绑定，防止删除哨兵行掩盖未知账户隔离记录）。每行字段固定为：
+
+`account_id`、`status`（`ACTIVE`/`DISABLED`/`UNKNOWN_SENTINEL`）、`epoch`（哨兵无 fence 时记规范化空标记，见 2.2）、`account_anchor_seq`、`anchored_account_lsn`、`account_head_hash`。
+
+字段集合一经定版不得增删；增删字段等于更换哈希算法版本，必须升协议版本并规定旧锚的验证方式。
+
+### 2.2 规范化编码
+
+1. 行排序：按 `account_id` 的 UTF-8 字节序升序。禁止 locale 排序、禁止大小写折叠、禁止自然数排序。
+2. 字段编码：每字段以“十进制字节长度 + 冒号 + 原始字节”形式编码（长度前缀），禁止用分隔符拼接后依赖字段内不含分隔符的假设。整数先转为无前导零的十进制 ASCII（零记为单个 `0`）再按字符串字段编码；hash 以小写十六进制字符串编码；空 epoch 编码为长度 0 的空字段，不得用 `0` 或 `null` 字符串冒充（`0` 是合法 epoch）。
+3. 整体编码：域分隔标签（协议名与版本）+ `account_set_version` + 行数 + 各行编码，全部长度前缀化后拼接。
+4. 哈希：对整体编码的 UTF-8 字节取 SHA-256，输出小写十六进制 64 字符，与现有 schema `length(epoch_vector_hash)=64` 一致。
+5. `account_id` 字符集必须在建户时限制为可无歧义编码的集合（具体字符集待拍板并写入审计）；含控制字符、首尾空白、Unicode 规范化不稳定的 ID 必须拒绝建户，防止同名异码或异名同码。
+
+验证方必须能仅凭注册表、fence、account_anchor_state 三处数据独立重算 epoch_vector_hash 并与 global 锚比对；重算不一致即 DIVERGED，禁止以“本地存的哈希为准”跳过重算。
+
+### 2.3 与 account_set_hash 的关系
+
+现有 schema 同时有 `account_set_version.set_hash` 与 `global_anchor_state.epoch_vector_hash`。协议分工：`set_hash` 只绑定账户集合本身（account_id + status + set_version）；`epoch_vector_hash` 在此之上再绑定 epoch 与各账户锚定水位。两者规范化规则相同、域分隔标签不同，禁止互相替代或共用同一哈希值充数。`set_hash` 的字段清单若与本文不一致，以未来定版文档为准并升版本，本文不改 schema。
+
+## 3. 账户集合变更：新增、停用、恢复
+
+账户集合变更是 journal 事件，必须先本地提交、再完成双锚，之后才生效于新风险判定。变更期间全局处于 ANCHOR_PARTIAL 语义（见第 7 节），全部账户禁新风险——因为 global vector 已变而外部锚仍是旧 vector，此时任何账户的新风险都建立在未锚定的集合之上。
+
+### 3.1 新增账户
+
+单本地事务内完成：注册表插入 `ACTIVE` 行、fence 初始 epoch、account_current 置 `BOOT_LOCKED`、account_anchor_state 置创世水位、`account_set_version` 加 1 并重算 `set_hash`、journal 写入建户事件。事务提交后按第 5 节顺序完成 global 锚与该账户锚；双锚完成且恢复状态机判定干净前，该账户保持 `BOOT_LOCKED`，禁止建 intent。`account_id` 一经使用永不回收给另一个券商账户；同一券商账户重新启用走 3.3 恢复，不得新建 ID 绕过历史。
+
+### 3.2 停用账户
+
+单本地事务内完成：status 置 `DISABLED` 并记 `disabled_lsn`、fence epoch 递增（使旧持有者立即失主）、`account_set_version` 加 1、journal 写入停用事件。停用后：禁止新 intent；已有 UNKNOWN intent、未平 lot、未分配 fill 不得删除或假装结清，继续走对账与冲正流程；该账户行永久保留在 vector 中，账户锚继续跟随其尾部事件推进。停用不等于销户删除，注册表行禁止 DELETE（现有触发器已覆盖）。
+
+### 3.3 恢复（重新启用）账户
+
+前置条件：该账户无未消解的 UNKNOWN、无 DIVERGED、锚状态为 ANCHORED、对账干净。单本地事务内完成：status 置 `ACTIVE`、fence epoch 再次递增（禁止复用停用前 epoch）、`account_set_version` 加 1、journal 写入恢复事件。现有 schema 的 CHECK 要求 `ACTIVE` 时 `disabled_lsn` 必须为空，恢复将清空该列；停用历史的权威记录因此只能是 journal，禁止把 `disabled_lsn` 当历史依据，此为 schema 已知限制，须在审计中明示。双锚完成且经 `BOOT_LOCKED → RECOVERING → RECOVERY_CLEAN` 恢复判定后才可开放新风险；`RECOVERY_CLEAN` 不等于 NORMAL 自动交易授权。
+
+### 3.4 变更与在途锚定的互斥
+
+锚定操作进行中（第 5 节任一阶段）禁止账户集合变更与 epoch 递增，因为它们会改变 vector，使在途 global 锚目标失效。紧急情况下必须先 fence 停机时，epoch 递增照常执行，但同时把在途锚定操作标记为被取代并进入第 7 节恢复：先读回外部锚消解在途 CAS 的未知结果，再以新 vector 发起新锚定；旧目标永不覆盖、永不假装完成。
+
+## 4. 状态定义
+
+锚状态（与现有 schema 枚举一致）：`ANCHORED`、`ANCHOR_PARTIAL`、`ANCHOR_UNKNOWN`、`UNAVAILABLE`、`DIVERGED`。global 与每账户各有一份状态；全局有效状态取最严者：任一账户 `DIVERGED` 则全局 DIVERGED，任一 `ANCHOR_UNKNOWN` 则全局禁新风险，依此类推。
+
+锚定操作阶段（恢复判定用，须持久化，见第 7 节缺口）：
+
+1. `LOCAL_COMMITTED`：本地事务已提交，锚定目标已持久化，尚未发出 global CAS。
+2. `GLOBAL_CAS_IN_FLIGHT`：global CAS 已发出或可能已发出，结果未确认。
+3. `GLOBAL_ANCHORED_ACCOUNT_PENDING`：global CAS 已确认成功，尚有账户 CAS 未完成。
+4. `ACCOUNT_CAS_IN_FLIGHT`：某账户 CAS 已发出或可能已发出，结果未确认。
+5. `COMPLETE`：global 与 vector 内全部账户 CAS 均确认成功，本地锚状态已同事务落账。
+
+## 5. 正常锚定顺序
+
+单锚定协调者串行执行，禁止并行 CAS 同一锚，禁止多协调者各锚一半：
+
+1. 本地业务事务提交（synchronous=FULL 的设计要求不变），得到目标 global LSN、global head hash、各账户水位与 head hash、epoch_vector_hash、account_set_version。
+2. 持久化锚定操作记录：operation_id（幂等键）、目标 seq（期望旧 seq 与新 seq）、目标 LSN/hash/vector、阶段 `LOCAL_COMMITTED`。此步未持久化成功，禁止发出任何外部 CAS——否则崩溃后无人知道在途目标是什么。
+3. 阶段置 `GLOBAL_CAS_IN_FLIGHT` 并持久化后，发出 global CAS（期望外部当前 seq/hash 与操作记录一致）。
+4. global CAS 确认成功后，持久化阶段 `GLOBAL_ANCHORED_ACCOUNT_PENDING` 与已完成账户清单（初始为空），本地 global_anchor_state 置 `ANCHOR_PARTIAL`。注意：此时 global 已成功但账户未完成，全局禁新风险（第 9 节）。
+5. 按 `account_id` 字节序逐账户发出 account CAS；每账户发出前持久化阶段 `ACCOUNT_CAS_IN_FLIGHT` 与当前账户，确认成功后持久化已完成清单。账户顺序固定，保证崩溃恢复时续做位置确定。
+6. 全部账户完成后，单本地事务落账：global 与各账户 anchor_state 置 `ANCHORED` 并写入各自 seq/水位/hash、操作阶段置 `COMPLETE`、journal 写入锚定完成事件。此事务提交后，才允许按第 9 节评估开放新风险。
+
+积压合并：同一 account_set_version、无 epoch 变更的连续本地提交，可合并为一次锚定到最新 LSN；跨 set_version 或跨 epoch 变更禁止合并跳过中间 vector。合并窗口的长度等于未锚定风险窗口，其上限参数（Nmax/Tmax）UNVERIFIED 待拍板；未拍板前按最严口径：存在未锚定尾部即禁依赖该尾部的新风险。
+
+## 6. 故障与恢复矩阵
+
+恢复总原则：重启先 `BOOT_LOCKED`；以外部锚为已锚定事实的权威、以本地持久化操作记录为在途目标的权威；先读回消解未知，再决定续做或隔离；永不回退外部锚，永不以本地状态覆盖外部较新水位。
+
+| 情形 | 判定方法 | 恢复动作 |
+|---|---|---|
+| global 成功、account 失败（明确失败，如 CAS 冲突且读回确认未写入） | 外部 global = 目标，外部 account = 旧值 | 状态保持 ANCHOR_PARTIAL；按已完成清单续做未完成账户 CAS，目标内容不变；续做完成前全部账户禁新风险。失败原因为同 seq 异 hash 时不是“失败”而是 DIVERGED，见下行 |
+| global 失败、account 未提交 | 外部 global = 期望旧值，account CAS 尚未发出（顺序保证） | 这是顺序设计的正常半途：本地数据已提交但未锚定，禁新风险；以同一操作记录重试 global CAS，成功后继续账户阶段。禁止跳过 global 先锚账户补救 |
+| global CAS 结果未知（超时/断连/进程崩溃于发出后） | 读回外部 global：等于目标 = 已成功；等于期望旧值 = 未生效；其他值 = DIVERGED | 已成功则进账户阶段；未生效则以同一 operation_id、同一目标重试（CAS 期望旧 seq/hash 保证重复发出不产生双写，前提是锚存储 CAS 原子性成立，该前提 UNVERIFIED）；读回不可得时状态 ANCHOR_UNKNOWN，禁新风险，禁止换新目标重试，禁止假设失败 |
+| account CAS 结果未知 | 逐账户读回，判定同上 | 同上；已完成清单以读回结果修正，禁止凭本地清单假设某账户已锚 |
+| 外部锚水位高于本地目标（seq 或 LSN 更大且内容不同） | 读回比对 | 整库回滚、尾截断或双协调者嫌疑：DIVERGED，全部 BLOCKED 人工处理；禁止把本地 LSN 追赶式改写、禁止覆盖外部 |
+| 同 seq 异 hash / 同 LSN 异 head | 读回比对 | DIVERGED，BLOCKED；禁止选一、禁止重锚覆盖 |
+| 外部锚低于期望旧值 | 读回比对 | 锚回滚嫌疑：DIVERGED，BLOCKED；锚回滚的防护能力 UNPROVEN，不得声称已防 |
+| 锚不可用（连接失败且能证明请求未发出） | 客户端错误分类 | 状态 UNAVAILABLE；保留查询与对账，停新风险；操作记录排队不丢弃、不合并跨 vector；恢复后按原顺序续做。积压超限仍保持 BLOCKED，禁止因积压丢弃锚定或放行交易 |
+| 锚不可用但不能证明请求未发出 | 无法区分 | 按 CAS 结果未知处理（ANCHOR_UNKNOWN），禁止按“未发出”乐观重试新目标 |
+| 本地已提交、锚定操作记录未持久化即崩溃 | 重启发现本地 head 超前于外部锚且无操作记录 | 未锚定尾部：验 hash 链连续性与 epoch_vector 重算一致后，新建操作记录补锚；验链失败 DIVERGED。补锚前禁新风险 |
+| global 已成功、本地落账前崩溃 | 外部 global = 目标，本地 anchor_state 仍旧 | 以外部为准补记本地状态并续做账户阶段；禁止回退外部、禁止重发 global CAS 制造新 seq |
+| 账户阶段中途崩溃 | 操作记录已完成清单 + 逐账户读回 | 从第一个未确认账户续做；已确认账户不重发 CAS（重发同内容须被识别为幂等，异内容冲突隔离） |
+| 重复锚定请求（同 operation_id 同目标） | 操作记录比对 | 幂等返回既有进度，不产生新 seq |
+| 乱序请求（旧 LSN 后到） | 目标 LSN ≤ 已锚水位 | 拒绝，不覆盖；内容与已锚一致视为重复幂等，内容不同 DIVERGED |
+
+## 7. ANCHOR_PARTIAL 的持久化与恢复
+
+`ANCHOR_PARTIAL` 不是内存标志，必须是崩溃后可恢复的持久状态。要求：
+
+1. 进入 partial 的同一本地事务写入：阶段、operation_id、目标 global seq/LSN/hash/vector/set_version、已完成账户清单、未完成账户清单。只写一个状态枚举而无目标内容，恢复时无法知道要续做什么——现有 schema 的 `global_anchor_state`/`account_anchor_state` 只有当前水位与状态枚举，无操作记录表，此为缺口；在操作记录持久化模型设计并审计通过前，不得声称 ANCHOR_PARTIAL 可靠恢复。
+2. partial 期间：全部账户禁新风险（不只是未完成账户，因为 global 水位已前移，未完成账户的链完整性尚未被外部绑定）；允许查询、对账、续做锚定、以及不依赖锚定水位的风控平仓类动作须另行授权，本文不授权。
+3. 重启恢复：读操作记录 → 读外部 global 与各账户锚 → 按第 6 节矩阵判定 → 续做或 DIVERGED。恢复过程本身被再次崩溃打断时，凭同一操作记录再次恢复，进度单调不回退。
+4. partial 只能由“全部账户完成并落账”退出到 ANCHORED，或由判定不一致退出到 DIVERGED；禁止超时自动退出、禁止人工改状态枚举退出、禁止删除操作记录退出。人工介入必须以 journal 事件记录理由与证据，且只能选择续做或隔离，不能选择“视为完成”。
+5. partial 持续时间与积压量必须可观测告警；告警阈值参数 UNVERIFIED 待拍板，阈值未定不等于可以无限期 partial 后自动放行。
+
+## 8. 验证顺序（开放新风险前）
+
+1. 读外部 global 锚，验 global hash 链自创世至 anchored_global_lsn 连续、head 与锚一致。
+2. 重算 epoch_vector_hash 与 set_hash，与 global 锚及本地记录三方比对。
+3. 逐账户验账户链至 anchored_account_lsn、head 与账户锚一致、账户锚绑定的 global_anchor_seq 与当前 global 锚一致（或为已被更新 global 锚合法取代且水位不回退，取代规则须在实现前定版）。
+4. 验 checkpoint 签名（如启用；密钥托管 UNVERIFIED）。
+5. 本地 anchor_state 与外部锚比对：本地落后于外部按第 6 节补记；本地超前于外部即未锚定尾部，禁新风险；任一不一致 DIVERGED 或 ANCHOR_UNKNOWN，禁止带病开放。
+
+单账户锚不证明全局完整；global 锚不证明各账户链完整。两者必须都验。
+
+## 9. 新风险开放条件（合取）
+
+以下全部成立才允许评估开放新风险，缺一即 BLOCKED：
+
+1. global 状态 ANCHORED 且无在途锚定操作；
+2. 当前 account_set_version 下全部 ACTIVE 账户状态 ANCHORED，且其账户锚绑定的 global_anchor_seq 与当前 global 锚一致；
+3. epoch_vector_hash 重算一致；
+4. 无 ANCHOR_PARTIAL / ANCHOR_UNKNOWN / UNAVAILABLE / DIVERGED 残留；
+5. 本地 head 与已锚水位关系符合第 5 节积压口径；
+6. 账户恢复状态机判定干净，且另有明确的人工授权（锚定完成本身不构成交易授权，安全门保持 BLOCKED 直至另行解除）。
+
+再次强调：global CAS 成功只满足条件 1 的一部分。把“global 已锚”汇报为“锚定完成”或据此开放交易，属于协议违规。
+
+## 10. UNVERIFIED / UNPROVEN
+
+UNVERIFIED：锚存储选型与托管、CAS 原子性与读回一致性（强一致还是最终一致）、锚客户端错误分类能否证明“请求未发出”、Nmax/Tmax 与告警阈值、checkpoint 密钥托管、account_id 字符集定版、创世常量定版。
+
+UNPROVEN：锚与 DB 同毁、锚自身回滚、私钥泄露后重签、未锚定窗口内的尾截断在补锚前的可检测性、直写 DB 改水位后靠锚检出的时效。
+
+## 11. 测试要求（全部 NOT RUN）
+
+未来实现后至少实跑并留原始输出：global 成功后逐账户注入失败与崩溃、global CAS 发出后断连的读回消解、account CAS 未知、锚不可用排队与恢复、partial 中途多次崩溃续做、账户新增/停用/恢复的 vector 变化与重算、epoch 递增与在途锚定互斥、同 seq 异 hash、外部水位超前/回退、乱序与重复请求、global 成功但账户未完成时新风险被拒。以上均未运行，不得以设计文档代替测试结论。
+
+最终状态：ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED。测试 NOT RUN。
+
+===== ANCHOR_UPDATE_PROTOCOL_V1.md =====
+# Anchor Update Protocol V1.1（修G-6）
+原条款 INTEGRITY G-6/G-8/G-10。旧:锚CAS只增未定义与SQLite提交顺序。 新:下述协议。
+## 顺序（约束E）
+1 本地事务COMMIT(synchronous=FULL)得(lsn,account_head,epoch)。2 读anchor_state与外部锚比对:外部<本地待锚定。3 外部锚CAS(期望旧seq→新seq,lsn/head/epoch单调,只增,同lsn异hash=冲突BLOCKED)。4 锚成功后本地事务写anchor_state+checkpoint引用。5 才开放依赖该水位的新风险。
+## 崩溃窗口
+COMMIT后锚前崩溃:重启本地head>外部锚=未锚定尾部,验链连续后补锚,补锚前禁新风险;锚成功本地未记:外部>anchor_state,以外部为准补记,禁回退锚;锚结果未知:查外部seq消解,未知期间禁新风险(约束E),禁假设失败重写异hash。
+## 不一致
+外部lsn>本地head(整库回滚/尾截断)=BLOCKED人工;同lsn异head/epoch回退=BLOCKED;锚不可达=停新风险保留查询。锚存储选型/托管UNVERIFIED;锚与DB同毁/锚回滚UNPROVEN(G-12)。
+测试NOT RUN。
+
+## V1.2修订
+V1.2双锚协议取代单锚:global先行account随后,anchor_seq双序列,CAS/乱序/重复/未知/不可用见GLOBAL协议,不一致禁新风险。
+
+===== ARCHITECTURE_CONFLICT_AUDIT_V1_2.md =====
+# Conflict Audit V1.2 (问题8/6)
+逐文件核对DECISIONS/Journal/Fencing/Takeover/Identity/Hash/Anchor/Inferred/Schema/P0/UNVERIFIED。唯一权威:总裁决ARCHITECTURE_DECISIONS_V1为入口,专项冲突以专项最新V1.2文件为准并回写总裁决摘要;R01-R06仅输入。
+冲突修复:1 event_id旧I-4(LSN派生)删除,只保留V1.1公式SHA256(domain|idempotency_key|payload_hash)唯一正式定义。2 idempotency_key作用域=(account_id,event_type)复合唯一,原全局UNIQUE会误阻不同账户合法同键,改UNIQUE(account_id,event_type,idempotency_key);event_id全局唯一(哈希含account域);intent_id全局PK;client_order_id UNIQUE(account_id,client_order_id)原全局唯一放宽。3 同键同内容幂等返回原lsn,同键异内容写conflict_evidence表隔离冻结。4 anchor_seq双序列见GLOBAL协议,旧单seq作废。5 inferred_reversal UNIQUE去lsn。6 outbox唯一加recipient。P0矩阵同步新条款映射,状态仍DESIGN_ONLY_NOT_RUN不CLOSED不PASS。Longbridge UNVERIFIED不变。未解决:参数/托管/选型待拍板。
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== ARCHITECTURE_DECISIONS_V1.md =====
+# ABCDE V2 Unified Architecture Decisions V1
+日期2026-12-27。依据 AUDIT_PHASE2.md（38 P0，六组件NOT PASS）。本文件为唯一裁决入口，冲突时以本文件+专项规格为准，R01-R06研究文档仅为输入。
+状态：ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED。全部测试NOT RUN，设计完成≠代码修复≠审计通过。
+
+## 六项裁决（摘要，条款见专项）
+D1 Fencing：唯一权威=协调者独占SQLite库内`fence_epoch`单调计数+事务内条件写；粒度账户级写主+executor级claim子代际；放弃flock作权威（仅启动互斥提示，不作正确性依据），租约仅决定何时允许接管尝试。见FENCING_AUTHORITY_SPEC_V1 F-1..F-14。
+D2 Journal：唯一权威=SQLite事务journal（WAL模式仅SQLite内部机制，非独立文件WAL）；独立append-only WAL否决。见EVENT_JOURNAL_AUTHORITY_SPEC_V1 J-1..J-16。
+D3 Identity：intent先落盘生成确定性intent_id/client_order_id，重启复用；Longbridge幂等UNVERIFIED，不假设。见IDENTITY_IDEMPOTENCY_SPEC_V1 I-1..I-14。
+D4 Provenance：三级BROKER_FACT/INFERRED/INTERNAL，通道盖章，INFERRED不入真实累计、可冲销。见PROVENANCE_ACCOUNTING_SPEC_V1 P-1..P-12。
+D5 Integrity：LSN+hash链+外部单调锚+独立签名checkpoint；无法检测项明示UNPROVEN。见INTEGRITY_EXTERNAL_ANCHOR_SPEC_V1 G-1..G-14。
+D6 Recovery：统一状态机，UNKNOWN冻结禁重发，RECOVERY_CLEAN≠NORMAL。见RECOVERY_STATE_MACHINE_SPEC_V1 S-1..S-16。
+
+## 取舍依据
+SQLite胜独立WAL：单机四executor规模下事务原子性（fence+intent+inbox+outbox同事务）不可替代；独立WAL需自研torn/代际/索引一致性，正是R03 D05/R04缺陷源。flock胜负：flock无法围住暂停恢复旧进程（锁随fd存活但接管走不通R06-01），epoch条件写可永久拒绝旧写者。
+账户级fence胜executor级独立epoch：四版共账户，资金/持仓权威在账户；executor级仅claim代际防同版双发。
+
+## 术语（全套统一）
+epoch=账户写主代际；claim_gen=executor发单代际；LSN=journal全局单调序号；fact_class∈{BROKER_FACT,INFERRED,INTERNAL}；UNKNOWN=结果未知冻结态；anchor=库外单调高水位；checkpoint=签名链头快照。
+互引：P0_CLOSURE_MATRIX_V1.csv逐项映射；CROSS_COMPONENT_CONFLICTS_V1.md；UNVERIFIED_ASSUMPTIONS_V1.md。
+
+## V1.1 Critical Review
+8项修复+约束A-H见ARCHITECTURE_REVIEW_FINDINGS_V1_1.md及6新文件。禁称跨系统原子/exactly-once(未验幂等)。设计整改≠P0关闭,NOT RUN。状态六行不变:ARCHITECTURE_DESIGN_ONLY/IMPLEMENTATION_NOT_AUTHORIZED/BROKER_CONNECTION_NOT_AUTHORIZED/PAPER_TRADING_NOT_AUTHORIZED/LIVE_TRADING_NOT_AUTHORIZED/SAFETY_GATE_BLOCKED。
+
+## V1.2修订
+V1.2:新增GLOBAL_AND_ACCOUNT_ANCHOR/NETWORK_SEND_AUTHORITY/ACCOUNT_LEDGER/INFERRED_SNAPSHOT/DATABASE_CONSTRAINT_AUDIT/ARCHITECTURE_CONFLICT_AUDIT六文件为专项权威;event_id唯一公式,idempotency作用域账户级,anchor双序列。38P0未关闭NOT RUN。
+
+===== ARCHITECTURE_REVIEW_FINDINGS_V1_1.md =====
+# Architecture Review Findings V1.1
+状态 ARCHITECTURE_DESIGN_ONLY/IMPLEMENTATION_NOT_AUTHORIZED/BROKER_CONNECTION_NOT_AUTHORIZED/PAPER_TRADING_NOT_AUTHORIZED/LIVE_TRADING_NOT_AUTHORIZED/SAFETY_GATE_BLOCKED。测试NOT RUN,P0未关闭(设计整改≠关闭),38P0映射保留P0_CLOSURE_MATRIX_V1.csv。
+|#|原文件条款|旧设计|新设计|性质|
+|1|IDENTITY I-3|client_order_id派生含version与'版本号不入派生'矛盾表述|派生=SHA256(account_id|intent_id)去version,version仅intent字段;同intent恒同键|已定义;Longbridge语义UNVERIFIED|
+|2|IDENTITY I-4|event_id依赖LSN前置字段,身份耦合提交位置,重试换LSN换id|event_id=SHA256(domain|idempotency_key|payload_hash)提交前确定,LSN仅位置;同键同payload同id|已定义|
+|3|FENCING F-3/F-6/F-7|接管未处理长事务/暂停/busy|FENCING_TAKEOVER_PROTOCOL短事务/busy fail-closed/暂停自锁|已定义;参数UNVERIFIED|
+|4|FENCING F-8|无boot_id跨重启语义|三元组(session,boot,epoch),旧boot租约可尝试接管仍epoch+1|已定义|
+|5|INTEGRITY G-1/G-2|全局LSN与账户链拓扑不明|HASH_CHAIN_TOPOLOGY双链+账户checkpoint|已定义;未锚窗口UNPROVEN|
+|6|JOURNAL J-2|表定义不完整|DATABASE_SCHEMA_V1.sql全表PK/FK/UNIQUE/CHECK/事务|已定义;未建库NOT RUN|
+|7|PROVENANCE P-7/P-8|推断冲销三序概述|INFERRED_FILL_REVERSAL_MODEL多快照/部分/重复/乱序|已定义|
+|8|INTEGRITY G-6|锚与提交顺序无协议|ANCHOR_UPDATE_PROTOCOL崩溃窗口/不一致禁新风险|已定义;锚选型UNVERIFIED|
+## 新增约束A-H落实
+A SENDING发送前持久化(J-3/F-10/S-3修订+schema注释);B 禁称SQLite-券商跨系统原子(DECISIONS);C 未验幂等禁exactly-once(I-11/I-13);D UNKNOWN禁自动失败(S-5);E 锚不一致禁新风险(ANCHOR);F 表约束(schema);G 同trade_id异内容隔离(I-10/P-9);H 推断可追溯撤销不入累计(模型+P-6)。
+## UNVERIFIED/UNPROVEN
+UNVERIFIED:Longbridge幂等/trade_id/分页,锚存储,私钥托管,Nmax/Tmax/TTL/事务上限,exits通道。UNPROVEN:未锚截断,锚DB同毁/锚回滚,私钥泄露,root直写,断电耐久,fence围已发订单。
+
+===== CROSS_COMPONENT_CONFLICTS_V1.md =====
+# Cross-Component Conflicts V1
+1 fencing六定义→F-1..F-6统一epoch+租约，flock降级。2 journal三语义→J-1 SQLite唯一。3 推断三名→P-1统一INFERRED。4 外部锚三需求→G-6合并。5 provenance三字段→P-2通道盖章。6 client_order_id依赖Longbridge UNVERIFIED→I-13阻塞接线。7 exits风险降低vs fail-closed→S-10未拍板不自动卖。8 账户vs executor粒度→F-2。9 checkpoint参数Nmax/Tmax、锚存储、私钥托管、TTL未拍板→UNVERIFIED_ASSUMPTIONS，定前BLOCKED。10 verifier覆盖重复下单→J-3/I-11纳入journal而非verifier单责。
+依赖序：Fencing+Journal→Identity→Provenance→Integrity→Recovery。
+
+===== DATABASE_CONSTRAINT_AUDIT_V1_2.md =====
+# DB Constraint Audit V1.2 (问题7)
+原条款:DATABASE_SCHEMA_V1注释约束多。故障:注释不强制,account_current可与fence/journal分叉,intent claim_gen可与claim不一致,inbox空值,推断外键缺账户归属。旧为何不能防:无触发器/复合FK。
+新约束:见DATABASE_SCHEMA_V1.sql V1.2节实际DDL触发器:journal/fills/inferred_reversal禁UPDATE/DELETE;account_current epoch= fence epoch且lsn<=journal max触发器;intent CLAIMED/SENDING须claim_gen=executor_claim.claim_gen且epoch=fence.epoch;inbox verdict NOT NULL DEFAULT PENDING,processed_lsn非空须verdict!=PENDING,account_id非空(未知账户进quarantine);inferred_reversal复合FK fills+account一致触发器;币种/精度:金额cents整数,价格Decimal字符串正则CHECK,qty>0整数;outbox UNIQUE(lsn,kind,recipient)多消息以recipient区分,同lsn多kind合法。删除策略:权威表禁DELETE,quarantine仅状态流转。索引:journal(account,lsn),intent(state,account),inbox(verdict),fills(intent),inferred(state,intent)。事务清单:接管/预留/claim/SENDING/发送标记/inbox处理/fill入账/冲销/释放/锚记录各单事务含fence+journal。未解决:触发器性能/迁移NOT RUN,root直写UNPROVEN。
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md =====
+# DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3
+
+状态: ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED
+测试: NOT RUN(未建库、未执行 DDL、未跑任何故障测试)。38 P0 不关闭。本文件是静态一致性审计,不是验收结论。
+总体结论: **NOT PASS**。V1.3 在被点名的三处触发器(intent claim / account_current epoch / inferred cap)上确实用了 NOT EXISTS / COALESCE 哨兵写法,单看这三处 WHEN 子句的 NULL 语义基本站得住;但绕过路径不在这三处 WHEN 里面,而在它们覆盖不到的地方:直插/直改到非 CLAIMED/SENDING 状态、无状态机触发器、多张表可 DELETE 后重插重置单调性、跨表求和一致性完全靠应用层、注释声称的约束有多处没有对应 DDL。逐项见下,未严格解决一律标 NOT PASS,不用"部分缓解"冒充通过。
+
+## 0. 审计对象与方法
+
+- 对象: `DATABASE_SCHEMA_V1_3.sql`(349 行,SHA256 `1a9ee3d31465ac170224cbbf4a55cad528f1cca129c6e046513e1c848a760a21`),27 张表、39 个触发器。
+- 方法: 只读静态审查。逐触发器检查 WHEN 子句在 NULL / 无匹配行 / 错账户 / 旧 epoch / 无 claim 下是否触发;逐表检查 INSERT / UPDATE / DELETE 三条路径的约束覆盖;逐条核对注释声称与实际 DDL 是否对应。
+- 依赖的 SQLite 语义(均为设计假设,本轮 NOT RUN 未实测,整改时须以实跑原始输出验证):
+  1. CHECK 表达式求值为 NULL 时视为通过(不拒绝),故可空列上的 CHECK 不构成强制;
+  2. 复合外键任一列为 NULL 时整条 FK 检查被跳过(默认 MATCH SIMPLE);
+  3. UNIQUE 约束允许多行 NULL 并存;
+  4. 触发器 WHEN 求值为 NULL 时不触发;
+  5. 无 STRICT 表、无 typeof 检查时,列亲和性允许把文本存入 INTEGER 列,且 SQLite 类型排序中文本大于整数,`qty>0` 一类 CHECK 对文本值求值为真;REAL 值(如 1.5)也可存入整数列并通过 `>0` 检查;
+  6. `PRAGMA foreign_keys=ON` 是连接级设置,schema 文件首行写了不等于其他连接开启;DDL 本身无法强制后续连接开启 FK。
+
+## 1. 触发器 NULL 绕过逐项
+
+### 1.1 intent claim_gen(`intent_claim_ins` / `intent_claim_upd`,schema 第 266-279 行)
+
+站得住的部分:
+- `state IN ('CLAIMED','SENDING')` 且 claim 无匹配时,`NOT EXISTS(...)` 为真,触发器拒绝;无 claim 行、错账户、错 version、claim_gen 不一致、epoch 与 claim 或 fence 不一致、holder/boot 为 NULL,全部落入"无匹配"被拒绝,不存在 WHEN 求值为 NULL 而静默放行的路径。
+- CLAIMED/SENDING 且 epoch/claim_gen 为 NULL 时,表级 CHECK(`state NOT IN ('CLAIMED','SENDING') OR (epoch IS NOT NULL AND claim_gen IS NOT NULL)`)与触发器各自独立拒绝,不依赖两者执行顺序。
+
+绕过路径(结论: NOT PASS):
+1. **状态跳跃绕过**: 触发器只管 CLAIMED/SENDING。INSERT 直接写 `state='SENT_ACK'/'UNKNOWN'/'PARTIAL'/'FILLED'` 且 epoch/claim_gen 为 NULL,无任何触发器拦截;UPDATE 把 RECORDED 直接改成 SENT_ACK、或把 SENDING 改成 SENT_ACK 时顺手把 epoch/claim_gen 置 NULL,同样放行。全 schema 没有 intent 状态机转移触发器,任意状态到任意状态都合法。
+2. **不绑 holder 身份**: intent 表没有 holder_session/boot_id 列,触发器只验 claim 行存在且 holder 非 NULL,不验"写 intent 的进程就是 holder"。claim_gen/epoch 不是秘密,任何能写库的进程知道这两个数即可冒充 claim 持有者写 CLAIMED/SENDING。holder 为空字符串 `''` 也满足 `IS NOT NULL`。
+3. **claim 行可删可改**: `executor_claim` 无 DELETE 触发器,claim 行可被删除(intent 与 claim 之间没有 FK,删 claim 不受阻);UPDATE 只限制 claim_gen 不回退,holder/boot/epoch/account_id/version 均可改,claim.epoch 本身无单调约束;删除后重插可把 claim_gen 重置到任意值,单调性只在"同一行存活期间"成立。
+4. **账户停用后仍可 claim**: `intent_no_sentinel` 只在 INSERT 时查 registry 为 ACTIVE;账户被 DISABLED 后,存量 intent 的 UPDATE 到 CLAIMED/SENDING 不再查 registry 状态。
+5. **类型绕过**: epoch/claim_gen 无 typeof/STRICT 约束,文本或 REAL 值进入比较的后果未验证(NOT RUN)。
+
+### 1.2 account_current epoch(`account_current_epoch_ins/upd` + `account_current_lsn_mono`,第 257-264 行)
+
+站得住的部分:
+- account_id/epoch 均 NOT NULL,`NOT EXISTS(fence 中同账户同 epoch)` 写法下,无 fence 行、错账户、旧 epoch 写入都被拒绝,WHEN 不会因 NULL 静默失效。lsn 单调触发器两端 NOT NULL,无 NULL 绕过。
+
+绕过路径(结论: NOT PASS):
+1. **可 DELETE**: `account_current` 无 DELETE 触发器,删行后以任意 lsn/head_hash/state 重插(epoch 只要等于当前 fence epoch),lsn 单调性被重置。
+2. **lsn/head_hash 不验真**: 无 FK 指向 journal,无触发器核对 lsn 在 journal 中存在、head_hash 等于该账户 journal 链头。可写入与 journal 完全脱节的"当前状态"。
+3. **state 任意跳跃**: BOOT_LOCKED 可直接 UPDATE/INSERT 为 RECOVERY_CLEAN,无状态机约束;RECOVERY_CLEAN 与 NORMAL 的区别在 DDL 层没有任何强制。
+4. **fence 推进后旧行滞留**: epoch 相等只在 account_current 写入瞬间校验;fence epoch 之后推进时,没有触发器使旧 account_current 失效,读者若只看 account_current 会看到旧 epoch 的"当前状态"。同事务更新靠应用层纪律,DDL 不强制。
+
+### 1.3 inferred cap(`inferred_reversal_cap`,第 289-293 行)
+
+站得住的部分:
+- inferred 不存在、错账户、累计冲销超 qty_original 三种情形都拒绝;`COALESCE(SUM(...),0)` 与 `COALESCE(..., -1)` 哨兵使子查询无行时不产生 NULL 比较,WHEN 不会静默失效。qty 有 NOT NULL + `>0` CHECK。
+
+绕过路径(结论: NOT PASS):
+1. **inferred 本表可改可删**: `inferred` 无 UPDATE/DELETE 触发器。qty_original 可在冲销后调大(上限随之抬高),qty_open/state 可任意改,无冲销行引用时整行可删。cap 守的是一个可被事后改写的分母。
+2. **同一真实 fill 可冲销多个 inferred**: UNIQUE 只限 `(inferred_id, venue, trade_id)`,同一笔真实成交可被用来冲销多个 inferred,总量重复计算;且 reversal.qty 不与对应 fill.qty 核对,单条冲销可超过该 fill 的实际数量(只要不超 inferred 原量)。
+3. **CORRECTION 重复**: CORRECTION 行 venue/trade_id 为 NULL,UNIQUE 对 NULL 不去重,同一 inferred 可插入多条 CORRECTION,仅受总量 cap 约束,重复更正双计不被 DDL 识别。
+4. **qty_open 不联动**: 冲销插入不强制同步更新 inferred.qty_open,两者一致性靠应用层;state(OPEN/PARTIALLY_REVERSED/REVERSED)转移无触发器,可与实际冲销量脱节。
+5. **不查 inferred 状态与时序**: 对已 REVERSED/INVALIDATED 的 inferred 继续插入冲销(总量未超 cap 时)不被拒;reversal.lsn 与 inferred.created_lsn 无先后约束。
+
+### 1.4 复合 FK 逐项
+
+| 复合 FK | 列可空性 | NULL 跳过风险 | 错账户 | 残留问题 |
+|---|---|---|---|---|
+| fills(account_id,intent_id)→intent | 均 NOT NULL | 无 | FK 拦截 | fills 的 symbol/side/qty/broker_order_id 与 intent 不核对;可直插任意 BROKER_FACT |
+| inferred(account_id,intent_id)→intent;(account_id,snapshot_id)→snapshot | 均 NOT NULL | 无 | FK 拦截 | inferred qty 与 intent/snapshot 内容不核对 |
+| inferred_reversal(account_id,inferred_id)→inferred | 均 NOT NULL | 无 | FK+cap 触发器双拦 | 见 1.3 |
+| inferred_reversal(account_id,venue,trade_id)→fills | venue/trade 可空 | CORRECTION 时按设计跳过;REAL_FILL 由 CHECK 强制非空,组合半空(只空一个)被 CHECK 拦 | 非空时 FK 拦截 | 同 fill 多 inferred 重复冲销(1.3-2) |
+| fund_reservation(account_id,intent_id)→intent | 均 NOT NULL | 无 | FK 拦截 | version 与 intent.version、kind 与 intent.side、symbol 与 intent.symbol、amount 与 qty×limit 均不核对;BUY intent 可挂 SELL_QTY 预留 |
+| fill_reservation_link(account_id,venue,trade_id)→fills;(account_id,reservation_id)→fund_reservation | 均 NOT NULL | 无 | FK 拦截 | link 的 fill 所属 intent 与 reservation 所属 intent 不核对,同账户内可串单;link qty/amount 与 fill、与 reservation.filled_* 不核对;PK 限定一笔 fill 只能链一条预留(拆分成交场景未设计) |
+| lot(account_id,venue,buy_trade_id)→fills | 均 NOT NULL | 无 | FK+`lot_from_buy_fill` 精确匹配触发器 | lot.version 与 fill 所属 intent 的 version 不核对;lot 本表 UPDATE/DELETE 无触发器(见第 2 节) |
+| fifo_allocation(account_id,lot_id)→lot;(account_id,venue,sell_trade_id)→fills | 均 NOT NULL | 无 | FK+双 cap 触发器 | lot.symbol 与 sell fill.symbol 不核对;cost/proceeds 金额与 lot 成本、fill 金额不核对;cap 分母是 qty_original 而非 qty_open,lot.qty_open 不联动 |
+
+共同前提风险: 以上全部以"每个连接都开了 foreign_keys"为前提,schema 无法强制(见 0 节语义 6);FK 全部未声明 ON UPDATE/ON DELETE 动作,父行主键更新/删除行为依赖默认 NO ACTION,未逐项设计说明。
+
+其余触发器 WHEN 的 NULL 审查: 不可变类触发器(journal/fills/inbox 原文/snapshot/fifo/adjustment/link/reversal/checkpoint 的 UPDATE/DELETE 禁令)无 WHEN,无条件触发,无 NULL 问题;`fifo_sell_cap`/`fifo_lot_cap`/`lot_from_buy_fill` 均用 NOT EXISTS+COALESCE 哨兵,无匹配即拒绝;`reservation_terminal`/`reservation_mono`/`fence_epoch_mono`/`claim_gen_mono`/双锚 mono 两端均 NOT NULL。这一组 WHEN 写法本身无 NULL 静默放行,问题在覆盖面(第 2 节)与分母可改写(1.3-1、lot qty_open、reservation 身份字段可 UPDATE)。
+
+## 2. 覆盖表: INSERT / UPDATE / DELETE × NULL / 无匹配 / 错账户 / 旧 epoch / 无 claim
+
+图例: 拦=DDL 拒绝;放=DDL 放行(靠应用层);—=不适用。
+
+| 表 | INSERT 直插高级/终态 | UPDATE 任意改 | DELETE | NULL 绕过 | 无匹配/错账户 | 旧 epoch 写入 | 无 claim 写入 |
+|---|---|---|---|---|---|---|---|
+| journal | 放(任意 epoch/fact_class/显式 lsn) | 拦 | 拦 | boot/session 可空且不验 | account FK 拦;hash 链字段只查长度 64,不验 prev 衔接与 payload_hash 重算 | **放**(epoch 不与 fence 比对) | — |
+| intent | 放(直插 SENT_ACK/FILLED 等) | 放(无状态机;身份字段除外) | 拦 | 非 CLAIMED/SENDING 时 epoch/claim_gen 可空 | 哨兵/非 ACTIVE 账户 INSERT 拦;UPDATE 不复查 | CLAIMED/SENDING 拦;其余状态放 | CLAIMED/SENDING 拦;其余状态放 |
+| executor_claim | 放(epoch 可与 fence 不一致、holder 可空) | 放(仅 claim_gen 单调) | **放** | holder/boot 可空 | account FK→fence 拦 | 放(claim.epoch 无单调、无与 fence 比对) | — |
+| fence | 放(epoch 任意起值) | 放(holder/boot 可不升 epoch 直接换) | 拦 | holder/boot 可空 | account FK 拦 | epoch 回退拦;等值换 holder 放 | — |
+| account_current | 放(直插 RECOVERY_CLEAN) | 放(仅 epoch 等值+lsn 单调) | **放** | 无(均 NOT NULL) | lsn/head_hash 无匹配校验 | 写入瞬间拦;fence 推进后旧行滞留 | — |
+| inbox | 放(直插 verdict=ACCEPTED) | 放(verdict 任意流转;原文列拦) | 拦 | account/verdict NOT NULL;哨兵必须 QUARANTINE 由 CHECK 拦 | 哨兵行若未预置,未知账户 inbox 插入 FK 失败(证据无处落) | — | — |
+| snapshot | 放(pagination_complete=1 自报) | 拦(全部列,含 state——与 state 枚举的 SUPERSEDED/INVALIDATED 流转矛盾) | 拦 | 无 | snapshot_hash 不重算 | — | — |
+| fills | 放(自报 BROKER_FACT) | 拦 | 拦 | broker_order_id 可空 | intent 复合 FK 拦;内容与 intent 不核对 | 放(无 epoch 列) | — |
+| inferred | 放(直插 REVERSED) | **放**(qty_original/qty_open/state 任意) | 放(无 reversal 引用时) | 无 | 复合 FK 拦 | — | — |
+| inferred_reversal | cap 内放 | 拦 | 拦 | CORRECTION 的 venue/trade 按设计可空 | cap 触发器+复合 FK 拦 | — | — |
+| fund_reservation | 放(直插 RELEASED 且 filled=amount 伪造) | 放(身份/金额字段可改;仅终态与 filled/released 单调受限;ACTIVE 可直达 CONSUMED 而 filled 未满) | 拦 | kind 组合由 CHECK 管;currency 无长度/大写检查 | intent 复合 FK 拦;version/kind/symbol 与 intent 不核对 | 放(无 epoch 列) | — |
+| fill_reservation_link | 放(金额不核对) | 拦 | 拦 | 无 | 复合 FK 拦;intent 串单不拦 | — | — |
+| lot | 触发器精确匹配后放 | **放**(qty_open/cost_open 可调回上限内"复活";symbol 等可改,INSERT 触发器不复查) | 放(无 fifo 引用时) | 无 | FK+触发器拦 | — | — |
+| fifo_allocation | cap 内放 | 拦 | 拦 | 无 | 双 cap+复合 FK 拦;symbol/金额不核对 | — | — |
+| account_balance / position_balance / version_quota | 放(任意值) | **放** | **放** | 无 | account FK 拦;epoch/lsn 不验 | 放(epoch 字段不与 fence 比对) | — |
+| global_anchor_state / account_anchor_state | 放(任意 seq/lsn/state,含直插 ANCHORED) | 放(仅 seq/lsn 单调;state 任意流转) | **放**(删后重插重置单调) | 无 | account_anchor.global_anchor_seq 无 FK;anchored_lsn 不与 journal 核对 | 放(account_anchor.epoch 不与 fence 比对) | — |
+| checkpoint | 放(任意 key_id/signature) | 拦 | 拦 | 无 | account_lsn 无 FK;签名不验 | 放(epoch 不比对) | — |
+| outbox | 放(lsn 无 FK) | 放(delivered_at 可改回 NULL 导致重发) | 放 | delivered_at 可空为待发语义 | lsn 无匹配校验 | — | — |
+| quarantine / conflict_evidence | 放 | **放**(注释声称不可变,实际无触发器) | **放** | quarantine.raw_hash/lsn、conflict.lsn 可空 | conflict.existing_event_id 无 FK | — | — |
+| ledger_adjustment | 放(MANUAL 任意金额,approver 自由文本) | 拦 | 拦 | qty/currency/symbol 可空 | ref_id 多态引用无 FK | — | — |
+| account_registry / account_set_version / schema_meta | 放 | 放(哨兵行 status 可改 ACTIVE;set_hash 不与 registry 内容核对) | registry 拦;其余放 | disabled_lsn 按 CHECK | — | — | — |
+
+## 3. 交付自检 10 问逐项回答
+
+### Q1 注释约束是否都落成了 DDL?
+**NOT PASS。** 多处注释声称无对应强制:
+- 第 6 行"价格 Decimal 字符串 <=4dp(CHECK 见下)": 实际 CHECK 只查字符集与单点,`''`、`.`、`123456789.123456` 均可通过,4 位小数未强制;金额与 qty×price 不核对。
+- 第 235 行"conflict/quarantine 禁止 UPDATE/DELETE": 两表实际无任何触发器。
+- 第 136 行"ANCHOR_PARTIAL 持久化,半成功禁止新风险": 无任何触发器读取锚状态,intent claim/send 路径不查锚。
+- journal 注释"同键异内容写 conflict_evidence+隔离,禁止覆盖": UNIQUE 只会让第二行插入失败,写证据与隔离动作无 DDL,全靠应用层捕获后执行。
+- 连接参数(WAL/FULL/foreign_keys/busy_timeout)注释自认"非 DDL",schema 无法强制。
+- 账本公式指向另一文件(ACCOUNT_LEDGER_INVARIANTS_V1_3.md),本 schema 内无跨表公式强制(见 Q5)。
+- snapshot state 枚举含 SUPERSEDED/INVALIDATED,但 `snapshot_no_update` 禁止一切 UPDATE,注释与触发器互相矛盾,状态流转在 DDL 层不可达。
+
+### Q2 NULL 绕过是否堵死?
+**NOT PASS(点名三处触发器写法合格,全局未堵死)。** 残留: intent 非 CLAIMED/SENDING 状态 epoch/claim_gen 可空且可直达终态(1.1-1);CORRECTION 的 UNIQUE NULL 不去重(1.3-3);复合 FK 的 NULL 跳过在 reversal 处靠 CHECK 兜住、其余复合 FK 列均 NOT NULL,这部分合格;holder/boot 空字符串冒充非空;journal boot/session、intent broker_order_id(可清空后复用)、quarantine raw_hash/lsn、conflict lsn 均可空且无语义约束;无 STRICT/typeof,文本与 REAL 值可进入整数列,CHECK 与比较的实际后果 NOT RUN 未验证;inbox 的 processed_lsn 可在 verdict=PENDING 时填、verdict=ACCEPTED 可直插,V1.2 审计声称的"processed 非空须 verdict!=PENDING"在 V1.3 无对应 CHECK。
+
+### Q3 无 FK 归属是否清零?
+**NOT PASS。** 所有 lsn 类字段(intent created/updated、fills、inferred、reversal、reservation、link、lot、fifo、adjustment、checkpoint account_lsn、outbox、quarantine、conflict、余额/配额/锚的 lsn 与 anchored_lsn)均无 FK 指向 journal(lsn),可指向不存在或他账户的 journal 行;epoch 类字段(journal、余额、配额、checkpoint、account_anchor)不与 fence 比对;version 字段只有枚举 CHECK,跨表 version 一致性(intent/reservation/lot/claim 之间)无强制;conflict_evidence.existing_event_id 无 FK;ledger_adjustment.ref_id 多态无 FK;account_anchor_state.global_anchor_seq 与 global_anchor_state 无引用关系;outbox 无 account 归属列。
+
+### Q4 重复/二次入账是否被 DDL 阻止?
+**NOT PASS(唯一键骨架存在,经济语义重复不拦)。** 已有: journal 幂等作用域 UNIQUE、intent (account,client_order_id)、fills PK、link PK、fifo UNIQUE、lot 对 buy fill UNIQUE、reservation 对 intent UNIQUE、adjustment UNIQUE、outbox UNIQUE、conflict UNIQUE。残留: event_id/payload_hash 公式不强制,同内容换 idempotency_key+event_id 可重复入 journal;同意图换 intent_id/client_order_id 可重复建单;同经济成交换 trade_id/venue 可重复入 fills;同一 fill 冲销多个 inferred(1.3-2);CORRECTION 重复(1.3-3);outbox delivered_at 改回 NULL 或删行后重发;inbox 同 raw_hash 只拦原文完全相同,同事实不同原文包装不识别。
+
+### Q5 余额/预留不一致是否被 DDL 阻止?
+**NOT PASS。** DDL 只强制行内约束(cash>=reserved、reserved_qty<=qty、used<=limit、filled+released<=amount 等)。跨表求和全部无触发器: account_balance.reserved_cents 与 ACTIVE/PARTIAL 预留之和、position_balance.reserved_qty 与 SELL_QTY 预留之和、version_quota.used_cents 与预留/成交之和、lot.qty_open 与 fifo 分配之和、inferred.qty_open 与冲销之和、reservation.filled_* 与 link 之和、cash 与 fills/journal 流水,任一处应用层漏更新或直写改值,DDL 都不报警;余额三表本身可任意 UPDATE/DELETE。ledger_adjustment 的 MANUAL 调整可凭自由文本 approver 改账,无双人/签名强制。
+
+### Q6 旧 Gateway 迟到写是否被围住?
+**NOT PASS。** fence epoch 只在 intent CLAIMED/SENDING 与 account_current 写入瞬间被比对;journal 追加、fills、inbox verdict、余额/配额、锚、checkpoint 的写入都不查 epoch,旧 epoch 进程迟到的 journal/fill/余额写全部放行。fence holder 可不升 epoch 直接更换;executor_claim 可删后重插重置 claim_gen;lease 过期字段(单调/墙钟)无触发器引用,过期 holder 的写不被 DDL 拒绝;intent 不绑 holder 身份(1.1-2)。已发出到券商的网络请求更不在 DDL 射程内。旧写者围栏目前只覆盖"intent 进入 CLAIMED/SENDING 这一个瞬间",不覆盖其余全部写路径。
+
+### Q7 全局锚半成功窗口是否关闭?
+**NOT PASS。** ANCHOR_PARTIAL 状态可持久化、seq/lsn 单调触发器存在,这两点合格;但: 无触发器在锚为 PARTIAL/UNKNOWN/DIVERGED 时阻止 intent claim/send,"半成功禁止新风险"只是注释(Q1);global 与 account 两锚的 seq 对应关系无 FK、无一致性触发器;锚表可 DELETE 后重插重置;state 可任意流转回 ANCHORED 而无需证据;anchored_lsn/head_hash/epoch_vector_hash 不与 journal/fence 核对;外部锚写入与 DB 提交的非原子窗口本身无法由 schema 消除,恢复时如何判定半成功、由谁推进,本文件无协议条款(须专项规格+故障测试,NOT RUN)。
+
+### Q8 同键异内容是否被严格处理?
+**NOT PASS。** UNIQUE(account_id,event_type,idempotency_key) 能阻止第二行 journal 落库,但"写 conflict_evidence+隔离冻结"无 DDL 强制,应用层若吞掉唯一冲突或只重试,异内容事件即静默丢失且无证据;conflict_evidence 本身可 UPDATE/DELETE、existing_event_id 无 FK,证据可被事后抹除;payload_hash 与 payload_canonical 不重算比对,"同键同内容幂等返回"的判定依据(哈希相等)可被伪造哈希绕过;event_id 派生公式不强制,同键异内容可换 event_id 伪装新事件(仅靠幂等 UNIQUE 兜底)。intent 侧同 client_order_id 异内容(qty/side 不同)同样只有 UNIQUE 拦截,无冲突证据强制。
+
+### Q9 UNKNOWN 重发是否被阻止?
+**NOT PASS。** 无 intent 状态机触发器: UNKNOWN 可 UPDATE 回 CLAIMED/SENDING(只要 claim 匹配)即构成 DDL 层面的重发通道,也可直达 CANCELLED/FILLED 伪造结论;新 intent 换 client_order_id 重发同一经济订单 DDL 不识别;broker_order_id 可清空/改写,削弱事后对账锚点。DDL 至多能做到"同 client_order_id 不重复建行",UNKNOWN 冻结、禁重发、须先对账的语义目前全部在应用层与规格注释里,没有落成状态转移约束,更无法阻止进程直接向券商重发网络请求。
+
+### Q10 直写 DB 绕过是否被阻止或可检测?
+**NOT PASS / UNPROVEN(schema 文末自认)。** 有 DB 文件写权限者可: 以 foreign_keys=OFF 连接绕过全部 FK;DROP TRIGGER 后任意改写;直接替换/回滚 DB 文件;改 journal 后重算 hash 链字段(长度检查不验真)。事后检测依赖外部锚+hash 链校验+checkpoint 签名验证实际运行,而锚选型、私钥托管、校验程序均未实现、NOT RUN;锚与 DB 同机同毁、锚回滚、私钥泄露情形下检测不成立。文件权限/独立进程隔离是部署设计,本 schema 未给出可验收条款。
+
+## 4. 整改方向(仅设计,未授权实现)
+
+对应 `V1_3_P0_REMEDIATION_MATRIX.csv` 的 P0-1..P0-6: 状态机与直插终态(P0-1)、复合 FK 与跨表归属(P0-2)、账本跨表一致性(P0-3)、NULL/类型绕过(P0-4,schema 原文标注)、旧 epoch/无 claim 迟到写(P0-5)、双锚半成功(P0-6,schema 原文标注)。P0-1/2/3/5 的编号为本审计按主题归纳的整改分组,待外部审计确认与既有编号体系的映射;P0-4/P0-6 为 schema 注释原文编号。38 P0 的逐项映射仍以 `P0_CLOSURE_MATRIX_V1.csv` 为准,本审计不关闭、不改写其中任何一行。
+
+每项关闭条件统一为: 设计条款经外部审计确认 + 离线实现 + 对应故障测试实跑原始输出(覆盖 NULL/无匹配/错账户/旧 epoch/无 claim/DELETE 重置/直写绕过等攻击用例)+ 独立复审。在此之前状态一律 DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED。
+
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试 NOT RUN,38 P0 未关闭。
+
+===== EVENT_JOURNAL_AUTHORITY_SPEC_V1.md =====
+# Event Journal Authority Spec V1（R03 P0/R01 A-06/R02 D11/R04完整性）
+J-1 比较：SQLite事务journal（原子/唯一约束/CAS成熟）vs独立append-only WAL（torn截断/代际/索引双写，R03 D05缺陷）vs外部日志服务（单机过度/新信任根）。裁决：SQLite唯一权威，journal_mode=WAL+synchronous=FULL+busy_timeout，SQLite内部WAL不是第二权威。
+J-2 表：journal(lsn PK,event_id UNIQUE,account_id,epoch,event_type,fact_class,payload_canonical,payload_hash,prev_hash,head_hash,created_wall)；inbox(raw_hash PK,raw_payload,received_lsn,processed_lsn)；outbox(id PK,lsn,kind,payload,delivered_at)；intent见IDENTITY。
+J-3 Intent：先落盘RECORDED才允许claim/发单，事务含fence校验（F-5）。
+J-4 Lifecycle event：状态转移事件与account_current CAS同事务，非法转移拒绝不落盘（毒事件进quarantine表不阻塞inbox）。
+J-5 Broker inbox：原始报告先inbox落盘（raw_hash唯一）后validate，Rejected同样落盘（修R01 A-06）；校验崩溃重启从inbox重放。
+J-6 Fill fact：仅BROKER_FACT入fills，UNIQUE(account,venue,trade_id)，同事务更新累计（PROVENANCE P-5）。
+J-7 Inferred event：独立表inferred，不入fills/累计，链接冲销见P-7。
+J-8 Outbox：通知与状态同事务写outbox，投递至少一次+消费端event_id去重，内存状态仅缓存以DB LSN水位为准（修R02 D11分叉）。
+J-9 Checkpoint：链头(lsn,head_hash,epoch)签名存库外（INTEGRITY G-5），journal内checkpoint事件仅引用。
+J-10 Recovery evidence：恢复每步证据事件落journal，evidence_hash绑定lsn链（修R05 D04）。
+J-11 唯一约束：event_id、(account,venue,trade_id)、intent_id、client_order_id、inbox.raw_hash、outbox(lsn,kind)全UNIQUE；冲突按IDENTITY I-9/I-10。
+J-12 持久确认：COMMIT返回且synchronous=FULL才ack；commit结果未知=UNKNOWN查LSN消解，禁假设失败重写（R05 D02）。
+J-13 启动顺序：打开库→验链至anchor→重放inbox未处理→恢复状态机→才开放写；启动不验链禁止（R03 D04）。
+J-14 torn/legacy：SQLite WAL恢复由引擎处理；拒绝导入legacy/v0格式事件，导入须新journal+来源标记INTERNAL。
+J-15 锁冲突：busy_timeout后失败=fail-closed停发单保留查询，禁止绕锁直写。
+J-16 备份：在线备份后须验链+anchor比对才可用（G-10）。
+关闭条件：mock实现+崩溃矩阵/inbox重放/outbox重复/锁冲突测试实跑。NOT RUN。
+
+## V1.1修订(J-2/J-3,约束A/B/F)
+J-2完整Schema见DATABASE_SCHEMA_V1.sql。约束A:SENDING状态必须在任何券商网络发送之前同事务持久化COMMIT成功才可发送。约束B:SQLite与券商网络无跨系统原子事务,发送结果未知=UNKNOWN对账消解。
+
+## V1.2修订
+J-11修订:idempotency UNIQUE(account_id,event_type,idempotency_key);outbox UNIQUE(lsn,kind,recipient);conflict_evidence持久化同键异内容。
+
+===== FENCING_AUTHORITY_SPEC_V1.md =====
+# Fencing Authority Spec V1（解决R06全部P0+R01 A-05/R02 D12/R03 D03/R04 A3/R05 D01）
+状态同ARCHITECTURE_DECISIONS_V1，测试NOT RUN。
+F-1 唯一epoch权威：协调者独占SQLite库`fence(account_id PK, epoch INTEGER, holder_session, lease_expires_mono, updated_lsn)`，epoch只增不减，任何其他文件/内存/flock不是权威。
+F-2 粒度：账户级epoch决定谁可写账本/发单；executor级`claim_gen(version)`仅防同版双claim，不独立授权写账。
+F-3 单调：接管事务`UPDATE fence SET epoch=epoch+1,holder=? WHERE account_id=? AND (lease_expired OR holder IS NULL)`，影响行=1才成功；epoch溢出/回退=永久BLOCKED人工。
+F-4 旧实例永久拒绝：每次写事务首步`SELECT epoch,holder WHERE epoch=? AND holder=?`同事务校验（BEGIN IMMEDIATE），不匹配整事务回滚+进程自锁停发单；旧epoch永不复用。
+F-5 事务检查：fence校验、业务写、journal追加、outbox同SQLite事务；禁止先查后写分事务、禁止INSERT无条件（修R05 D01伪代码）。
+F-6 flock vs租约二选一：选epoch+租约；flock仅启动期防误开提示，删除其正确性语义，接管不等待flock释放（修R06-01）。租约只决定可尝试接管，不证明旧主已死。
+F-7 暂停/过期/恢复：进程暂停超租约后恢复，首写必因epoch不匹配被拒；续租须holder+epoch条件更新，续租结果未知=三态（成功/明确失败/UNKNOWN冻结停发单查证），禁止假设成功（R06-07）。
+F-8 时钟：租约用单调时钟`CLOCK_MONOTONIC`+持久化墙钟仅审计；墙钟回拨不延长租约；单调时钟跨重启不可比，重启后旧租约视为已过期但接管仍须epoch+1。
+F-9 session凭证：holder_session=128位随机不可预测，acquire/renew/release均须session+epoch，release后同session不得renew复活（R06-02）。
+F-10 intent claim：RECORDED→CLAIMED→SENDING CAS同事务绑epoch+claim_gen，claim失败禁发单（R06-03）；发单前二次校验epoch仍当前，校验后崩溃走UNKNOWN恢复不重发。
+F-11 当前状态权威：`account_current(account_id,state,lsn,head_hash,epoch)` CAS更新，prev_state仅审计不作权威（R06-04）。
+F-12 备份/空库：epoch高水位同步外部anchor（INTEGRITY G-6）；恢复后epoch<anchor或空库无anchor证明=BLOCKED人工，禁止自动从0开始（R06-05）。
+F-13 写权限：DB文件仅协调者进程用户可写，executor经协调者API；触发器拒绝epoch不匹配写；直写DB绕过属部署违规，靠OS权限+审计检测，UNPROVEN于同用户root场景（R06-06）。
+F-14 在途屏障：接管后旧epoch在途事务全回滚；已发出券商订单fence围不住，靠intent UNKNOWN对账（RECOVERY S-5），不宣称围住副作用。
+关闭条件：离线mock实现F-1..F-14+暂停接管/续租未知/备份回退/直写拒绝测试实跑原始输出+复审。当前NOT RUN。
+
+## V1.1修订(F-8/接管)
+holder三元组(session,boot_id,epoch),boot_id每次启动128位随机;跨重启旧boot租约可尝试接管仍须epoch+1。长事务/暂停/SQLITE_BUSY见FENCING_TAKEOVER_PROTOCOL_V1.md,busy失败fail-closed禁强杀禁删WAL。
+
+## V1.2修订
+F-10修订:唯一发送出口SendGateway见NETWORK_SEND_AUTHORITY_PROTOCOL_V1_2;fence不围网络副作用,窗口UNKNOWN禁重发。
+
+===== FENCING_TAKEOVER_PROTOCOL_V1.md =====
+# Fencing Takeover Protocol V1.1（修Fencing接管/F-8）
+原 F-3/F-6/F-7/F-8。旧:租约过期即可接管,未定义长事务/暂停/busy/boot_id。 新:
+## boot_id（F-8）
+每次进程启动生成128位随机boot_id,写入fence/claim/journal;holder身份=(session,boot_id,epoch)三元组。跨重启单调时钟不可比:旧boot租约一律视为可尝试接管,但接管仍须epoch+1事务成功;同boot续租须三元组匹配;新boot不得续旧租约只能接管。
+## 长事务/暂停/busy
+写事务须短事务:禁止持BEGIN IMMEDIATE跨网络/睡眠/用户等待;事务超时上限(参数待拍板)主动ROLLBACK。接管事务遇SQLITE_BUSY/LOCKED:busy_timeout有限重试后失败=fail-closed放弃接管禁强杀旧主禁删WAL/journal文件;旧主长事务未提交内容对新主不可见,提交时因epoch校验(同事务首步+提交前复验设计)整事务回滚。暂停进程(SIGSTOP/挂起)恢复首写epoch不匹配自锁(F-4);暂停期间已发券商单走UNKNOWN对账, fence围不住副作用UNPROVEN。
+## 接管步骤
+验链至锚→BEGIN IMMEDIATE→条件UPDATE epoch+1(租约过期或旧boot)→写account_current BLOCKED/RECOVERING+journal接管事件→COMMIT→锚更新(ANCHOR协议)→恢复状态机。任步失败保持BLOCKED。时钟回拨不延长租约(F-8原);墙钟仅审计。
+测试NOT RUN,参数TTL/事务上限UNVERIFIED待拍板。
+
+## V1.2修订
+接管后SENDING/UNKNOWN冻结对账不重发;旧Gateway epoch拒绝。见NETWORK协议。
+
+===== FIFO_ACCOUNTING_PROTOCOL_V1_3.md =====
+# FIFO Accounting Protocol V1.3（设计文档）
+
+状态：ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试：NOT RUN
+
+本文只定义 FIFO 批次（lot）与分配（allocation）的记账协议。不写代码、不建库、不改现有系统、不连券商。文中“必须/禁止”是未来实现与审计的验收条件，不表示现有系统已经实现或通过。现有 `DATABASE_SCHEMA_V1_3.sql` 中 `lot`、`fifo_allocation`、`ledger_adjustment` 的约束与本文不一致或不足之处，本文逐项标为缺口；缺口未关闭前，不得声称该不变量已由数据库强制。
+
+## 1. 目标与非目标
+
+目标：
+
+1. 每一笔 BUY 成交形成一个可追溯 lot；每一笔 SELL 成交按 FIFO 分配到同账户、同版本、同证券身份的未平 lot。
+2. 分配数量永不超过 SELL fill 数量，也永不超过 lot 原始数量；`qty_open` 永不超过 `qty_original`，且永不为负。
+3. 成本、卖出所得、卖出佣金全部以整数分记账；分币尾差有唯一确定的归属，分配合计与 fill 合计分毫不差。
+4. `realized_pnl` 只由已完成分配产生，公式唯一，不重复计算。
+5. 重复投递同一 fill、重复执行同一分配批次、重复提交同一人工冲正，都不得重复分配或重复冲正。
+
+非目标：做空、跨账户借券、跨版本借用 lot、跨币种换算、公司行动（拆股/合并/分红再投）的成本调整、税务批次选择（specific identification / LIFO / 平均成本）。以上任一需求出现时必须另行设计并审计；在新设计批准前，相关情形一律进入隔离并保持 BLOCKED，不得用 FIFO 协议硬套。
+
+## 2. 身份定义
+
+### 2.1 Fill 身份
+
+一笔 fill 的自然身份是三元组 `(account_id, venue, trade_id)`，与现有 schema 的 `fills` 主键一致。`trade_id` 的稳定性、唯一性范围、是否会跨日/跨账户复用，属 Longbridge 字段语义，标记 UNVERIFIED；未核实前不得把 `trade_id` 单独当作全局唯一键，也不得在 `venue` 缺失时猜测填充。
+
+fill 的账户归属以 `account_id` 为准，禁止由 symbol、intent 或金额反推账户。未知账户的 fill 只能落 `__UNKNOWN__` 哨兵隔离，不得建 lot、不得参与分配。
+
+### 2.2 Lot 身份与证券身份
+
+一个 lot 由且仅由一笔 BUY fill 创建，自然身份是 `(account_id, venue, buy_trade_id)`；`lot_id` 只是不可变的代理键，幂等查找必须以自然身份为准，不得以新生成的 `lot_id` 绕过唯一性。同一 BUY fill 重复到达只能命中既有 lot，不得生成第二个 lot。
+
+lot 必须同时绑定以下身份字段，缺一不可：
+
+| 字段 | 来源 | 规则 |
+|---|---|---|
+| `account_id` | BUY fill | 与 fill 完全一致 |
+| `version` | BUY fill 所属 intent 的 version（`v36`/`v361`/`v362`/`v37a`） | 不得由调用方自报；无 intent 归属的外部买入不得自动建 lot |
+| `venue` | BUY fill | 与 fill 完全一致 |
+| `symbol` | BUY fill | 与 fill 完全一致 |
+| `currency` | BUY fill | 与 fill 完全一致；见下方缺口 |
+| 证券身份 | 券商证券标识（若可得） | `symbol` 只是代码字符串，跨 venue、跨币种、退市复用时可能指向不同证券 |
+
+缺口（现有 schema 未强制，须在未来 schema 修订中关闭，本文不改 schema）：
+
+- `lot` 表无 `currency` 列，`fifo_allocation` 表亦无 `currency` 列。当前 DDL 无法阻止把 USD 买入 lot 分配给 HKD 卖出 fill。协议要求：分配前必须校验 lot 币种 = SELL fill 币种 = BUY fill 币种；schema 补齐前，该校验只能靠应用层与审计，不能声称数据库已强制。
+- `lot.version` 无外键绑定到 BUY fill 所属 intent 的 version，调用方填错版本时现有触发器不拦截（`lot_from_buy_fill` 只校验账户、venue、symbol、qty、cost）。协议要求 version 必须由 fill→intent 链推出并校验一致。
+- 无证券唯一标识列。协议要求：在券商证券标识字段核实（UNVERIFIED）之前，证券身份按 `(venue, symbol, currency)` 三元组判定；三元组任一不同即视为不同证券，禁止分配。跨 venue 同 symbol 默认禁止分配；确有转仓事实时须有独立转仓凭证模型，未设计前保持 BLOCKED。
+
+### 2.3 SELL fill 与 allocation 身份
+
+一笔 SELL fill 的自然身份同样是 `(account_id, venue, sell_trade_id)`。一条 allocation 的自然身份是 `(account_id, venue, sell_trade_id, lot_id)`，与现有 schema 唯一约束一致；`allocation_id` 为不可变代理键。
+
+allocation 必须绑定：`account_id`、SELL fill 身份、lot 身份、分配数量 `qty`、分摊成本 `cost_cents`、分摊所得 `proceeds_cents`、分摊佣金 `commission_cents`、`realized_pnl_cents`、以及写入时的 journal `lsn`。allocation 一经提交不可 UPDATE、不可 DELETE（现有触发器已覆盖）；更正只能走第 8 节冲正模型。
+
+## 3. FIFO 顺序与可选 lot 范围
+
+可选 lot 必须同时满足：
+
+1. `account_id` 与 SELL fill 相同。禁止跨账户分配，哪怕同一自然人、同一 symbol。
+2. `version` 与 SELL fill 所属 intent 的 version 相同。四版额度与账本互不借用；跨版本分配等于串账，禁止。无 intent 归属的外部卖出（例如人工在券商 App 卖出）不得猜测版本，隔离待人工归属确认。
+3. 证券身份三元组 `(venue, symbol, currency)` 与 SELL fill 相同。
+4. `qty_open > 0`。
+
+FIFO 排序键唯一确定为：`created_lsn` 升序，其次 BUY fill 的 journal `lsn` 升序，最后 `(venue, buy_trade_id)` 字典序。禁止用墙钟成交时间排序（时钟回拨、时区、券商时间精度都会造成不可复现）；禁止用 `lot_id` 随机值排序。同一输入集合在任何重放下必须选出同一批 lot、同一顺序、同一分摊金额。
+
+部分成交处理：同一订单的每笔 BUY fill 各自建一个 lot（不合并），每笔 SELL fill 各自做一次完整分配批次。禁止把多笔 fill 先合并再分配——合并会丢失 `trade_id` 级追溯与尾差归属。
+
+## 4. 数量不变量
+
+以下不变量在任何时刻（含崩溃恢复后、重放后）必须成立：
+
+1. 单 SELL fill 分配总量 ≤ 该 fill 的 `qty`；分配批次完成时必须恰好等于 `qty`（见第 6 节全有或全无）。
+2. 单 lot 分配总量 ≤ `qty_original`。
+3. `0 ≤ qty_open ≤ qty_original`，且 `qty_open = qty_original − 该 lot 分配总量 + 该 lot 已冲正恢复总量`（冲正见第 8 节）。存储的 `qty_open` 只是缓存，权威值由不可变 allocation 与冲正记录推导；两者不一致即 DIVERGED，禁止新风险，禁止直接改缓存“对齐”。
+4. `0 ≤ cost_cents_open ≤ cost_cents_original`，且 `cost_cents_open = cost_cents_original − 该 lot 已分摊成本 + 已冲正恢复成本`。
+5. `qty_open = 0` 当且仅当 `cost_cents_open = 0`（尾差在最后一股全额结清，见第 5 节）。例外：零成本 lot（赠股等）`cost_cents_original = 0` 而 `qty_open > 0` 时，现有 schema 的 CHECK `(qty_open=0)=(cost_cents_open=0)` 会拒绝建 lot。协议禁止为绕过 CHECK 虚构 1 分成本；此类 lot 隔离，待 schema 与公司行动模型一并设计。
+
+现有触发器 `fifo_sell_cap`、`fifo_lot_cap` 已覆盖不变量 1、2 的插入时检查，且用 `NOT EXISTS`/`COALESCE` 防 NULL 静默放行。仍存缺口：触发器只查数量上限，不查 allocation 的 symbol/币种/version 与 lot、SELL fill 是否一致；`fifo_sell_cap` 只确认 SELL fill 存在且 `side='SELL'`，不确认 lot 与该 fill 证券身份相同。协议要求未来触发器或等价约束补齐身份一致性；在补齐前不得声称“数据库已保证不串证券/不串版本”。
+
+超卖处理：可选 lot 的 `qty_open` 合计小于 SELL fill `qty` 时（做空、买入 fill 未到、账实不符均可能），整批分配不得执行：不建负数 lot、不部分分配后把剩余挂账、不借其他账户/版本/symbol 的 lot。SELL fill 本身作为券商事实照常入账不可变保存，记账状态置为未分配隔离并告警；待缺失 BUY fill 到达或人工查清后，按同一协议整批重试。若业务确需做空，须另行设计空头 lot 模型，未批准前保持 BLOCKED。
+
+乱序到达：SELL fill 先于其对应 BUY fill 到达时，处理同超卖：整批等待，不预分配、不按预估成本先记 realized_pnl。
+
+## 5. 金额与分币尾差
+
+### 5.1 金额口径
+
+全部金额为整数分（cents），禁止浮点参与分摊。口径固定如下，且必须与现金账本一致：
+
+- lot 成本 `cost_cents_original = BUY fill amount_cents + commission_cents`（买入佣金计入成本，现有 `lot_from_buy_fill` 触发器已按此校验）。
+- SELL fill 现金流入 `= amount_cents − commission_cents`。
+- allocation 的 `proceeds_cents` 是 SELL fill `amount_cents` 的分摊份额；`commission_cents` 是 SELL fill `commission_cents` 的分摊份额；卖出佣金只扣一次，禁止既从 proceeds 中预扣又在公式中再扣。
+- `realized_pnl_cents = proceeds_cents − cost_cents − commission_cents`（现有 schema CHECK 已强制此等式）。
+
+前置未核实项：Longbridge fill 字段中 `amount` 究竟是毛额还是已扣佣金的净额，标记 UNVERIFIED。若实际为净额而协议按毛额记账，将系统性重复扣佣金。字段语义核实并留证之前，金额口径不得视为已验证，安全门保持 BLOCKED。
+
+### 5.2 尾差分摊算法（唯一算法，禁止混用）
+
+所有分摊统一用“累计取整”法：把总额 `X`（分）按数量比例分给若干份时，第 `i` 份的金额 = `floor(X × 累计数量_i / 总数量) − floor(X × 累计数量_{i−1} / 总数量)`，其中累计数量按 FIFO 分配顺序（对 lot 成本则按该 lot 历次分配的先后）累加。由此保证：
+
+1. 每份金额 ≥ 0（`X ≥ 0` 时单调不减的累计值之差非负）。
+2. 全部分额之和恰好等于 `X`，最后一分尾差落在最后一份，不丢失、不多记。
+3. 结果只取决于不可变的分配记录，可独立重算复现。
+
+三处应用：
+
+- lot 成本分摊：`X = cost_cents_original`，总数量 `= qty_original`，累计数量为该 lot 截至本次分配（含本次）的累计分配股数。当累计数量达到 `qty_original` 时，本次分摊自动结清全部剩余成本，`cost_cents_open` 归零，满足第 4 节不变量 5。
+- SELL proceeds 分摊：`X = SELL fill amount_cents`，总数量 `= SELL fill qty`，按本批 allocation 的 FIFO 顺序累计。
+- SELL commission 分摊：`X = SELL fill commission_cents`，总数量与顺序同上。
+
+示例（仅说明算法，非真实数据）：lot 共 3 股、成本 100 分，分三次各卖 1 股，成本分摊依次为 33、33、34 分，合计 100 分；若一笔 SELL fill 共 3 股、所得 100 分、佣金 2 分，分配到 3 个 lot 各 1 股，proceeds 分摊为 33、33、34 分，commission 分摊按累计取整为 0、1、1 分（累计值依次为 `floor(2×1/3)=0`、`floor(2×2/3)=1`、`floor(2×3/3)=2`，相邻差即各份份额），合计 2 分。手工举例与报表数字必须先按公式验算，禁止凭直觉写分摊数。
+
+禁止事项：禁止四舍五入后把差额塞进第一份或任意一份；禁止用单股均价（浮点或截断）乘股数；禁止不同批次切换算法；算法变更必须升协议版本并对未平 lot 的剩余成本给出迁移规则，不得追溯改写已提交 allocation。
+
+### 5.3 realized_pnl 汇总
+
+单笔 SELL fill 的 realized_pnl = 其全部 allocation 的 `realized_pnl_cents` 之和；账户/版本 realized_pnl = 对应范围内 allocation 之和减去已冲正金额（第 8 节）。realized_pnl 是推导值，禁止另设可写汇总表与 allocation 脱钩；如设缓存，缓存必须能由 allocation 全量重算校验，不一致即 DIVERGED。未分配隔离中的 SELL fill 不产生 realized_pnl，禁止按预估成本暂估入账。
+
+## 6. 分配批次的原子事务模型
+
+一次 SELL fill 的分配是一个原子批次，全有或全无。事务模型如下（设计要求，非代码）：
+
+1. 开启立即写事务（单写者串行化）；事务内禁止网络调用、睡眠、等待人工输入。
+2. 事务首步校验 fence：当前 epoch 与调用方持有 epoch 一致，且账户状态允许记账；不一致整批回滚。失主进程的迟到分配必须在此被拒绝。
+3. 读 SELL fill 与既有 allocation：若该 fill 已有 allocation 且总量恰等于 fill `qty`，判定为重复执行，返回既有结果，零新写入（幂等，见第 7 节）。若已有 allocation 但总量小于 fill `qty`，判定为不变量破坏（原子模型下不应出现部分批次），整批拒绝并隔离，禁止“补齐剩余”——因为补齐时的可选 lot 集合可能已不同于原批次，补齐结果不可复现。
+4. 按第 3 节范围与顺序读取可选 lot，校验 `qty_open` 合计 ≥ fill `qty`；不足则整批回滚并置未分配隔离（隔离标记与 journal 事件同事务写入，不写任何 allocation）。
+5. 按 FIFO 逐 lot 计算分配股数与第 5 节分摊金额；插入全部 allocation；逐 lot 以“旧 `qty_open`/`cost_cents_open` 为条件”更新缓存值（条件不符即整批回滚，防并发改写）；同步更新持仓/现金/版本额度的推导缓存；写入 journal 事件（含 fill 身份、allocation 自然身份清单、金额合计、payload_hash）；更新账户 head。
+6. 提交。提交前任一步失败或进程崩溃，整批回滚，不留部分 allocation、不留已扣减的 `qty_open`。
+7. 提交后崩溃而调用方未收到结果：重试时走第 3 步幂等判定，返回既有批次，禁止重新分配。
+
+并发：两个批次同时分配同一 lot 时，靠单写者事务串行化与条件更新保证后到者读到已扣减的 `qty_open`；遇数据库 busy 必须有限重试后 fail-closed 放弃整批，禁止降级为无锁写入，禁止删除 WAL/journal 文件强行解锁。
+
+BUY 建 lot 同样单事务：fill 入账、lot 创建、持仓/现金缓存、journal 事件同事务提交；重复 BUY fill 走自然身份幂等，不建第二个 lot。
+
+## 7. 重复投递与冲突
+
+| 情形 | 判定 | 处理 |
+|---|---|---|
+| 同 `(account_id, venue, trade_id)`、payload_hash 相同 | 重复投递 | 幂等返回既有 fill/lot/allocation，零新写入 |
+| 同自然身份、payload_hash 不同（qty/价格/金额/symbol 任一不同） | 冲突 | 写 conflict_evidence 并隔离，账户禁新风险；禁止覆盖原 fill，禁止按新 payload 重新分配，禁止自动选一 |
+| 分配批次重试（fill 已完整分配） | 重复执行 | 返回既有 allocation 清单，不再扣减 `qty_open` |
+| 分配批次重试但既有总量为部分 | 不变量破坏 | BLOCKED 人工处理，禁止补齐、禁止删除既有 allocation 重做 |
+| 同 allocation 自然身份重复插入 | 唯一约束冲突 | 读回比对：内容相同视为幂等，内容不同视为冲突隔离 |
+
+幂等判定必须比对内容哈希，不能只看自然身份存在就当成功——同键异内容是冲突不是重复。
+
+## 8. 人工冲正（不重复、不改历史）
+
+原则：fill、lot、allocation 永不 UPDATE/DELETE。记错只能用新增冲正记录抵消，且冲正本身不可变、可审计。
+
+冲正记录必须包含：被冲正 allocation 的自然身份、冲正股数、冲正成本/所得/佣金/realized_pnl（与原 allocation 对应份额符号相反）、原因、证据引用、申请人、批准人（批准人不得与申请人相同）、幂等键、journal lsn。约束：
+
+1. 单条 allocation 的累计冲正股数 ≤ 原 allocation 股数；全额冲正时金额必须与原 allocation 逐分相等反向；部分冲正金额按第 5 节累计取整法对原 allocation 金额分摊，尾差归最后一次冲正。
+2. 幂等：同一 `(account_id, 被冲正 allocation, 幂等键)` 重复提交且内容相同，返回既有冲正，零新写入；同键内容不同，冲突隔离；换新幂等键对已全额冲正的 allocation 再冲正，因累计上限超限而拒绝——换键不能绕过防重复。
+3. 冲正恢复 lot 的 `qty_open`/`cost_cents_open` 时，恢复量不得使 `qty_open > qty_original` 或 `cost_cents_open > cost_cents_original`；恢复后的 lot 保留原 `created_lsn` 的 FIFO 位置参与未来分配，但已完成的其他 allocation 不得因此重排或改写，其 realized_pnl 差异只能由本次冲正记录表达。
+4. BUY fill 本身被券商更正（bust/correction）时，依赖该 lot 的全部 allocation 形成级联：禁止自动级联删除或重算，必须整账户 BLOCKED、人工逐笔冲正并留证。券商更正的字段与流程 UNVERIFIED。
+5. 冲正与现金/持仓缓存的联动必须同事务完成（模型同第 6 节），并写 journal 事件；冲正不产生新的 fill，不冒充券商事实，`fact_class` 必须与 BROKER_FACT 区分。
+
+缺口：现有 `ledger_adjustment` 只有通用 `amount_cents`/`qty` 与 `ref_type`/`ref_id`，无 allocation 外键、无成本/所得/佣金三分、无累计冲正上限约束、无申请人/批准人分离校验。用它记录“已冲正”无法证明 FIFO 已正确恢复。协议要求：在专用冲正模型（含上述约束）设计并审计通过前，人工冲正只能登记为待处理事项并保持相关账户 BLOCKED，不得以通用 adjustment 宣称冲正完成。
+
+## 9. 数据库约束清单（设计要求汇总）
+
+已有（`DATABASE_SCHEMA_V1_3.sql`，NOT RUN，未验证）：fills/lot/allocation 自然身份唯一约束；allocation 金额等式 CHECK；`qty_open`/`cost_cents_open` 范围 CHECK；allocation 与 fill/lot 的复合外键；`fifo_sell_cap`/`fifo_lot_cap`/`lot_from_buy_fill` 触发器；历史表禁 UPDATE/DELETE 触发器。
+
+必须补齐后才可声称数据库强制（本文不写 DDL、不建库）：
+
+1. `lot` 与 `fifo_allocation` 增加 `currency` 并与 fill 币种一致性约束；allocation 插入时校验 lot 与 SELL fill 的证券身份三元组、version 一致。
+2. `lot.version` 与 BUY fill 所属 intent version 的一致性约束；allocation 的 version 归属可推导且与 lot 一致。
+3. proceeds/commission 分摊合计等于 SELL fill 金额的约束（触发器无法在单行插入时校验批次合计，须靠批次完成标记加约束或等价机制；机制选型待设计，不得假装单行 CHECK 能保证批次合计）。
+4. 专用冲正表及第 8 节全部约束。
+5. `qty_open`/`cost_cents_open` 缓存与 allocation 推导值一致性的定期校验机制（约束无法跨行实时保证时，以校验任务加 DIVERGED 闸门兜底，并明确其为检测而非预防）。
+
+直写数据库文件绕过约束的情形，DDL 无法阻止，标记 UNPROVEN，靠文件权限、独立进程与锚/hash 链事后检测。
+
+## 10. 对账不变量（验收口径）
+
+任一时点以下等式必须成立，不成立即 DIVERGED 并禁新风险：
+
+1. 每账户每证券：`Σ lot.qty_open − Σ 已冲正恢复` 口径下的净持仓 = 持仓缓存 = 券商快照持仓（快照水位与分页完整性 UNVERIFIED，快照对账能力不得预先声称）。
+2. 每 SELL fill：allocation 股数合计 ∈ {0（未分配隔离）, fill qty（已完成）}，不存在中间值。
+3. 每 lot：分配股数合计 + `qty_open` − 冲正恢复股数 = `qty_original`；成本同理。
+4. 现金：买入流出 `Σ(amount+commission)`、卖出流入 `Σ(amount−commission)` 与现金缓存及 realized_pnl 推导一致。
+5. realized_pnl 全量重算值 = 报表值。
+
+## 11. UNVERIFIED / UNPROVEN
+
+UNVERIFIED：Longbridge fill 字段语义（amount 毛/净、commission 构成、trade_id 唯一性与稳定性、证券标识字段、更正/bust 流程、快照水位与分页）；币种与最小价位对分币取整的影响。
+
+UNPROVEN：直写 DB 绕过约束；锚与 DB 同毁时账本完整性；应用层身份校验在 schema 缺口补齐前的实际拦截能力（无测试证据）。
+
+## 12. 测试要求（全部 NOT RUN）
+
+未来实现后至少实跑并留原始输出：重复 fill 投递、同键异内容冲突、超卖隔离、乱序 SELL 等待、尾差三例（成本/proceeds/commission）逐分验算、部分批次注入后拒绝补齐、并发分配同一 lot、崩溃点注入（事务提交前/后）、冲正防重复（同键/换键/超额）、跨账户/跨版本/跨币种/跨 venue 分配拒绝、缓存与推导值不一致触发 DIVERGED。以上均未运行，不得以设计文档代替测试结论。
+
+最终状态：ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED。测试 NOT RUN。
+
+===== GLOBAL_AND_ACCOUNT_ANCHOR_PROTOCOL_V1_2.md =====
+# Global/Account Anchor V1.2 (问题1/2)
+原条款:ANCHOR_UPDATE_PROTOCOL单锚(lsn,head,epoch),HASH_CHAIN双链但锚只账户。故障:账户锚成功全局未锚时跨账户删除/重排不可检;多账户并发锚乱序旧覆盖新。旧为何不能防:无global anchor绑定,anchor_seq范围未定。
+新约束:global anchor=(global_anchor_seq全局单调,global_lsn,global_head_hash,epoch_vector_hash,wall) CAS期望旧seq;account anchor=(account_id,account_anchor_seq账户级单调,account_lsn,account_head_hash,epoch)。anchor_seq明确:全局与账户各一序列不可混用。验证顺序:先global(全库LSN连续+global链)→再逐账户链→checkpoint签名→anchor_state比对,任一不一致禁新风险。串行化:单锚定协调者进程内队列按global_lsn升序,账户锚在对应global锚成功后才发;并发提交本地LSN序即锚序,禁止并行CAS同锚。
+CAS冲突:重读外部,本地lsn<=外部且hash一致=重复幂等成功;同lsn异hash=BLOCKED;本地<外部=BLOCKED回滚嫌疑;乱序请求(旧lsn后到)拒绝不覆盖;重复请求同seq同内容幂等,异内容冲突隔离;结果未知:查外部消解,未知禁新风险禁假设;外部不可用:停新风险保留查询,积压超Nmax/Tmax保持BLOCKED。旧LSN永不覆盖新水位(CAS+单调CHECK)。单账户锚不证明全局完整,全局验证必须global anchor。
+半成功恢复:账户成功全局失败→状态ANCHOR_PARTIAL禁新风险,按已锚账户水位补global锚(内容由本地重算须与账户锚一致否则BLOCKED);全局成功账户失败→补账户锚,补前该账户禁新风险其他账户亦禁(全局水位已前移)。事务:本地COMMIT→global CAS→account CAS→本地anchor_state同事务记录两seq;崩溃任点重启以外部为准补记禁回退。未解决:锚存储选型/托管UNVERIFIED,锚回滚/同毁UNPROVEN。
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== HASH_CHAIN_TOPOLOGY_V1.md =====
+# Hash Chain Topology V1.1（修全局LSN/账户链）
+原 G-1/G-2/J-2。旧:全局LSN与账户checkpoint关系不明。 新拓扑:
+单SQLite库=全局LSN唯一单调(AUTOINCREMENT只增,回滚不复用已提交LSN;未提交回滚LSN可复用但事件不存在)。每账户独立hash链:account_head=SHA256(domain|prev_account_hash|lsn|epoch|event_id|payload_hash|fact_class),genesis=SHA256(domain|account_id)固定。全局链global_prev_hash串联全库事件防跨账户删改。checkpoint/anchor按账户(lsn=该账户最后事件LSN,head=account_head,epoch);账户无新事件时checkpoint引用上次lsn不伪造。验链:按LSN升序重算双链至锚,账户链断裂或全局断裂=BLOCKED。跨账户事件不可比序仅LSN序。尾截断:账户head<锚检出;未锚窗口UNPROVEN(G-8)。
+测试NOT RUN。
+
+## V1.2修订
+global/account双锚绑定与验证顺序见GLOBAL_AND_ACCOUNT_ANCHOR_PROTOCOL_V1_2;单账户锚不证明全局。
+
+===== IDENTITY_IDEMPOTENCY_SPEC_V1.md =====
+# Identity & Idempotency Spec V1
+I-1 区别：intent_id=本地意图身份；client_order_id=发券商幂等键（能力UNVERIFIED）；broker_order_id=券商分配；event_id=journal事件；trade_id/fill_id=券商成交；idempotency_key=append去重键。六者不可互替。
+I-2 生成：intent先落盘，intent_id=UUIDv7随机128位持久化后才claim；禁止崩溃后再生新intent冒充同一意图（R03 D01），重启读回原intent。
+I-3 client_order_id=确定性派生`abcde1-`+SHA256(account|version|intent_id)前32hex，同一intent恒同值；版本号不入派生（防升级换键）。
+I-4 event_id=SHA256(domain|lsn前置字段集)全256位不截断，字段长度前缀编码，Decimal规范化（去尾零/定标）冻结字段集（修R02 D9）。
+I-5 规范化：UTF-8、字段序冻结、整数十进制无前导零、价格Decimal字符串、时间epoch毫秒、枚举大写；规范化版本写入payload。
+I-6 碰撞：128位以上+UNIQUE约束兜底，碰撞冲突=隔离BLOCKED不静默合并。
+I-7 append双层键：intent层idempotency_key+事件层event_id，后续事件各有键（修R03 D02）。
+I-8 无trade_id：禁止合成逐笔trade_id，降级累计量对账INFERRED（R02 D8）。
+I-9 重复同内容：全字段比对一致=DUPLICATE_SAME幂等返回原结果，不重复入账（修R01 F-03只比价格）。
+I-10 重复异内容：同键异payload=CONFLICT隔离冻结该订单/账户新风险，人工消解，禁restate吸收/覆盖。
+I-11 UNKNOWN提交：发单结果未知禁重发，先查券商（client_order_id/broker_order_id/时间窗）消解；查不到≠未接受，保持UNKNOWN（RECOVERY S-5）。
+I-12 DUPLICATE响应：转对账流程禁再次发送。
+I-13 Longbridge UNVERIFIED：client_order_id唯一作用域/重复提交语义/trade_id稳定性/分页一致性全部UNVERIFIED，只读实测前不假设支持。
+I-14 更正事件：券商更正以新event_id+supersedes链接，不改历史，同trade_id异内容走I-10（修R05 D05双计）。
+关闭条件：mock+再生/碰撞/同异内容/UNKNOWN测试实跑+Longbridge只读实测报告。NOT RUN。
+
+## V1.1修订(I-3/I-4,约束C/G)
+I-3修正:client_order_id=`abcde1-`+SHA256(account_id|intent_id)前32hex,version不入派生(旧表述含version矛盾作废)。I-4修正:event_id=SHA256(domain|idempotency_key|payload_hash),提交前确定不依赖LSN,LSN仅提交位置。未验证券商幂等前禁承诺exactly-once submission(约束C),UNKNOWN禁自动失败(约束D)。同trade_id异内容隔离(约束G)。
+
+## V1.2修订
+删除旧I-4 LSN定义,唯一正式event_id=SHA256(domain|idempotency_key|payload_hash)含account域;idempotency作用域(account,event_type);client_order_id UNIQUE(account,client_order_id);同键同/异见CONFLICT_AUDIT;Longbridge UNVERIFIED。
+
+===== INFERRED_FILL_REVERSAL_MODEL_V1.md =====
+# Inferred Fill Reversal Model V1.1（修P-7/P-8,约束H）
+原 P-6/P-7/P-8。旧:三序概述无多快照/部分/重复/乱序完整模型。 新:
+## 模型
+inferred qty_original/qty_open,永不入fills/真实累计(P-5)。生成依据:完整快照(P-11)累计量-真实累计-已有OPEN推断量=差额>0才生成,basis_snapshot_hash必填。重复快照:同snapshot_hash幂等不生成;新快照差额≤0不生成,差额变小只冲销不负生成。
+## 冲销
+真实fill到达同事务:按intent FIFO冲销OPEN推断 min(fill.qty,Σqty_open),写inferred_reversal(trade_id链接),qty_open递减至REVERSED;fill超推断量部分为纯真实。部分成交多笔逐笔冲销。乱序:真实先到则后续推断差额扣除真实;推断先到后真实冲销;快照乱序(as-of水位倒退)拒绝生成只记录。真实量最终<推断量:剩余OPEN保留标记差异冻结,不自动删除不解差异(P-6),人工/新证据消解。同trade_id异内容隔离CONFLICT(约束G)不冲销。推断撤销事件可追溯basis/reversal链。
+测试NOT RUN。
+
+## V1.2修订
+快照身份/水位/分页/条数/冲销绑定/防重复见INFERRED_SNAPSHOT_AND_REVERSAL_SPEC_V1_2;UNIQUE(inferred_id,trade_id)。
+
+===== INFERRED_SNAPSHOT_AND_REVERSAL_SPEC_V1_2.md =====
+# Inferred Snapshot/Reversal V1.2 (问题5)
+原条款:P-11快照分页+INFERRED模型basis_snapshot_hash。故障:快照无身份元数据,重复/回退快照重复生成推断,冲销无唯一真实绑定可重复冲销超量。旧为何不能防:snapshot_hash未定义构成,inferred_reversal UNIQUE含lsn可换lsn重复。
+新约束:snapshot表(snapshot_id PK,account_id,venue,as_of_watermark,page_count,record_count,snapshot_hash=SHA256(规范化全记录+水位+条数),pagination_complete CHECK=1,received_lsn,state VALID/SUPERSEDED/INVALIDATED);分页未终结/条数不符/as_of倒退=INVALIDATED不生成推断只记录;同snapshot_hash重复=幂等;快照回退(水位<已处理)拒绝;失效快照生成的OPEN推断标记CONFLICT冻结不自动删。
+冲销:reversal_type REAL_FILL/CORRECTION二分;REAL_FILL必须FK绑定唯一fills(account,venue,trade_id)且同account/intent;CORRECTION绑定snapshot_id+approver。防重复:UNIQUE(inferred_id,trade_id)去lsn;总量约束触发器SUM(reversal.qty)<=qty_original且qty_open>=0同事务;重复/乱序/部分逐笔冲销;真实超推断部分纯真实。INFERRED不入真实累计、不单独解除对账差异、不触发CLEAN。事务:fill+link+reversal+qty_open同事务。恢复:快照失效后差异队列人工。未解决:券商快照水位语义UNVERIFIED。
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== INTEGRITY_EXTERNAL_ANCHOR_SPEC_V1.md =====
+# Integrity & External Anchor Spec V1
+G-1 LSN：journal全局单调递增，account_current绑定(lsn,head_hash)。
+G-2 hash链：head_hash=SHA256(domain|prev_hash|lsn|epoch|event_id|payload_hash|fact_class)，定宽编码，domain表冻结，genesis固定常量强制（修R04 A5）。
+G-3 验链：启动全验至anchor，任一断裂=BLOCKED。
+G-4 checkpoint：(account,lsn,head_hash,epoch,wall_time)独立Ed25519签名，key_id入头。
+G-5 新鲜度：VALID须head_lsn-checkpoint_lsn≤Nmax且年龄≤Tmax（参数待拍板，未定前BLOCKED），超限尾截断窗口视为不可接受（R04 A1）。
+G-6 外部锚：库外单调高水位(lsn,head_hash,epoch) CAS只增，存储与DB不同故障域；锚更新失败停新风险。
+G-7 密钥托管：签名私钥独立托管不在数据目录，公钥pinned；同key伪造回滚靠锚单调+链连续双检（R04 A2）。托管方案未拍板=UNVERIFIED。
+G-8 尾截断检测：head<anchor或checkpoint不连续=检出BLOCKED；锚后未锚定尾部截断仅靠新鲜度界限，窗口内UNPROVEN。
+G-9 整库回滚：回滚至锚前检出；回滚至锚后且伪造签名需私钥，私钥泄露时不可检UNPROVEN。
+G-10 备份恢复：恢复后验链+锚比对+epoch≥anchor才开放，否则人工BLOCKED（F-12）。
+G-11 verdict防重放：verdict绑定(lsn,head_hash,epoch,nonce)，旧verdict不授权新状态。
+G-12 无法检测明示：锚与DB同毁、锚存储被回滚、私钥泄露、未锚定窗口截断、root直写重签——均UNPROVEN，禁止“绝对不可篡改”表述。
+G-13 unsigned/legacy：无签名checkpoint、legacy hash一律拒绝不计数放行。
+G-14 verifier独立只读进程，不写账本，verdict非VALID全BLOCKED。
+关闭条件：mock截尾/回滚/伪造checkpoint/verdict重放测试实跑+锚存储与托管拍板。NOT RUN。
+
+## V1.1修订(G-6/拓扑,约束E)
+锚提交顺序见ANCHOR_UPDATE_PROTOCOL_V1.md,锚DB不一致禁新风险。全局LSN/账户链拓扑见HASH_CHAIN_TOPOLOGY_V1.md。
+
+===== NETWORK_SEND_AUTHORITY_PROTOCOL_V1_2.md =====
+# Network Send Authority V1.2 (问题3)
+原条款:F-10发单前二次校验,SENDING发送前持久化。故障1:SENDING COMMIT后网络前暂停,接管者见SENDING不知已发未发。故障2:epoch检查通过后、socket发出前被接管,旧发送者仍发出。旧为何不能防:DB fencing只围DB写,围不住已启动的网络副作用,检查与发送非同一临界区。
+新约束:唯一网络发送出口=协调者进程内SendGateway,executor无券商凭证无直连权限(OS/网络策略,部署UNVERIFIED);发送请求须带(intent_id,epoch,claim_gen,boot_id)Gateway同进程锁内复验fence当前值+intent=SENDING+未发送标记,复验与标记SEND_ATTEMPTED同DB事务COMMIT后才发网络。仍存在标记后发出前暂停窗口:该窗口一律UNKNOWN禁重发,靠券商查询消解,不声称消除。
+旧发送者暂停/恢复:恢复首动作查epoch,失主自锁禁发;失联/超时:接管者将SENDING/UNKNOWN冻结对账不重发;接管后旧Gateway请求因epoch不匹配拒绝。超时≠未接受。明确:数据库fencing不能原子围住券商网络副作用,无exactly-once承诺(Longbridge幂等UNVERIFIED)。事务:SENDING事务→Gateway复验事务→网络→结果inbox事务;崩溃任点UNKNOWN。未解决:凭证隔离部署证明、券商查询消解能力UNVERIFIED。
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== PROVENANCE_ACCOUNTING_SPEC_V1.md =====
+# Provenance & Accounting Truth Spec V1（统一provisional/INFERRED/INFERENCE）
+P-1 三级：BROKER_FACT（可信通道原始报告）/INFERRED（推断）/INTERNAL（本地意图状态）。旧名provisional/INFERENCE废止。
+P-2 盖章：fact_class由接收通道代码赋予，payload自报字段忽略；调用方无权指定BROKER_FACT（修R01 A-01/R03 D06/R05 D06）。
+P-3 原文留存：原始券商报告字节存inbox，raw_hash=SHA256(原文)入journal，解析字段可由原文复算。
+P-4 hash覆盖：event hash覆盖全字段含fact_class/epoch/lsn前置（G-2），门校验与落盘同事务防TOCTOU。
+P-5 真实累计：filled_qty/金额仅BROKER_FACT fills累计，UNIQUE(account,venue,trade_id)。
+P-6 INFERRED不冒充：无trade_id/借价推断一律INFERRED，不生成逐笔成交、不入累计、不解对账差异、不触发CLEAN。
+P-7 关联冲销：INFERRED记录含依据快照hash；真实成交到达同事务链接supersedes并冲销推断量，净额只计真实（修R02 D7/R01 A-02）。
+P-8 三序：推断先到→真实冲销；真实先到→推断生成时查已有真实量只补差额差额为零不生成；乱序/部分到达按累计差额逐笔冲销，剩余推断保留标记。
+P-9 同trade_id异内容：隔离CONFLICT冻结，不覆盖不吸收（I-10）。
+P-10 超量/overfill：真实累计超订单量=异常冻结保留事实，不抬量不丢弃。
+P-11 快照权威：对账快照须分页终结标记+条数+as-of水位，截断快照不得回滚状态（R02 D10/R05 D07），完整性自报无效。
+P-12 external单：外部/未知来源持仓差异不自动归属四版，external≠CLEAN。
+关闭条件：mock三序/伪造/同id异内容/截断快照测试实跑。NOT RUN。
+
+## V1.1修订(P-7/P-8,约束G/H)
+推断多快照/部分/重复/乱序冲销见INFERRED_FILL_REVERSAL_MODEL_V1.md;推断可追溯关联撤销永不入真实累计;同trade_id异内容隔离不冲销。
+
+===== RECOVERY_STATE_MACHINE_SPEC_V1.md =====
+# Recovery State Machine Spec V1
+S-1 状态：BOOT_LOCKED→INSTANCE_CHECK(epoch接管F-3)→INTEGRITY_VERIFY(G-3)→INBOX_REPLAY→BROKER_RECONCILE→LEDGER_RECONCILE→RISK_EVALUATE→RECOVERY_CLEAN/RECOVERY_FAILED。CLEAN≠NORMAL，NORMAL须另行授权。
+S-2 发送前崩溃：intent RECORDED未claim可恢复claim；已claim未SENDING查epoch后决定。
+S-3 发送后响应前崩溃/券商已接受本地未落盘：SENDING→UNKNOWN，禁重发，查券商消解（I-11）。
+S-4 部分成交：BROKER_FACT累计，剩余量保持，推断冲销P-8。
+S-5 UNKNOWN：不自动失败不自动重发不释放预留，冻结新风险保留查询/对账。
+S-6 推断后真实：P-7同事务冲销后才可CLEAN评估。
+S-7 查询超时/分页不完整：RECONCILE_INCOMPLETE保持BOOT_LOCKED，分页终结+条数校验P-11，超时≠无单。
+S-8 DB提交未知：查LSN/event_id消解J-12，禁止假设回滚重写。
+S-9 旧executor恢复：epoch校验拒绝写入自锁F-4，其在途UNKNOWN归新主对账。
+S-10 E层不可用：恢复停在BOOT_LOCKED，新风险BLOCKED，已确认持仓风险降低通道待拍板未定前不自动卖。
+S-11 账本券商不一致：差异队列冻结，INFERRED不解差异P-6，人工/证据消解。
+S-12 FAILED终态：new session不得绕过，须人工授权事件落journal（修R05 D02）；advance旁路删除，状态转移仅persist_transition事务。
+S-13 NULL/未知status：计入未完成，禁漏计。
+S-14 lookback窗口：由最老UNKNOWN intent时间推导，窗口外未查=BLOCKED，Longbridge查询能力UNVERIFIED。
+S-15 每步证据落journal J-10，evidence绑定lsn。
+S-16 异常/断电/锁冲突：fail-closed停新风险，synchronous=FULL，kill-9测试不证明断电耐久UNPROVEN。
+关闭条件：mock 11场景全覆盖测试实跑原始输出。NOT RUN。
+
+## V1.1修订(约束A/D)
+SENDING发送前持久化,崩溃后SENDING/UNKNOWN禁自动解释失败禁重发,查券商消解;锚不一致停BOOT_LOCKED禁新风险。
+
+===== SENDGATEWAY_STALE_PROCESS_RISK_V1_3.md =====
+# SendGateway Stale Process Risk V1.3（设计文档）
+
+状态：ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试：NOT RUN
+
+本文只定义旧（stale）SendGateway 进程的风险模型与隔离要求。不写代码、不建库、不改现有系统、不连券商。承接 `NETWORK_SEND_AUTHORITY_PROTOCOL_V1_2.md` 的唯一发送出口与 SEND_ATTEMPTED 标记设计；本文把“标记之后旧进程恢复仍可能发送”这一残余风险写死，并规定何种条件下才允许新主发送。文中“必须/禁止”是未来实现与审计的验收条件，不表示已经实现或通过。
+
+## 1. 禁止性声明（先行）
+
+以下说法一律禁止出现在设计、汇报与验收结论中：
+
+1. 禁止称“SQLite fencing / epoch 校验阻止了旧进程的网络发送”。数据库 fencing 只围住数据库写入，围不住已经启动或即将启动的网络副作用。
+2. 禁止称“检查 epoch 后发送”等于原子发送。检查与发送之间永远存在暂停窗口（见第 3 节）。
+3. 禁止称系统提供 exactly-once 下单。券商侧幂等语义未核实前（第 8 节），最多只能承诺“本地至多标记一次发送尝试 + 未知结果冻结对账”。
+4. 禁止称“查单未发现 = 券商未接受”（第 7 节）。
+5. 禁止称“接管完成 = 旧进程已无害”。接管只改变数据库中的 epoch，不杀死旧进程、不撤销已发出的字节、不使旧凭证失效。
+
+## 2. 威胁模型：旧进程如何存活
+
+stale 进程指持有旧 epoch、旧 boot_id 或旧凭证、但仍可能执行发送路径的进程实例。产生途径至少包括：
+
+1. 进程被暂停后恢复：SIGSTOP/SIGCONT、虚拟机快照恢复、宿主机挂起、容器冻结、长时间 GC 或系统调度饿死。暂停期间租约过期、新主接管、epoch 递增，旧进程恢复时其内存中的校验结果仍是暂停前的“通过”。
+2. 网络分区：旧进程与数据库/协调者失联但与券商网络仍通；或反之。新主因失联判定接管，旧进程并未死亡。
+3. 重复部署：新旧两个 Gateway 实例同时运行（升级未停旧、编排系统误判重启、人工误启动第二份）。
+4. 凭证副本：旧进程内存中、旧配置文件中、备份或日志中残留的券商凭证被旧进程或第三方继续使用；数据库 epoch 对凭证副本毫无约束力。
+5. 时钟异常：墙钟回拨使旧进程误判租约未过期；单调时钟跨重启不可比，旧 boot 的租约判定只能靠 epoch 与 boot_id，不能靠时间戳推断旧进程已死。
+
+共同点：旧进程的危险不取决于它“是否知道自己已失主”，而取决于它恢复执行的瞬间位于发送路径的哪一点。
+
+## 3. 发送路径与暂停窗口
+
+发送路径阶段（设计要求）：
+
+1. intent 进入 `SENDING` 并持久化（含 epoch、claim_gen、client_order_id）。
+2. SendGateway 在单进程锁内复验：fence epoch 与请求 epoch 一致、intent 仍为 `SENDING`、无既有发送标记；复验与写入 `SEND_ATTEMPTED` 标记在同一数据库立即写事务内完成，条件更新失败即拒绝发送。
+3. `SEND_ATTEMPTED` 事务提交后，才允许发起网络发送。
+4. 收到券商明确应答并落 inbox 后，intent 才可离开未知域（`SENT_ACK`/`REJECTED` 等终态判定见第 6 节）。
+
+暂停窗口逐段分析：
+
+| 暂停点 | 恢复后行为 | 风险 |
+|---|---|---|
+| 阶段 2 事务提交前 | 事务或回滚或在恢复后提交；若新主已递增 epoch，条件更新必须失败，旧进程不得发送 | 低，前提是条件更新真的绑定 epoch 且事务未在接管前已提交 |
+| 阶段 2 提交后、阶段 3 发出前 | 旧进程内存中是“已标记、待发送”；新主看到 `SEND_ATTEMPTED` 只能判定 UNKNOWN 并冻结；旧进程恢复后仍可能把订单真正发出 | **核心残余风险**：订单可能在接管之后、甚至在新主已做对冲/替代决策之后才到达券商，形成重复敞口或反向敞口 |
+| 阶段 3 发出中（字节在内核缓冲/网络途中） | 无法撤回；券商可能已接受、可能未收到、可能部分处理 | 结果 UNKNOWN；任何本地状态都不能证明券商侧事实 |
+| 阶段 4 应答到达前 | 券商可能已成交而本地无记录 | UNKNOWN；靠查询对账消解，消解能力 UNVERIFIED |
+
+阶段 2 之后再做一次 epoch 检查（“发送前最后一查”）只能缩小窗口，不能消除：检查通过与字节发出之间仍可暂停。把检查做得再靠近 socket，也改变不了“检查与网络副作用不在同一临界区”这一事实。设计必须按“旧进程在 SEND_ATTEMPTED 后恢复并成功发送”这一最坏情形做风险预算，而不是假设它不会发生。
+
+## 4. 接管规则：新主何时可以发送
+
+新主接管分两级，禁止混为一谈：
+
+1. **恢复接管**（允许）：递增 epoch、冻结 `SENDING`/`SEND_ATTEMPTED`/UNKNOWN intent、查询对账、写 journal。恢复接管不要求证明旧进程死亡。
+2. **发送接管**（严格条件）：新主开始发送新订单前，必须满足以下至少一条可验证的隔离证明，否则新发送保持 BLOCKED：
+   - 旧 Gateway 进程已被证实终止：同机场景下 PID + boot_id 对应进程已退出且被回收（仅“发过 SIGKILL”不算，必须确认退出）；跨机场景下旧实例所在节点已隔离且其出口被切断。
+   - 旧凭证已被券商侧撤销或轮换完成且新凭证与旧凭证可区分：撤销生效的确认方式与传播延迟 UNVERIFIED，未核实前此条不得单独作为放行依据。
+   - 网络出口隔离已生效：旧实例的券商出口（防火墙/代理/网络命名空间）被切断且切断动作可验证；仅改本地配置不算，必须有出口侧证据。
+
+三条均无法证明时，新主只能做恢复接管：查单、对账、报告，禁止发送新订单，禁止以“租约已过期很久”为由推定旧进程已死。等待时长不是死亡证明。
+
+对 `SEND_ATTEMPTED` 的既有 intent，新主无论何种接管级别都禁止重发（同 client_order_id 或新 client_order_id 均禁止，见第 8 节）；其敞口按“可能已成交”全额预留资金/持仓，替代订单若会与可能成交叠加成超限敞口，必须先消解 UNKNOWN 或经人工风险批准并记录。
+
+旧进程恢复后的自锁要求：恢复后首个动作必须是复查 epoch/boot_id，失主即自锁禁发并报告。但自锁只约束“恢复点在发送路径之前”的情形；恢复点已越过 SEND_ATTEMPTED 时自锁来不及阻止那一次发送，设计与汇报必须明示这一点，禁止把自锁描述为完整防护。
+
+## 5. 隔离设计要求
+
+### 5.1 进程隔离
+
+1. 唯一网络发送出口为协调者进程内的 SendGateway；executor 进程无券商凭证、无直连券商的网络权限，只能向 Gateway 提交 intent 引用（intent_id），不得提交可篡改的订单参数——Gateway 必须从数据库读取 intent 内容并复验，禁止信任 executor 传来的 symbol/qty/价格。
+2. Gateway 与 executor 使用不同 OS 用户与权限；executor 无法读取 Gateway 的凭证文件、内存与环境变量。部署方式（容器/系统服务/权限位）UNVERIFIED，须在实现阶段留证，不得预先声称已隔离。
+3. Gateway 单实例约束必须有进程级机制（锁文件/编排单副本/端口独占等）加启动时 boot_id 注册；发现同账户已有活跃 Gateway 注册时，新实例拒绝进入发送模式，只允许只读恢复模式。单实例机制本身防不住暂停恢复的旧实例，故仍须第 4 节接管规则。
+4. Gateway 发送路径设硬性上限：单笔 qty/金额、symbol 白名单、价格偏离、单位时间发送数。旧进程即使误发，也被上限钳制；上限参数待拍板，未拍板前不得声称已有钳制。
+
+### 5.2 凭证隔离与撤权
+
+1. 券商凭证只存在于 Gateway 进程的受控存储中，禁止出现在 executor 配置、代码仓库、日志、审计包与公开链接中。审计包发出前必须扫描并明示不含凭证。
+2. 凭证应按实例区分（每 Gateway 实例独立凭证或可独立撤销的会话），使撤旧不伤新。若 Longbridge 只支持单一共享 API key/会话，则撤权必然同时影响新主：此时接管发送必须等待轮换完成且旧 key 确认失效，轮换期间新发送 BLOCKED。该能力 UNVERIFIED，核实前按最坏情形设计。
+3. 撤权动作清单（接管或疑似泄露时）：撤销/轮换旧凭证、断开旧会话、切断旧出口、封存旧实例日志与 boot_id 记录、journal 记录撤权事件与证据。每一项的完成必须有证据（券商侧确认、出口侧日志），“已执行命令”不等于“已生效”。
+4. 凭证最短有效期、IP 白名单、权限分级（只读行情 vs 交易）若券商支持必须启用；是否支持 UNVERIFIED。行情凭证与交易凭证禁止共用同一把钥匙图省事。
+
+### 5.3 网络出口隔离
+
+1. 券商流量只允许经指定出口（代理/网关/固定 IP）发出；executor 与其他进程的券商域名/IP 直连在网络层拒绝。网络策略的实际部署与验证方法 UNVERIFIED。
+2. 出口层应能按实例身份限流与熔断：发现旧 boot_id 的流量在接管后出现时，出口层直接拒绝并告警。出口层身份如何与 boot_id 绑定待设计，不得假装已有。
+3. 出口切断是第 4 节发送接管的隔离证明之一，其生效证据必须来自出口侧（如代理日志、防火墙规则版本），不能只凭 Gateway 本地自报。
+
+## 6. UNKNOWN 边界
+
+intent 状态与可证明事实的对应关系：
+
+| 状态 | 可证明 | 不可证明 |
+|---|---|---|
+| `RECORDED`/`CLAIMED`（未进 SENDING） | 未发送，前提是唯一出口与凭证隔离成立 | 若存在凭证副本或第二出口，此证明失效，整体降级为 UNPROVEN |
+| `SENDING`（未标记 SEND_ATTEMPTED） | 未发送，前提同上且标记先于发送的顺序被严格执行 | 旧进程是否正停在标记事务内（恢复后标记将因 epoch 校验失败而拒绝，见第 3 节） |
+| `SEND_ATTEMPTED` | 本地已决定发送且标记已持久化 | 是否已发出、券商是否接受、是否成交——全部未知 |
+| 超时无应答 | 本地未收到应答 | 券商未接受（超时不等于拒绝） |
+| `SENT_ACK` | 券商已应答接受（应答内容与 client_order_id/broker_order_id 匹配并落 inbox） | 最终成交数量与价格（以 fill 为准） |
+| `REJECTED` | 券商明确拒绝且应答可验证 | —（拒绝应答的真实性与字段语义 UNVERIFIED） |
+
+规则：`SEND_ATTEMPTED` 之后的一切不确定结果一律归入 UNKNOWN 冻结域：不重发、不释放预留、不假设未成交、不以本地超时改判拒绝。UNKNOWN 的消解只能靠券商侧证据（查询到订单/成交、或满足第 7 节严格条件的未接受证明、或人工在券商界面核实并留证）。
+
+取消请求同样适用：发出取消后无应答，订单可能已取消、可能已成交、可能仍挂单；取消的 UNKNOWN 不得被当作“已取消”释放敞口。
+
+## 7. 查单未发现不证明未接受
+
+查询返回“无此订单”只是弱证据，以下任一因素都可造成假阴性：券商查询接口的最终一致性延迟；分页未取全（page_count/record_count 与水位未校验）；查询时间窗（lookback）不覆盖发送时刻或时区换算错误；按 symbol/状态过滤条件漏掉目标状态；client_order_id 查询不受支持而被迫用其他字段模糊匹配；订单已成交并从挂单查询中消失、成交查询另有延迟；账户标识映射错误查错账户。以上字段与语义对 Longbridge 均 UNVERIFIED。
+
+因此：
+
+1. 单次查无此单，UNKNOWN 保持冻结，禁止据此重发或释放预留。
+2. 未接受证明须同时满足：查询覆盖发送时刻前后的完整时间窗、分页完整性有水位证据、订单与成交两类查询均查无、重复查询跨越券商一致性延迟上限（该上限 UNVERIFIED，未核实前不得自定数值放行）、且有人工复核记录。条件不齐，结论只能是“仍未知”。
+3. 查询证据必须落 inbox/journal：查询参数、返回原文哈希、水位、时间。无证据的“查过了没有”不构成消解依据。
+4. 人工在券商 App/网页核实可作为证据之一，但须记录核实人、时间、所见状态截图或等价留证；口头“没看到”不算。
+
+## 8. Longbridge 幂等 UNVERIFIED 与禁自动重发
+
+以下语义全部 UNVERIFIED，未经券商文档与实测（实测本身须另行授权，当前不连券商）核实前，禁止假设成立：
+
+1. `client_order_id` 是否唯一、唯一范围（账户/全局）、有效期、重复提交时是拒绝、返回原单还是生成新单。
+2. 重复提交的应答字段能否区分“原单已接受”与“新单已接受”。
+3. `trade_id`/`broker_order_id` 的稳定性与查询可用性。
+4. 订单状态枚举、分页与一致性模型、查询 lookback 上限。
+
+由此定死规则：
+
+1. **禁止自动重发**：UNKNOWN intent 禁止以相同 client_order_id 自动重发（幂等未证实，可能生成第二单），更禁止换新 client_order_id 重发（必然可能双单）。
+2. 重发只能发生在第 7 节未接受证明齐备、人工明确批准之后，且必须新建 intent 并以 supersedes 关系引用原 intent；原 intent 保留 UNKNOWN 历史与消解证据，禁止改判为“从未发送”抹除记录。
+3. 任何“券商应该支持幂等”的经验性说法不得写入放行依据；核实结论必须附文档出处或实测原始记录，并升协议版本后才可调整本节规则。
+
+## 9. 故障注入与验收口径（全部 NOT RUN）
+
+未来实现后至少实跑并留原始输出：
+
+1. 在 SEND_ATTEMPTED 提交后、网络发出前暂停 Gateway，接管后恢复旧进程，验证新主冻结 UNKNOWN、不重发、敞口预留正确，并如实记录旧进程是否发出（预期：可能发出，系统不得声称阻止成功）。
+2. epoch 检查通过后、标记事务提交前暂停并接管，验证旧进程恢复后标记被 epoch 条件拒绝、未发出。
+3. 双 Gateway 实例同时启动，验证第二实例被拒入发送模式。
+4. executor 进程尝试直连券商与读取凭证，验证网络层与权限层拒绝。
+5. 撤权演练：轮换凭证后旧凭证发送被券商拒绝的证据与生效延迟实测。
+6. 查单假阴性演练：分页截断、时间窗错误时系统保持 UNKNOWN 不放行。
+7. 超时、断连、应答丢失、取消无应答时状态归入 UNKNOWN 且预留不释放。
+
+以上均未运行。故障注入未实跑前，stale 进程风险只能标记为已识别未验证，禁止声称已防住。
+
+## 10. UNVERIFIED / UNPROVEN 汇总
+
+UNVERIFIED：Longbridge 幂等与查询语义（第 8 节）、凭证按实例区分与撤权生效方式、IP 白名单与权限分级支持、Gateway 进程/凭证/出口隔离的实际部署、出口层 boot_id 绑定、发送上限参数。
+
+UNPROVEN：fence 围住已启动的网络副作用（原理上不成立，见第 1 节）；暂停恢复的旧进程在 SEND_ATTEMPTED 后不发送（原理上无法保证，只能靠隔离证明与敞口冻结兜底）；凭证无副本；查单阴性结果的完备性。
+
+残余风险明示：即使全部设计落实，SEND_ATTEMPTED 后暂停、接管、旧进程恢复发送这一路径仍可能产生一笔“接管后到达券商”的订单。系统的正确姿态是事前隔离（凭证/出口/进程）、事中冻结（UNKNOWN 不重发、敞口预留）、事后对账消解，而不是宣称该路径已被消除。安全门保持 BLOCKED，直至隔离部署证据、幂等核实与故障注入实跑齐备并经独立审计。
+
+最终状态：ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED。测试 NOT RUN。
+
+===== UNVERIFIED_ASSUMPTIONS_V1.md =====
+# Unverified Assumptions V1
+UNVERIFIED：Longbridge client_order_id唯一/重复语义、trade_id稳定性、订单成交字段、分页/一致性/状态枚举、查询lookback；五源码commit ORIGINAL_COMMIT_NOT_VERIFIED；锚存储选型、私钥托管、Nmax/Tmax/TTL参数；exits通道拍板。
+UNPROVEN：未锚定窗口截断、锚DB同毁/锚回滚、私钥泄露重签、root直写、断电耐久（kill-9不证明）、fence围券商已发订单。
+全部测试NOT RUN；上游测试不冒充ABCDE测试；设计不等于修复/审计通过。
+最终状态：ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED
+
+V1.1新增UNVERIFIED:TTL/事务上限参数;UNPROVEN不变。NOT RUN。
+
+## V1.2修订
+V1.2新增UNVERIFIED:锚存储并发语义,SendGateway凭证隔离部署,券商快照水位,触发器迁移。UNPROVEN不变。NOT RUN。
+
+===== ACCOUNT_LEDGER_SCHEMA_V1_2.sql =====
+-- ACCOUNT_LEDGER_SCHEMA_V1_2 DESIGN_ONLY NOT RUN 问题4
+-- 金额整数分(cents),qty整数股,价格Decimal字符串(<=4dp),币种currency CHAR(3)默认USD CHECK
+CREATE TABLE account_balance(account_id TEXT NOT NULL,currency TEXT NOT NULL CHECK(length(currency)=3),
+ cash_cents INTEGER NOT NULL,reserved_cents INTEGER NOT NULL CHECK(reserved_cents>=0),
+ epoch INTEGER NOT NULL,lsn INTEGER NOT NULL,PRIMARY KEY(account_id,currency),
+ CHECK(cash_cents-reserved_cents>=0)); -- 可用不为负,四executor竞争同账户行CAS
+CREATE TABLE position_balance(account_id TEXT NOT NULL,symbol TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>=0),
+ reserved_qty INTEGER NOT NULL CHECK(reserved_qty>=0 AND reserved_qty<=qty),epoch INTEGER NOT NULL,lsn INTEGER NOT NULL,
+ PRIMARY KEY(account_id,symbol));
+CREATE TABLE fund_reservation(reservation_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,version TEXT NOT NULL,
+ intent_id TEXT NOT NULL UNIQUE REFERENCES intent(intent_id),kind TEXT NOT NULL CHECK(kind IN('BUY_CASH','SELL_QTY')),
+ currency TEXT,symbol TEXT,amount_cents INTEGER CHECK(amount_cents>0),qty INTEGER CHECK(qty>0),
+ filled_cents INTEGER NOT NULL DEFAULT 0,filled_qty INTEGER NOT NULL DEFAULT 0,
+ released_cents INTEGER NOT NULL DEFAULT 0,released_qty INTEGER NOT NULL DEFAULT 0,
+ state TEXT NOT NULL CHECK(state IN('ACTIVE','PARTIAL','RELEASED','CONSUMED','FROZEN')),
+ created_lsn INTEGER NOT NULL,updated_lsn INTEGER NOT NULL,
+ CHECK((kind='BUY_CASH' AND amount_cents IS NOT NULL AND qty IS NULL) OR (kind='SELL_QTY' AND qty IS NOT NULL)),
+ CHECK(filled_cents+released_cents<=COALESCE(amount_cents,0) OR kind='SELL_QTY'),
+ CHECK(filled_qty+released_qty<=COALESCE(qty,0) OR kind='BUY_CASH'));
+-- 预留:同事务fence校验+balance CAS(available>=amount)+reservation+journal;重复intent UNIQUE防重复预留
+-- 部分成交:fill入账同事务filled+=,剩余=amount-filled-released;终态(撤/拒/失效)同事务released=剩余,state CAS ACTIVE/PARTIAL->RELEASED防重复释放;UNKNOWN冻结不释放
+CREATE TABLE fill_reservation_link(account_id TEXT NOT NULL,venue TEXT NOT NULL,trade_id TEXT NOT NULL,
+ reservation_id TEXT NOT NULL REFERENCES fund_reservation(reservation_id),qty INTEGER NOT NULL CHECK(qty>0),
+ amount_cents INTEGER NOT NULL,lsn INTEGER NOT NULL,PRIMARY KEY(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,venue,trade_id) REFERENCES fills(account_id,venue,trade_id));
+CREATE TABLE lot(lot_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,version TEXT NOT NULL,symbol TEXT NOT NULL,
+ qty_open INTEGER NOT NULL CHECK(qty_open>=0),qty_original INTEGER NOT NULL CHECK(qty_original>0),
+ cost_cents_open INTEGER NOT NULL CHECK(cost_cents_open>=0),cost_cents_original INTEGER NOT NULL,
+ buy_trade_id TEXT NOT NULL,created_lsn INTEGER NOT NULL,UNIQUE(account_id,buy_trade_id));
+CREATE TABLE fifo_allocation(allocation_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,lot_id TEXT NOT NULL REFERENCES lot(lot_id),
+ sell_trade_id TEXT NOT NULL,qty INTEGER NOT NULL CHECK(qty>0),cost_cents INTEGER NOT NULL,
+ proceeds_cents INTEGER NOT NULL,realized_pnl_cents INTEGER NOT NULL,lsn INTEGER NOT NULL,
+ UNIQUE(account_id,sell_trade_id,lot_id)); -- 防重复成本分配
+CREATE TABLE ledger_adjustment(adjustment_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,kind TEXT NOT NULL
+ CHECK(kind IN('REVERSAL','MANUAL')),ref_id TEXT NOT NULL,amount_cents INTEGER NOT NULL,qty INTEGER,
+ reason TEXT NOT NULL,approver TEXT NOT NULL,lsn INTEGER NOT NULL,UNIQUE(kind,ref_id,adjustment_id));
+-- 冲正/人工:只追加新记录不改历史,须approver+reason+journal事件;余额更新与adjustment同事务
+-- 四executor:version仅归属标记,资金权威account_balance单行,竞争靠BEGIN IMMEDIATE串行+CAS,额度子限额另表version_quota(version,limit_cents,used_cents CHECK used<=limit)同事务校验
+CREATE TABLE version_quota(account_id TEXT NOT NULL,version TEXT NOT NULL,limit_cents INTEGER NOT NULL,
+ used_cents INTEGER NOT NULL DEFAULT 0 CHECK(used_cents>=0 AND used_cents<=limit_cents),
+ PRIMARY KEY(account_id,version));
+-- 事务边界:预留/成交/释放/FIFO/调整各自单事务含fence+journal+balance;崩溃回滚或UNKNOWN查lsn;删除策略:全部禁止DELETE/UPDATE历史(触发器见DATABASE_SCHEMA_V1 V1.2)
+ARCHITECTURE_DESIGN_ONLY
+IMPLEMENTATION_NOT_AUTHORIZED
+BROKER_CONNECTION_NOT_AUTHORIZED
+PAPER_TRADING_NOT_AUTHORIZED
+LIVE_TRADING_NOT_AUTHORIZED
+SAFETY_GATE_BLOCKED
+测试NOT RUN,38P0未关闭。
+
+===== ACCOUNT_LEDGER_SCHEMA_V1_3.sql =====
+-- ACCOUNT_LEDGER_SCHEMA_V1_3.sql 账本子集抽取 DESIGN_ONLY / NOT RUN
+-- 状态: ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED
+--        BROKER_CONNECTION_NOT_AUTHORIZED / PAPER_TRADING_NOT_AUTHORIZED / LIVE_TRADING_NOT_AUTHORIZED
+-- ============================================================================
+-- 唯一权威全集: DATABASE_SCHEMA_V1_3.sql (SHA256=1a9ee3d31465ac170224cbbf4a55cad528f1cca129c6e046513e1c848a760a21)
+-- 本文件只是全集中账本子集的逐字抽取 + 公式注释,供审计阅读。
+-- 禁止与全集叠加执行(表/触发器/索引同名同定义,叠加必冲突);
+-- 禁止单独执行本文件建库:它引用全集中的前置表 account_registry / intent / fills
+-- (及事务同写 journal / outbox / fence),子集本身不完整、不是可执行建库脚本。
+-- 建库(将来若获授权)只能执行全集一份;本文件任何与全集不一致处以全集为准并视为抽取缺陷。
+-- 测试: NOT RUN。本文件未建库、未连券商、未改现有系统。
+-- ============================================================================
+-- 记号(金额整数分 cents,数量整数股,价格 Decimal 字符串,禁 float):
+--   cash     = account_balance.cash_cents      账户总现金(含预留)
+--   reserved_cash = reserved = account_balance.reserved_cents  已预留现金
+--   avail = cash - reserved_cash >= 0; 崩溃恢复口径见 INVARIANTS 第 9 节
+--   qty      = position_balance.qty            总持仓; reserved_qty 已预留股数
+--   avail_qty= qty - reserved_qty >= 0
+--   R        = BUY 预留额 amount_cents; Q = SELL 预留股数 fund_reservation.qty
+--   第 i 笔 fill: q_i 股, price_i, amount_i(毛额分), fee_i=commission_cents(分)
+--   BUY  filled_cents 累计口径 = SUM(amount_i+fee_i)  [含手续费的总借记,非仅毛额]
+--   BUY  剩余预留 rem_c = R - filled_cents - released_cents >= 0
+--   SELL filled_qty 累计股数; 剩余 rem_q = Q - filled_qty - released_qty >= 0
+-- ----------------------------------------------------------------------------
+-- BUY 逐笔公式(每步单事务,含 fence 校验+journal+outbox,见 INVARIANTS 文档):
+--   预留: R = ceil_cent(limit_price * intent.qty) + fee_reserve_cents
+--         前置 avail>=R 且 version_quota.used+R<=limit 且四版 SUM(used)+R<=账户总限额
+--         reserved+=R; cash 不变; avail-=R; quota.used+=R; reservation=ACTIVE
+--         (limit_price 为 NULL 的 BUY 无有界 R -> 禁止预留/发单,见 UNPROVEN U-1)
+--   部分成交 i: debit_i = amount_i+fee_i; 须 debit_i<=rem_c(否则隔离冻结,不部分入账)
+--         cash-=debit_i; reserved-=debit_i; avail 不变
+--         filled_cents+=debit_i; filled_qty+=q_i; state=PARTIAL(未终态)
+--         新建 lot: qty_original=q_i, cost_original=amount_i+fee_i; quota.used 不变
+--                   (预留转为 lot 成本: rem_c + SUM(lot.cost_open) 守恒,见不变量 I-7)
+--   全部成交+终态确认: 同上入账最后一笔后 rel=rem_c(价差/费差余量)
+--         reserved-=rel; released_cents+=rel; quota.used-=rel; state=CONSUMED
+--         (filled_qty=intent.qty 且 filled_cents+released_cents=R)
+--   撤/拒/过期(终态且 filled_qty<intent.qty): rel=rem_c
+--         reserved-=rel; released_cents+=rel; quota.used-=rel; state=RELEASED
+--   UNKNOWN: state=FROZEN; reserved/quota.used/filled/released 全部不变,禁止释放
+-- ----------------------------------------------------------------------------
+-- SELL 逐笔公式:
+--   预留: 前置 avail_qty>=Q 且本 version 未预留 lot 股数>=Q(防卖其他 version 的 lot)
+--         reserved_qty+=Q; qty 不变; avail_qty-=Q; quota.used 不变; state=ACTIVE
+--   部分成交 i: credit_i = amount_i-fee_i(净入账); 须 q_i<=rem_q 且 credit_i 可为负?
+--         (fee_i>amount_i 时 cash 净减少,仍须 avail 校验,见 UNPROVEN U-6)
+--         qty-=q_i; reserved_qty-=q_i; avail_qty 不变; cash+=credit_i; reserved 不变
+--         filled_qty+=q_i; state=PARTIAL; FIFO 分配见 fifo_allocation 注释
+--         quota.used -= SUM(本笔分配 cost_cents)   [只释放成本占用,利润不扩额度]
+--   全部成交+终态: filled_qty=Q, released_qty=0, state=CONSUMED
+--   撤/拒/过期: rel_q=rem_q; reserved_qty-=rel_q; released_qty+=rel_q; state=RELEASED
+--   UNKNOWN: state=FROZEN; reserved_qty 不变,禁止释放
+-- ----------------------------------------------------------------------------
+-- 重复 trade: fills/link 主键 (account_id,venue,trade_id) + lot UNIQUE(buy_trade)
+--   + fifo UNIQUE(sell_trade,lot) 保证同一 trade 不二次入账;同键异内容隔离,禁覆盖。
+-- 冲正: fills/fifo/link/adjustment 不可变(触发器);只追加 ledger_adjustment 反向调整,
+--   禁 UPDATE/DELETE 历史;细则与 DDL 缺口见 INVARIANTS 文档第 8 节 / UNPROVEN。
+-- ============================================================================
+
+-- account_balance: 现金权威单行/币种。CHECK(cash>=reserved) 且 reserved>=0 => cash>=0、avail>=0。
+-- 四 executor 竞争同一行: BEGIN IMMEDIATE 串行 + epoch/lsn CAS,禁止各自记账后合并。
+CREATE TABLE account_balance(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ currency TEXT NOT NULL CHECK(length(currency)=3 AND currency=upper(currency)),
+ cash_cents INTEGER NOT NULL, reserved_cents INTEGER NOT NULL CHECK(reserved_cents>=0),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,currency), CHECK(cash_cents>=reserved_cents));
+
+-- position_balance: 持仓权威单行/标的。reserved_qty<=qty => avail_qty>=0。
+-- 注意:账户级总量,不分 version;version 归属由 lot.version + reservation.version 约束(见 U-4)。
+CREATE TABLE position_balance(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ symbol TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty>=0),
+ reserved_qty INTEGER NOT NULL CHECK(reserved_qty>=0 AND reserved_qty<=qty),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,symbol));
+
+-- version_quota: 每 version 资金子限额。used=未终态 BUY 预留剩余 + 本 version lot 成本占用
+--   used = SUM(BUY rem_c) + SUM(lot.cost_cents_open)  [同 account/version/currency]
+-- 来源/释放/恢复与四版总限额见 INVARIANTS 第 6 节;limit 变更须 journal+审批,禁静默改。
+CREATE TABLE version_quota(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ currency TEXT NOT NULL CHECK(length(currency)=3),
+ limit_cents INTEGER NOT NULL CHECK(limit_cents>=0),
+ used_cents INTEGER NOT NULL DEFAULT 0 CHECK(used_cents>=0 AND used_cents<=limit_cents),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,version,currency));
+
+-- fund_reservation: 一 intent 一预留(intent_id UNIQUE,防重复预留)。
+-- 互斥: BUY_CASH 必有 currency/amount/symbol 且 qty IS NULL;SELL_QTY 必有 symbol/qty
+--   且 amount/currency IS NULL。filled+released<=总量;RELEASED 须 filled+released=总量。
+-- DDL 未强制(事务层须校验,见 U-2/U-3): BUY released_qty=0、SELL filled/released_cents=0、
+--   CONSUMED 须 filled+released=总量、BUY filled_qty<=intent.qty、FROZEN 仅来自 UNKNOWN。
+CREATE TABLE fund_reservation(reservation_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL, version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ intent_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK(kind IN('BUY_CASH','SELL_QTY')),
+ currency TEXT, symbol TEXT,
+ amount_cents INTEGER CHECK(amount_cents IS NULL OR amount_cents>0),
+ qty INTEGER CHECK(qty IS NULL OR qty>0),
+ filled_cents INTEGER NOT NULL DEFAULT 0 CHECK(filled_cents>=0),
+ filled_qty INTEGER NOT NULL DEFAULT 0 CHECK(filled_qty>=0),
+ released_cents INTEGER NOT NULL DEFAULT 0 CHECK(released_cents>=0),
+ released_qty INTEGER NOT NULL DEFAULT 0 CHECK(released_qty>=0),
+ state TEXT NOT NULL CHECK(state IN('ACTIVE','PARTIAL','RELEASED','CONSUMED','FROZEN')),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ CHECK((kind='BUY_CASH' AND currency IS NOT NULL AND amount_cents IS NOT NULL AND qty IS NULL AND symbol IS NOT NULL)
+    OR (kind='SELL_QTY' AND symbol IS NOT NULL AND qty IS NOT NULL AND amount_cents IS NULL AND currency IS NULL)),
+ CHECK(kind<>'BUY_CASH' OR filled_cents+released_cents<=amount_cents),
+ CHECK(kind<>'SELL_QTY' OR filled_qty+released_qty<=qty),
+ CHECK(state<>'RELEASED' OR (kind='BUY_CASH' AND filled_cents+released_cents=amount_cents)
+    OR (kind='SELL_QTY' AND filled_qty+released_qty=qty)),
+ FOREIGN KEY(account_id,intent_id) REFERENCES intent(account_id,intent_id),
+ UNIQUE(account_id,reservation_id));
+
+-- fill_reservation_link: 每 fill 恰绑一预留,主键防同一 trade 二次入账。
+-- BUY: amount_cents=amount_i, commission_cents=fee_i, 且 amount+commission=本笔 filled_cents 增量。
+-- SELL: amount_cents=amount_i(毛额), commission_cents=fee_i, qty=q_i=本笔 filled_qty 增量。
+CREATE TABLE fill_reservation_link(account_id TEXT NOT NULL, venue TEXT NOT NULL, trade_id TEXT NOT NULL,
+ reservation_id TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty>0),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents>=0),
+ lsn INTEGER NOT NULL CHECK(lsn>=0), PRIMARY KEY(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,venue,trade_id) REFERENCES fills(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,reservation_id) REFERENCES fund_reservation(account_id,reservation_id));
+
+-- lot: 每笔 BUY fill 一 lot(UNIQUE account/venue/buy_trade),成本含买入手续费。
+-- qty_open=0 <=> cost_open=0;部分卖出按 FIFO 注释的确定性舍入递减,清仓取尽剩余成本。
+CREATE TABLE lot(lot_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ symbol TEXT NOT NULL, venue TEXT NOT NULL, buy_trade_id TEXT NOT NULL,
+ qty_original INTEGER NOT NULL CHECK(qty_original>0),
+ qty_open INTEGER NOT NULL CHECK(qty_open>=0 AND qty_open<=qty_original),
+ cost_cents_original INTEGER NOT NULL CHECK(cost_cents_original>=0),
+ cost_cents_open INTEGER NOT NULL CHECK(cost_cents_open>=0 AND cost_cents_open<=cost_cents_original),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ UNIQUE(account_id,venue,buy_trade_id), UNIQUE(account_id,lot_id),
+ FOREIGN KEY(account_id,venue,buy_trade_id) REFERENCES fills(account_id,venue,trade_id),
+ CHECK((qty_open=0)=(cost_cents_open=0)));
+
+-- fifo_allocation: SELL fill 按 lot.created_lsn,lot_id 序分配;不可变。
+-- 每分配: realized=proceeds-cost-commission(CHECK)。SUM(qty)=fill.qty,
+--   SUM(proceeds)=amount_i, SUM(commission)=fee_i, SUM(cost)=本笔释放的 quota 成本。
+-- 舍入: 非末笔 floor 按比例,末笔取余量,保证三组 SUM 与 fill 总额分毫不差(见 INVARIANTS 7.3)。
+CREATE TABLE fifo_allocation(allocation_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL, lot_id TEXT NOT NULL,
+ venue TEXT NOT NULL, sell_trade_id TEXT NOT NULL,
+ qty INTEGER NOT NULL CHECK(qty>0),
+ cost_cents INTEGER NOT NULL CHECK(cost_cents>=0),
+ proceeds_cents INTEGER NOT NULL CHECK(proceeds_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents>=0),
+ realized_pnl_cents INTEGER NOT NULL, lsn INTEGER NOT NULL CHECK(lsn>=0),
+ CHECK(realized_pnl_cents=proceeds_cents-cost_cents-commission_cents),
+ UNIQUE(account_id,venue,sell_trade_id,lot_id),
+ FOREIGN KEY(account_id,lot_id) REFERENCES lot(account_id,lot_id),
+ FOREIGN KEY(account_id,venue,sell_trade_id) REFERENCES fills(account_id,venue,trade_id));
+
+-- ledger_adjustment: 冲正/人工调整只追加。UNIQUE(account,kind,ref_type,ref_id,idempotency_key)
+--   防同一冲正重复入账;须 approver+reason;余额/lot 变更与 adjustment+journal 同事务。
+CREATE TABLE ledger_adjustment(adjustment_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ kind TEXT NOT NULL CHECK(kind IN('REVERSAL','MANUAL')),
+ ref_type TEXT NOT NULL CHECK(ref_type IN('FILL','RESERVATION','LOT','ALLOCATION','BALANCE')),
+ ref_id TEXT NOT NULL CHECK(length(ref_id)>0),
+ amount_cents INTEGER NOT NULL, qty INTEGER CHECK(qty IS NULL OR qty<>0),
+ currency TEXT CHECK(currency IS NULL OR length(currency)=3), symbol TEXT,
+ reason TEXT NOT NULL CHECK(length(reason)>0), approver TEXT NOT NULL CHECK(length(approver)>0),
+ idempotency_key TEXT NOT NULL CHECK(length(idempotency_key)>0),
+ lsn INTEGER NOT NULL CHECK(lsn>=0),
+ UNIQUE(account_id,kind,ref_type,ref_id,idempotency_key));
+
+-- ===== 相关触发器(逐字抽取自全集;NULL 安全写法见全集 P0-4) =====
+-- 历史不可变: fifo/adjustment/link 禁 UPDATE/DELETE(冲正只能追加,不能改史)。
+CREATE TRIGGER fifo_no_update BEFORE UPDATE ON fifo_allocation BEGIN SELECT RAISE(ABORT,'fifo immutable'); END;
+CREATE TRIGGER fifo_no_delete BEFORE DELETE ON fifo_allocation BEGIN SELECT RAISE(ABORT,'fifo immutable'); END;
+CREATE TRIGGER adjustment_no_update BEFORE UPDATE ON ledger_adjustment BEGIN SELECT RAISE(ABORT,'adjustment immutable'); END;
+CREATE TRIGGER adjustment_no_delete BEFORE DELETE ON ledger_adjustment BEGIN SELECT RAISE(ABORT,'adjustment immutable'); END;
+CREATE TRIGGER link_no_update BEFORE UPDATE ON fill_reservation_link BEGIN SELECT RAISE(ABORT,'link immutable'); END;
+CREATE TRIGGER link_no_delete BEFORE DELETE ON fill_reservation_link BEGIN SELECT RAISE(ABORT,'link immutable'); END;
+
+-- FIFO 总量上限:单 SELL fill 分配<=fill.qty;单 lot 分配<=qty_original;无 fill/lot 行拒绝。
+CREATE TRIGGER fifo_sell_cap BEFORE INSERT ON fifo_allocation
+ WHEN NOT EXISTS(SELECT 1 FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+      AND trade_id=NEW.sell_trade_id AND side='SELL')
+   OR COALESCE((SELECT SUM(qty) FROM fifo_allocation WHERE account_id=NEW.account_id
+      AND venue=NEW.venue AND sell_trade_id=NEW.sell_trade_id),0)+NEW.qty
+      > COALESCE((SELECT qty FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+      AND trade_id=NEW.sell_trade_id),-1)
+ BEGIN SELECT RAISE(ABORT,'fifo exceeds sell fill'); END;
+CREATE TRIGGER fifo_lot_cap BEFORE INSERT ON fifo_allocation
+ WHEN NOT EXISTS(SELECT 1 FROM lot WHERE account_id=NEW.account_id AND lot_id=NEW.lot_id)
+   OR COALESCE((SELECT SUM(qty) FROM fifo_allocation WHERE account_id=NEW.account_id
+      AND lot_id=NEW.lot_id),0)+NEW.qty
+      > COALESCE((SELECT qty_original FROM lot WHERE account_id=NEW.account_id AND lot_id=NEW.lot_id),-1)
+ BEGIN SELECT RAISE(ABORT,'fifo exceeds lot'); END;
+-- lot只能由BUY fill创建且qty/cost与fill一致(成本=amount+commission)。
+
+-- lot 只能由同标的 BUY fill 创建且 qty/cost 与 fill 一致(cost=amount+commission)。
+CREATE TRIGGER lot_from_buy_fill BEFORE INSERT ON lot
+ WHEN NOT EXISTS(SELECT 1 FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+   AND trade_id=NEW.buy_trade_id AND side='BUY' AND symbol=NEW.symbol
+   AND qty=NEW.qty_original AND amount_cents+commission_cents=NEW.cost_cents_original)
+ BEGIN SELECT RAISE(ABORT,'lot not matching buy fill'); END;
+-- 预留状态机:终态RELEASED/CONSUMED不可复活;filled/released单调不减。
+
+-- 预留状态机:终态 RELEASED/CONSUMED 不可复活;filled/released 单调不减;禁删除。
+CREATE TRIGGER reservation_terminal BEFORE UPDATE ON fund_reservation
+ WHEN OLD.state IN('RELEASED','CONSUMED') AND NEW.state<>OLD.state
+ BEGIN SELECT RAISE(ABORT,'reservation terminal'); END;
+CREATE TRIGGER reservation_mono BEFORE UPDATE ON fund_reservation
+ WHEN NEW.filled_cents<OLD.filled_cents OR NEW.filled_qty<OLD.filled_qty
+   OR NEW.released_cents<OLD.released_cents OR NEW.released_qty<OLD.released_qty
+ BEGIN SELECT RAISE(ABORT,'reservation regress'); END;
+CREATE TRIGGER reservation_no_delete BEFORE DELETE ON fund_reservation
+ BEGIN SELECT RAISE(ABORT,'reservation no delete'); END;
+-- fence epoch单调不减,禁止删除;executor_claim claim_gen单调。
+
+-- ===== 相关索引(逐字抽取) =====
+CREATE INDEX reservation_state ON fund_reservation(account_id,state);
+CREATE INDEX lot_fifo ON lot(account_id,symbol,created_lsn) WHERE qty_open>0;
+
+-- ============================================================================
+-- 未解决 / UNPROVEN(详见 ACCOUNT_LEDGER_INVARIANTS_V1_3.md 第 10 节):
+--  U-1 市价/无 limit BUY 的有界预留额与手续费预留量:券商费率表未核实,禁估算发单。
+--  U-2 CONSUMED 等式、BUY/SELL 跨字段互斥余项 DDL 未强制,仅事务层设计校验,未实测。
+--  U-3 balance/quota/lot 的 epoch 与 fence 一致性无触发器,靠事务 CAS,未实测。
+--  U-4 position 账户级 vs version lot 归属(防跨 version 卖出)无 DDL 约束,未实测。
+--  U-5 冲正后 lot 恢复与 fifo 总量触发器冲突(再卖超 cap),须 V1.4 设计裁决。
+--  U-6 手续费亚分精度/负净入账/券商 amount 口径未核实;整数分可能丢精度 -> 隔离。
+--  U-7 账户总限额无专表,四版 SUM(limit) 上限靠配置+journal 锚定,未实测。
+-- ARCHITECTURE_DESIGN_ONLY
+-- IMPLEMENTATION_NOT_AUTHORIZED
+-- BROKER_CONNECTION_NOT_AUTHORIZED
+-- PAPER_TRADING_NOT_AUTHORIZED
+-- LIVE_TRADING_NOT_AUTHORIZED
+-- SAFETY_GATE_BLOCKED
+-- 测试 NOT RUN
+
+===== DATABASE_SCHEMA_V1.sql =====
+-- ABCDE V2 DATABASE_SCHEMA_V1 (V1.1, J-2完整化) DESIGN_ONLY NOT RUN
+-- 唯一权威SQLite; journal_mode=WAL synchronous=FULL foreign_keys=ON busy_timeout有限(见FENCING_TAKEOVER)
+-- 约束F: 每表PK/FK/UNIQUE/CHECK状态/事务边界见注释; 金额整数分, 价格Decimal字符串, qty整数
+CREATE TABLE fence(account_id TEXT PRIMARY KEY, epoch INTEGER NOT NULL CHECK(epoch>=0),
+ holder_session TEXT, boot_id TEXT, lease_expires_mono_ns INTEGER, lease_expires_wall_ms INTEGER,
+ updated_lsn INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE executor_claim(account_id TEXT NOT NULL, version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ claim_gen INTEGER NOT NULL CHECK(claim_gen>=0), holder_session TEXT, boot_id TEXT, epoch INTEGER NOT NULL,
+ PRIMARY KEY(account_id,version), FOREIGN KEY(account_id) REFERENCES fence(account_id));
+CREATE TABLE account_current(account_id TEXT PRIMARY KEY REFERENCES fence(account_id),
+ state TEXT NOT NULL CHECK(state IN('BOOT_LOCKED','RECOVERING','RECOVERY_CLEAN','RECOVERY_FAILED','BLOCKED')),
+ lsn INTEGER NOT NULL, head_hash TEXT NOT NULL, epoch INTEGER NOT NULL);
+-- journal: 全局LSN单调(单库), account链见HASH_CHAIN_TOPOLOGY; event_id与LSN解耦(I-4 V1.1)
+CREATE TABLE journal(lsn INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
+ account_id TEXT NOT NULL, epoch INTEGER NOT NULL, boot_id TEXT, session_id TEXT,
+ event_type TEXT NOT NULL, fact_class TEXT NOT NULL CHECK(fact_class IN('BROKER_FACT','INFERRED','INTERNAL')),
+ idempotency_key TEXT NOT NULL UNIQUE, payload_canonical TEXT NOT NULL, payload_hash TEXT NOT NULL,
+ prev_account_hash TEXT NOT NULL, account_head_hash TEXT NOT NULL, global_prev_hash TEXT NOT NULL,
+ created_wall_ms INTEGER NOT NULL, UNIQUE(account_id,lsn));
+CREATE INDEX journal_account_lsn ON journal(account_id,lsn);
+CREATE TABLE intent(intent_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, version TEXT NOT NULL,
+ client_order_id TEXT NOT NULL UNIQUE, symbol TEXT NOT NULL, side TEXT NOT NULL CHECK(side IN('BUY','SELL')),
+ qty INTEGER NOT NULL CHECK(qty>0), limit_price TEXT, state TEXT NOT NULL CHECK(state IN
+ ('RECORDED','CLAIMED','SENDING','SENT_ACK','UNKNOWN','FILLED','PARTIAL','CANCELLED','REJECTED','CONFLICT','CLOSED')),
+ epoch INTEGER, claim_gen INTEGER, broker_order_id TEXT, created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL,
+ UNIQUE(account_id,broker_order_id));
+-- 约束A: SENDING必须在网络发送前同事务落盘(fence校验+state CAS+journal+outbox), COMMIT成功才可发送
+CREATE TABLE inbox(raw_hash TEXT PRIMARY KEY, account_id TEXT, raw_payload BLOB NOT NULL,
+ received_lsn INTEGER, processed_lsn INTEGER, verdict TEXT CHECK(verdict IN('PENDING','ACCEPTED','REJECTED','CONFLICT','QUARANTINE')));
+CREATE TABLE fills(account_id TEXT NOT NULL, venue TEXT NOT NULL, trade_id TEXT NOT NULL,
+ intent_id TEXT REFERENCES intent(intent_id), broker_order_id TEXT, qty INTEGER NOT NULL CHECK(qty>0),
+ price TEXT NOT NULL, amount_cents INTEGER NOT NULL, commission_cents INTEGER NOT NULL DEFAULT 0,
+ fact_class TEXT NOT NULL CHECK(fact_class='BROKER_FACT'), raw_hash TEXT NOT NULL REFERENCES inbox(raw_hash),
+ lsn INTEGER NOT NULL, PRIMARY KEY(account_id,venue,trade_id));
+CREATE TABLE inferred(inferred_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, intent_id TEXT REFERENCES intent(intent_id),
+ qty_open INTEGER NOT NULL CHECK(qty_open>=0), qty_original INTEGER NOT NULL CHECK(qty_original>0),
+ basis_snapshot_hash TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN('OPEN','PARTIALLY_REVERSED','REVERSED','CONFLICT')),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL);
+CREATE TABLE inferred_reversal(reversal_id TEXT PRIMARY KEY, inferred_id TEXT NOT NULL REFERENCES inferred(inferred_id),
+ trade_id TEXT, qty INTEGER NOT NULL CHECK(qty>0), lsn INTEGER NOT NULL, UNIQUE(inferred_id,trade_id,lsn));
+CREATE TABLE outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, lsn INTEGER NOT NULL, kind TEXT NOT NULL,
+ payload TEXT NOT NULL, delivered_at_ms INTEGER, UNIQUE(lsn,kind));
+CREATE TABLE quarantine(id INTEGER PRIMARY KEY AUTOINCREMENT, raw_hash TEXT, reason TEXT NOT NULL,
+ payload TEXT, lsn INTEGER, state TEXT NOT NULL CHECK(state IN('OPEN','RESOLVED')) DEFAULT 'OPEN');
+CREATE TABLE checkpoint(account_id TEXT NOT NULL, lsn INTEGER NOT NULL, head_hash TEXT NOT NULL,
+ epoch INTEGER NOT NULL, key_id TEXT NOT NULL, signature TEXT NOT NULL, wall_ms INTEGER NOT NULL,
+ PRIMARY KEY(account_id,lsn));
+CREATE TABLE anchor_state(account_id TEXT PRIMARY KEY, anchored_lsn INTEGER NOT NULL,
+ anchored_head_hash TEXT NOT NULL, anchored_epoch INTEGER NOT NULL, anchor_seq INTEGER NOT NULL);
+-- 事务边界: 写事务BEGIN IMMEDIATE首步fence(epoch,holder,boot)校验; journal+业务+outbox同事务; 禁跨事务先查后写
+-- 触发器(设计): journal禁止UPDATE/DELETE; fills禁止UPDATE/DELETE; intent状态转移白名单由CAS WHERE state IN(...)强制
+
+-- V1.2 实际触发器/约束(问题6/7) DESIGN_ONLY NOT RUN
+CREATE TABLE conflict_evidence(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL,event_type TEXT NOT NULL,
+ idempotency_key TEXT NOT NULL,existing_event_id TEXT NOT NULL,incoming_payload_hash TEXT NOT NULL,
+ lsn INTEGER,state TEXT NOT NULL CHECK(state IN('OPEN','RESOLVED')) DEFAULT 'OPEN');
+CREATE TABLE snapshot(snapshot_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,venue TEXT NOT NULL,
+ as_of_watermark TEXT NOT NULL,page_count INTEGER NOT NULL CHECK(page_count>0),
+ record_count INTEGER NOT NULL CHECK(record_count>=0),snapshot_hash TEXT NOT NULL UNIQUE,
+ pagination_complete INTEGER NOT NULL CHECK(pagination_complete=1),received_lsn INTEGER NOT NULL,
+ state TEXT NOT NULL CHECK(state IN('VALID','SUPERSEDED','INVALIDATED')));
+-- journal唯一约束修订(重建表时):UNIQUE(account_id,event_type,idempotency_key)替代全局;event_id全局UNIQUE保留
+-- intent修订:UNIQUE(account_id,client_order_id);inbox verdict NOT NULL DEFAULT 'PENDING',account_id NOT NULL
+-- inferred_reversal修订:UNIQUE(inferred_id,trade_id),reversal_type CHECK IN('REAL_FILL','CORRECTION'),account_id NOT NULL FK fills复合
+CREATE TRIGGER journal_no_update BEFORE UPDATE ON journal BEGIN SELECT RAISE(ABORT,'journal immutable'); END;
+CREATE TRIGGER journal_no_delete BEFORE DELETE ON journal BEGIN SELECT RAISE(ABORT,'journal immutable'); END;
+CREATE TRIGGER fills_no_update BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT,'fills immutable'); END;
+CREATE TRIGGER fills_no_delete BEFORE DELETE ON fills BEGIN SELECT RAISE(ABORT,'fills immutable'); END;
+CREATE TRIGGER account_current_epoch BEFORE UPDATE ON account_current
+ WHEN NEW.epoch<>(SELECT epoch FROM fence WHERE account_id=NEW.account_id)
+ BEGIN SELECT RAISE(ABORT,'epoch mismatch fence'); END;
+CREATE TRIGGER intent_claim_gen BEFORE UPDATE OF state ON intent
+ WHEN NEW.state IN('CLAIMED','SENDING') AND NEW.claim_gen<>(SELECT claim_gen FROM executor_claim WHERE account_id=NEW.account_id AND version=NEW.version)
+ BEGIN SELECT RAISE(ABORT,'claim_gen mismatch'); END;
+CREATE TRIGGER inferred_reversal_cap BEFORE INSERT ON inferred_reversal
+ WHEN (SELECT COALESCE(SUM(qty),0) FROM inferred_reversal WHERE inferred_id=NEW.inferred_id)+NEW.qty
+   >(SELECT qty_original FROM inferred WHERE inferred_id=NEW.inferred_id)
+ BEGIN SELECT RAISE(ABORT,'reversal exceeds inferred'); END;
+CREATE INDEX intent_state_account ON intent(state,account_id);
+CREATE INDEX inbox_verdict ON inbox(verdict);
+CREATE INDEX inferred_state_intent ON inferred(state,intent_id);
+-- 价格精度:limit_price/price须Decimal字符串<=4dp,由CHECK(price NOT GLOB '*[^0-9.]*')等规范化校验(实现时冻结正则,NOT RUN)
+-- 删除策略:权威表禁DELETE;索引/约束清单见DATABASE_CONSTRAINT_AUDIT_V1_2
+
+===== DATABASE_SCHEMA_V1_3.sql =====
+-- ABCDE V2 DATABASE_SCHEMA_V1_3.sql 唯一最终Schema DESIGN_ONLY NOT RUN
+-- 状态: ARCHITECTURE_DESIGN_ONLY / IMPLEMENTATION_NOT_AUTHORIZED / SAFETY_GATE_BLOCKED
+-- 空库建表顺序即文件顺序;被引用表先建;不依赖SQLite宽松处理。禁止与ACCOUNT_LEDGER_SCHEMA_V1_3.sql叠加执行:
+-- 本文件为唯一权威全集,账本文件为其中账本子集的公式说明抽取。迁移见文末单独设计节,不得混入空库建表。
+-- 连接参数(设计要求,非DDL): journal_mode=WAL, synchronous=FULL, foreign_keys=ON, busy_timeout有限且超时fail-closed。
+-- 金额整数分(cents),数量整数股,价格Decimal字符串<=4dp(CHECK见下),币种CHAR(3)大写。
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE schema_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- account_registry:账户集合权威;哨兵'__UNKNOWN__'为未知账户隔离行,永不允许交易(触发器见intent)。
+CREATE TABLE account_registry(account_id TEXT PRIMARY KEY CHECK(length(account_id)>0),
+ status TEXT NOT NULL CHECK(status IN('ACTIVE','DISABLED','UNKNOWN_SENTINEL')),
+ created_lsn INTEGER NOT NULL CHECK(created_lsn>=0), disabled_lsn INTEGER,
+ CHECK((status='DISABLED')=(disabled_lsn IS NOT NULL)));
+CREATE TABLE account_set_version(id INTEGER PRIMARY KEY CHECK(id=1),
+ set_version INTEGER NOT NULL CHECK(set_version>=0), set_hash TEXT NOT NULL,
+ updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=0));
+CREATE TABLE fence(account_id TEXT PRIMARY KEY REFERENCES account_registry(account_id),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), holder_session TEXT, boot_id TEXT,
+ lease_expires_mono_ns INTEGER, lease_expires_wall_ms INTEGER,
+ updated_lsn INTEGER NOT NULL DEFAULT 0 CHECK(updated_lsn>=0),
+ CHECK((holder_session IS NULL)=(boot_id IS NULL)));
+CREATE TABLE executor_claim(account_id TEXT NOT NULL REFERENCES fence(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ claim_gen INTEGER NOT NULL CHECK(claim_gen>=0), holder_session TEXT, boot_id TEXT,
+ epoch INTEGER NOT NULL CHECK(epoch>=0),
+ PRIMARY KEY(account_id,version), CHECK((holder_session IS NULL)=(boot_id IS NULL)));
+CREATE TABLE account_current(account_id TEXT PRIMARY KEY REFERENCES fence(account_id),
+ state TEXT NOT NULL CHECK(state IN('BOOT_LOCKED','RECOVERING','RECOVERY_CLEAN','RECOVERY_FAILED','BLOCKED')),
+ lsn INTEGER NOT NULL CHECK(lsn>=0), head_hash TEXT NOT NULL CHECK(length(head_hash)=64),
+ epoch INTEGER NOT NULL CHECK(epoch>=0));
+-- journal:全局LSN单调;幂等作用域UNIQUE(account_id,event_type,idempotency_key)(V1.2),event_id全局唯一。
+-- 同键同内容:唯一冲突->读回比对payload_hash相同则幂等返回;同键异内容:写conflict_evidence+隔离,禁止覆盖。
+CREATE TABLE journal(lsn INTEGER PRIMARY KEY AUTOINCREMENT,
+ event_id TEXT NOT NULL UNIQUE CHECK(length(event_id)>0),
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), boot_id TEXT, session_id TEXT,
+ event_type TEXT NOT NULL CHECK(length(event_type)>0),
+ fact_class TEXT NOT NULL CHECK(fact_class IN('BROKER_FACT','INFERRED','INTERNAL')),
+ idempotency_key TEXT NOT NULL CHECK(length(idempotency_key)>0),
+ payload_canonical TEXT NOT NULL, payload_hash TEXT NOT NULL CHECK(length(payload_hash)=64),
+ prev_account_hash TEXT NOT NULL CHECK(length(prev_account_hash)=64),
+ account_head_hash TEXT NOT NULL CHECK(length(account_head_hash)=64),
+ global_prev_hash TEXT NOT NULL CHECK(length(global_prev_hash)=64),
+ global_head_hash TEXT NOT NULL CHECK(length(global_head_hash)=64),
+ created_wall_ms INTEGER NOT NULL CHECK(created_wall_ms>0),
+ UNIQUE(account_id,event_type,idempotency_key), UNIQUE(account_id,lsn));
+CREATE INDEX journal_account_lsn ON journal(account_id,lsn);
+CREATE TABLE intent(intent_id TEXT PRIMARY KEY CHECK(length(intent_id)>0),
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ client_order_id TEXT NOT NULL CHECK(length(client_order_id)>0),
+ symbol TEXT NOT NULL CHECK(length(symbol)>0),
+ side TEXT NOT NULL CHECK(side IN('BUY','SELL')),
+ qty INTEGER NOT NULL CHECK(qty>0),
+ limit_price TEXT CHECK(limit_price IS NULL OR (limit_price NOT GLOB '*[^0-9.]*' AND limit_price NOT GLOB '*.*.*')),
+ state TEXT NOT NULL CHECK(state IN('RECORDED','CLAIMED','SENDING','SENT_ACK','UNKNOWN','PARTIAL','FILLED','CANCELLED','REJECTED','EXPIRED','CONFLICT','CLOSED')),
+ epoch INTEGER CHECK(epoch IS NULL OR epoch>=0), claim_gen INTEGER CHECK(claim_gen IS NULL OR claim_gen>=0),
+ broker_order_id TEXT, created_lsn INTEGER NOT NULL CHECK(created_lsn>=0),
+ updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ UNIQUE(account_id,client_order_id), UNIQUE(account_id,intent_id),
+ CHECK(state NOT IN('CLAIMED','SENDING') OR (epoch IS NOT NULL AND claim_gen IS NOT NULL)));
+CREATE UNIQUE INDEX intent_broker_order ON intent(account_id,broker_order_id) WHERE broker_order_id IS NOT NULL;
+CREATE INDEX intent_state_account ON intent(state,account_id);
+-- inbox:account_id/verdict非空;未知账户必须落'__UNKNOWN__'哨兵+verdict='QUARANTINE',禁止NULL绕过。
+CREATE TABLE inbox(raw_hash TEXT PRIMARY KEY CHECK(length(raw_hash)=64),
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ raw_payload BLOB NOT NULL, received_lsn INTEGER NOT NULL CHECK(received_lsn>=0),
+ processed_lsn INTEGER CHECK(processed_lsn IS NULL OR processed_lsn>=received_lsn),
+ verdict TEXT NOT NULL DEFAULT 'PENDING' CHECK(verdict IN('PENDING','ACCEPTED','REJECTED','CONFLICT','QUARANTINE')),
+ CHECK(account_id<>'__UNKNOWN__' OR verdict='QUARANTINE'));
+CREATE INDEX inbox_verdict ON inbox(verdict,account_id);
+CREATE TABLE snapshot(snapshot_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ venue TEXT NOT NULL, as_of_watermark TEXT NOT NULL CHECK(length(as_of_watermark)>0),
+ page_count INTEGER NOT NULL CHECK(page_count>0), record_count INTEGER NOT NULL CHECK(record_count>=0),
+ snapshot_hash TEXT NOT NULL UNIQUE CHECK(length(snapshot_hash)=64),
+ pagination_complete INTEGER NOT NULL CHECK(pagination_complete=1),
+ received_lsn INTEGER NOT NULL CHECK(received_lsn>=0),
+ state TEXT NOT NULL CHECK(state IN('VALID','SUPERSEDED','INVALIDATED')),
+ UNIQUE(account_id,snapshot_id));
+CREATE TABLE fills(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ venue TEXT NOT NULL, trade_id TEXT NOT NULL CHECK(length(trade_id)>0),
+ intent_id TEXT NOT NULL, broker_order_id TEXT,
+ side TEXT NOT NULL CHECK(side IN('BUY','SELL')), symbol TEXT NOT NULL,
+ qty INTEGER NOT NULL CHECK(qty>0),
+ price TEXT NOT NULL CHECK(price NOT GLOB '*[^0-9.]*' AND price NOT GLOB '*.*.*'),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+ commission_cents INTEGER NOT NULL DEFAULT 0 CHECK(commission_cents>=0),
+ currency TEXT NOT NULL CHECK(length(currency)=3 AND currency=upper(currency)),
+ fact_class TEXT NOT NULL CHECK(fact_class='BROKER_FACT'),
+ raw_hash TEXT NOT NULL REFERENCES inbox(raw_hash),
+ lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,intent_id) REFERENCES intent(account_id,intent_id));
+CREATE TABLE inferred(inferred_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ intent_id TEXT NOT NULL, snapshot_id TEXT NOT NULL,
+ qty_original INTEGER NOT NULL CHECK(qty_original>0),
+ qty_open INTEGER NOT NULL CHECK(qty_open>=0 AND qty_open<=qty_original),
+ basis_snapshot_hash TEXT NOT NULL CHECK(length(basis_snapshot_hash)=64),
+ state TEXT NOT NULL CHECK(state IN('OPEN','PARTIALLY_REVERSED','REVERSED','CONFLICT','INVALIDATED')),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ UNIQUE(account_id,inferred_id),
+ FOREIGN KEY(account_id,intent_id) REFERENCES intent(account_id,intent_id),
+ FOREIGN KEY(account_id,snapshot_id) REFERENCES snapshot(account_id,snapshot_id));
+-- inferred_reversal:完整账户归属复合FK;REAL_FILL必须绑真实fill,CORRECTION不得绑fill。
+CREATE TABLE inferred_reversal(reversal_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL, inferred_id TEXT NOT NULL,
+ reversal_type TEXT NOT NULL CHECK(reversal_type IN('REAL_FILL','CORRECTION')),
+ venue TEXT, trade_id TEXT, qty INTEGER NOT NULL CHECK(qty>0),
+ lsn INTEGER NOT NULL CHECK(lsn>=0),
+ CHECK((reversal_type='REAL_FILL' AND venue IS NOT NULL AND trade_id IS NOT NULL)
+    OR (reversal_type='CORRECTION' AND venue IS NULL AND trade_id IS NULL)),
+ UNIQUE(inferred_id,venue,trade_id),
+ FOREIGN KEY(account_id,inferred_id) REFERENCES inferred(account_id,inferred_id),
+ FOREIGN KEY(account_id,venue,trade_id) REFERENCES fills(account_id,venue,trade_id));
+CREATE TABLE outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, lsn INTEGER NOT NULL CHECK(lsn>=0),
+ kind TEXT NOT NULL, recipient TEXT NOT NULL CHECK(length(recipient)>0),
+ payload TEXT NOT NULL, delivered_at_ms INTEGER,
+ UNIQUE(lsn,kind,recipient));
+CREATE TABLE quarantine(id INTEGER PRIMARY KEY AUTOINCREMENT,
+ raw_hash TEXT REFERENCES inbox(raw_hash), account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ reason TEXT NOT NULL CHECK(length(reason)>0), payload TEXT, lsn INTEGER,
+ state TEXT NOT NULL CHECK(state IN('OPEN','RESOLVED')) DEFAULT 'OPEN');
+CREATE TABLE conflict_evidence(id INTEGER PRIMARY KEY AUTOINCREMENT,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ event_type TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+ existing_event_id TEXT NOT NULL, incoming_payload_hash TEXT NOT NULL CHECK(length(incoming_payload_hash)=64),
+ lsn INTEGER, state TEXT NOT NULL CHECK(state IN('OPEN','RESOLVED')) DEFAULT 'OPEN',
+ UNIQUE(account_id,event_type,idempotency_key,incoming_payload_hash));
+CREATE TABLE checkpoint(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ account_lsn INTEGER NOT NULL CHECK(account_lsn>=0), head_hash TEXT NOT NULL CHECK(length(head_hash)=64),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), key_id TEXT NOT NULL, signature TEXT NOT NULL,
+ wall_ms INTEGER NOT NULL CHECK(wall_ms>0), PRIMARY KEY(account_id,account_lsn));
+-- 双锚状态(P0-6):global/account分序;ANCHOR_PARTIAL持久化,半成功禁止新风险。
+CREATE TABLE global_anchor_state(id INTEGER PRIMARY KEY CHECK(id=1),
+ global_anchor_seq INTEGER NOT NULL CHECK(global_anchor_seq>=0),
+ anchored_global_lsn INTEGER NOT NULL CHECK(anchored_global_lsn>=0),
+ global_head_hash TEXT NOT NULL CHECK(length(global_head_hash)=64),
+ epoch_vector_hash TEXT NOT NULL CHECK(length(epoch_vector_hash)=64),
+ account_set_version INTEGER NOT NULL CHECK(account_set_version>=0),
+ state TEXT NOT NULL CHECK(state IN('ANCHORED','ANCHOR_PARTIAL','ANCHOR_UNKNOWN','UNAVAILABLE','DIVERGED')),
+ updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=0));
+CREATE TABLE account_anchor_state(account_id TEXT PRIMARY KEY REFERENCES account_registry(account_id),
+ account_anchor_seq INTEGER NOT NULL CHECK(account_anchor_seq>=0),
+ anchored_account_lsn INTEGER NOT NULL CHECK(anchored_account_lsn>=0),
+ account_head_hash TEXT NOT NULL CHECK(length(account_head_hash)=64),
+ epoch INTEGER NOT NULL CHECK(epoch>=0),
+ global_anchor_seq INTEGER NOT NULL CHECK(global_anchor_seq>=0),
+ state TEXT NOT NULL CHECK(state IN('ANCHORED','ANCHOR_PARTIAL','ANCHOR_UNKNOWN','UNAVAILABLE','DIVERGED')),
+ updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=0));
+-- ===== 账本表(公式见ACCOUNT_LEDGER_INVARIANTS_V1_3.md;与账本文件同定义,勿叠加执行) =====
+CREATE TABLE account_balance(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ currency TEXT NOT NULL CHECK(length(currency)=3 AND currency=upper(currency)),
+ cash_cents INTEGER NOT NULL, reserved_cents INTEGER NOT NULL CHECK(reserved_cents>=0),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,currency), CHECK(cash_cents>=reserved_cents));
+CREATE TABLE position_balance(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ symbol TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty>=0),
+ reserved_qty INTEGER NOT NULL CHECK(reserved_qty>=0 AND reserved_qty<=qty),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,symbol));
+CREATE TABLE version_quota(account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ currency TEXT NOT NULL CHECK(length(currency)=3),
+ limit_cents INTEGER NOT NULL CHECK(limit_cents>=0),
+ used_cents INTEGER NOT NULL DEFAULT 0 CHECK(used_cents>=0 AND used_cents<=limit_cents),
+ epoch INTEGER NOT NULL CHECK(epoch>=0), lsn INTEGER NOT NULL CHECK(lsn>=0),
+ PRIMARY KEY(account_id,version,currency));
+CREATE TABLE fund_reservation(reservation_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL, version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ intent_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL CHECK(kind IN('BUY_CASH','SELL_QTY')),
+ currency TEXT, symbol TEXT,
+ amount_cents INTEGER CHECK(amount_cents IS NULL OR amount_cents>0),
+ qty INTEGER CHECK(qty IS NULL OR qty>0),
+ filled_cents INTEGER NOT NULL DEFAULT 0 CHECK(filled_cents>=0),
+ filled_qty INTEGER NOT NULL DEFAULT 0 CHECK(filled_qty>=0),
+ released_cents INTEGER NOT NULL DEFAULT 0 CHECK(released_cents>=0),
+ released_qty INTEGER NOT NULL DEFAULT 0 CHECK(released_qty>=0),
+ state TEXT NOT NULL CHECK(state IN('ACTIVE','PARTIAL','RELEASED','CONSUMED','FROZEN')),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ CHECK((kind='BUY_CASH' AND currency IS NOT NULL AND amount_cents IS NOT NULL AND qty IS NULL AND symbol IS NOT NULL)
+    OR (kind='SELL_QTY' AND symbol IS NOT NULL AND qty IS NOT NULL AND amount_cents IS NULL AND currency IS NULL)),
+ CHECK(kind<>'BUY_CASH' OR filled_cents+released_cents<=amount_cents),
+ CHECK(kind<>'SELL_QTY' OR filled_qty+released_qty<=qty),
+ CHECK(state<>'RELEASED' OR (kind='BUY_CASH' AND filled_cents+released_cents=amount_cents)
+    OR (kind='SELL_QTY' AND filled_qty+released_qty=qty)),
+ FOREIGN KEY(account_id,intent_id) REFERENCES intent(account_id,intent_id),
+ UNIQUE(account_id,reservation_id));
+CREATE TABLE fill_reservation_link(account_id TEXT NOT NULL, venue TEXT NOT NULL, trade_id TEXT NOT NULL,
+ reservation_id TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty>0),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents>=0),
+ lsn INTEGER NOT NULL CHECK(lsn>=0), PRIMARY KEY(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,venue,trade_id) REFERENCES fills(account_id,venue,trade_id),
+ FOREIGN KEY(account_id,reservation_id) REFERENCES fund_reservation(account_id,reservation_id));
+CREATE TABLE lot(lot_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ version TEXT NOT NULL CHECK(version IN('v36','v361','v362','v37a')),
+ symbol TEXT NOT NULL, venue TEXT NOT NULL, buy_trade_id TEXT NOT NULL,
+ qty_original INTEGER NOT NULL CHECK(qty_original>0),
+ qty_open INTEGER NOT NULL CHECK(qty_open>=0 AND qty_open<=qty_original),
+ cost_cents_original INTEGER NOT NULL CHECK(cost_cents_original>=0),
+ cost_cents_open INTEGER NOT NULL CHECK(cost_cents_open>=0 AND cost_cents_open<=cost_cents_original),
+ created_lsn INTEGER NOT NULL, updated_lsn INTEGER NOT NULL CHECK(updated_lsn>=created_lsn),
+ UNIQUE(account_id,venue,buy_trade_id), UNIQUE(account_id,lot_id),
+ FOREIGN KEY(account_id,venue,buy_trade_id) REFERENCES fills(account_id,venue,trade_id),
+ CHECK((qty_open=0)=(cost_cents_open=0)));
+CREATE TABLE fifo_allocation(allocation_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL, lot_id TEXT NOT NULL,
+ venue TEXT NOT NULL, sell_trade_id TEXT NOT NULL,
+ qty INTEGER NOT NULL CHECK(qty>0),
+ cost_cents INTEGER NOT NULL CHECK(cost_cents>=0),
+ proceeds_cents INTEGER NOT NULL CHECK(proceeds_cents>=0),
+ commission_cents INTEGER NOT NULL CHECK(commission_cents>=0),
+ realized_pnl_cents INTEGER NOT NULL, lsn INTEGER NOT NULL CHECK(lsn>=0),
+ CHECK(realized_pnl_cents=proceeds_cents-cost_cents-commission_cents),
+ UNIQUE(account_id,venue,sell_trade_id,lot_id),
+ FOREIGN KEY(account_id,lot_id) REFERENCES lot(account_id,lot_id),
+ FOREIGN KEY(account_id,venue,sell_trade_id) REFERENCES fills(account_id,venue,trade_id));
+CREATE TABLE ledger_adjustment(adjustment_id TEXT PRIMARY KEY,
+ account_id TEXT NOT NULL REFERENCES account_registry(account_id),
+ kind TEXT NOT NULL CHECK(kind IN('REVERSAL','MANUAL')),
+ ref_type TEXT NOT NULL CHECK(ref_type IN('FILL','RESERVATION','LOT','ALLOCATION','BALANCE')),
+ ref_id TEXT NOT NULL CHECK(length(ref_id)>0),
+ amount_cents INTEGER NOT NULL, qty INTEGER CHECK(qty IS NULL OR qty<>0),
+ currency TEXT CHECK(currency IS NULL OR length(currency)=3), symbol TEXT,
+ reason TEXT NOT NULL CHECK(length(reason)>0), approver TEXT NOT NULL CHECK(length(approver)>0),
+ idempotency_key TEXT NOT NULL CHECK(length(idempotency_key)>0),
+ lsn INTEGER NOT NULL CHECK(lsn>=0),
+ UNIQUE(account_id,kind,ref_type,ref_id,idempotency_key));
+
+-- ===== 触发器:NULL安全写法(P0-4)。WHEN条件为NULL时触发器不触发,故一律用NOT EXISTS/COALESCE哨兵。 =====
+-- 历史不可变:journal/fills/inbox原文/snapshot/conflict/quarantine/checkpoint/fifo/adjustment/link禁止UPDATE/DELETE。
+CREATE TRIGGER journal_no_update BEFORE UPDATE ON journal BEGIN SELECT RAISE(ABORT,'journal immutable'); END;
+CREATE TRIGGER journal_no_delete BEFORE DELETE ON journal BEGIN SELECT RAISE(ABORT,'journal immutable'); END;
+CREATE TRIGGER fills_no_update BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT,'fills immutable'); END;
+CREATE TRIGGER fills_no_delete BEFORE DELETE ON fills BEGIN SELECT RAISE(ABORT,'fills immutable'); END;
+CREATE TRIGGER inbox_no_delete BEFORE DELETE ON inbox BEGIN SELECT RAISE(ABORT,'inbox immutable'); END;
+CREATE TRIGGER inbox_raw_immutable BEFORE UPDATE OF raw_hash,account_id,raw_payload,received_lsn ON inbox
+ BEGIN SELECT RAISE(ABORT,'inbox raw immutable'); END;
+CREATE TRIGGER snapshot_no_update BEFORE UPDATE ON snapshot BEGIN SELECT RAISE(ABORT,'snapshot immutable'); END;
+CREATE TRIGGER snapshot_no_delete BEFORE DELETE ON snapshot BEGIN SELECT RAISE(ABORT,'snapshot immutable'); END;
+CREATE TRIGGER fifo_no_update BEFORE UPDATE ON fifo_allocation BEGIN SELECT RAISE(ABORT,'fifo immutable'); END;
+CREATE TRIGGER fifo_no_delete BEFORE DELETE ON fifo_allocation BEGIN SELECT RAISE(ABORT,'fifo immutable'); END;
+CREATE TRIGGER adjustment_no_update BEFORE UPDATE ON ledger_adjustment BEGIN SELECT RAISE(ABORT,'adjustment immutable'); END;
+CREATE TRIGGER adjustment_no_delete BEFORE DELETE ON ledger_adjustment BEGIN SELECT RAISE(ABORT,'adjustment immutable'); END;
+CREATE TRIGGER link_no_update BEFORE UPDATE ON fill_reservation_link BEGIN SELECT RAISE(ABORT,'link immutable'); END;
+CREATE TRIGGER link_no_delete BEFORE DELETE ON fill_reservation_link BEGIN SELECT RAISE(ABORT,'link immutable'); END;
+CREATE TRIGGER reversal_no_update BEFORE UPDATE ON inferred_reversal BEGIN SELECT RAISE(ABORT,'reversal immutable'); END;
+CREATE TRIGGER reversal_no_delete BEFORE DELETE ON inferred_reversal BEGIN SELECT RAISE(ABORT,'reversal immutable'); END;
+CREATE TRIGGER checkpoint_no_update BEFORE UPDATE ON checkpoint BEGIN SELECT RAISE(ABORT,'checkpoint immutable'); END;
+CREATE TRIGGER checkpoint_no_delete BEFORE DELETE ON checkpoint BEGIN SELECT RAISE(ABORT,'checkpoint immutable'); END;
+CREATE TRIGGER registry_no_delete BEFORE DELETE ON account_registry BEGIN SELECT RAISE(ABORT,'registry no delete'); END;
+-- account_current epoch必须等于fence epoch:无fence行/错账户/NULL一律拒绝(NOT EXISTS)。
+CREATE TRIGGER account_current_epoch_ins BEFORE INSERT ON account_current
+ WHEN NOT EXISTS(SELECT 1 FROM fence WHERE account_id=NEW.account_id AND epoch=NEW.epoch)
+ BEGIN SELECT RAISE(ABORT,'epoch mismatch fence'); END;
+CREATE TRIGGER account_current_epoch_upd BEFORE UPDATE ON account_current
+ WHEN NOT EXISTS(SELECT 1 FROM fence WHERE account_id=NEW.account_id AND epoch=NEW.epoch)
+ BEGIN SELECT RAISE(ABORT,'epoch mismatch fence'); END;
+CREATE TRIGGER account_current_lsn_mono BEFORE UPDATE ON account_current
+ WHEN NEW.lsn<OLD.lsn BEGIN SELECT RAISE(ABORT,'lsn regress'); END;
+-- intent claim:CLAIMED/SENDING必须有与executor_claim完全一致的claim_gen+epoch+holder;无claim行拒绝。
+CREATE TRIGGER intent_claim_ins BEFORE INSERT ON intent
+ WHEN NEW.state IN('CLAIMED','SENDING') AND NOT EXISTS(
+  SELECT 1 FROM executor_claim c JOIN fence f ON f.account_id=c.account_id
+  WHERE c.account_id=NEW.account_id AND c.version=NEW.version
+    AND c.claim_gen=NEW.claim_gen AND c.epoch=NEW.epoch AND f.epoch=NEW.epoch
+    AND c.holder_session IS NOT NULL AND c.boot_id IS NOT NULL)
+ BEGIN SELECT RAISE(ABORT,'claim mismatch'); END;
+CREATE TRIGGER intent_claim_upd BEFORE UPDATE ON intent
+ WHEN NEW.state IN('CLAIMED','SENDING') AND NOT EXISTS(
+  SELECT 1 FROM executor_claim c JOIN fence f ON f.account_id=c.account_id
+  WHERE c.account_id=NEW.account_id AND c.version=NEW.version
+    AND c.claim_gen=NEW.claim_gen AND c.epoch=NEW.epoch AND f.epoch=NEW.epoch
+    AND c.holder_session IS NOT NULL AND c.boot_id IS NOT NULL)
+ BEGIN SELECT RAISE(ABORT,'claim mismatch'); END;
+-- intent身份字段不可变,禁止哨兵账户建单,禁止删除。
+CREATE TRIGGER intent_identity_immutable BEFORE UPDATE OF intent_id,account_id,version,client_order_id,symbol,side,qty ON intent
+ BEGIN SELECT RAISE(ABORT,'intent identity immutable'); END;
+CREATE TRIGGER intent_no_sentinel BEFORE INSERT ON intent
+ WHEN NEW.account_id='__UNKNOWN__' OR NOT EXISTS(
+  SELECT 1 FROM account_registry WHERE account_id=NEW.account_id AND status='ACTIVE')
+ BEGIN SELECT RAISE(ABORT,'account not active'); END;
+CREATE TRIGGER intent_no_delete BEFORE DELETE ON intent BEGIN SELECT RAISE(ABORT,'intent no delete'); END;
+-- inferred冲销上限:inferred不存在/错账户/超量一律拒绝;COALESCE防NULL静默放行。
+CREATE TRIGGER inferred_reversal_cap BEFORE INSERT ON inferred_reversal
+ WHEN NOT EXISTS(SELECT 1 FROM inferred WHERE inferred_id=NEW.inferred_id AND account_id=NEW.account_id)
+   OR COALESCE((SELECT SUM(qty) FROM inferred_reversal WHERE inferred_id=NEW.inferred_id),0)+NEW.qty
+      > COALESCE((SELECT qty_original FROM inferred WHERE inferred_id=NEW.inferred_id),-1)
+ BEGIN SELECT RAISE(ABORT,'reversal exceeds inferred or inferred missing'); END;
+-- FIFO总量:单SELL fill分配总量<=fill qty;单lot分配总量<=qty_original。无fill/lot行拒绝。
+CREATE TRIGGER fifo_sell_cap BEFORE INSERT ON fifo_allocation
+ WHEN NOT EXISTS(SELECT 1 FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+      AND trade_id=NEW.sell_trade_id AND side='SELL')
+   OR COALESCE((SELECT SUM(qty) FROM fifo_allocation WHERE account_id=NEW.account_id
+      AND venue=NEW.venue AND sell_trade_id=NEW.sell_trade_id),0)+NEW.qty
+      > COALESCE((SELECT qty FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+      AND trade_id=NEW.sell_trade_id),-1)
+ BEGIN SELECT RAISE(ABORT,'fifo exceeds sell fill'); END;
+CREATE TRIGGER fifo_lot_cap BEFORE INSERT ON fifo_allocation
+ WHEN NOT EXISTS(SELECT 1 FROM lot WHERE account_id=NEW.account_id AND lot_id=NEW.lot_id)
+   OR COALESCE((SELECT SUM(qty) FROM fifo_allocation WHERE account_id=NEW.account_id
+      AND lot_id=NEW.lot_id),0)+NEW.qty
+      > COALESCE((SELECT qty_original FROM lot WHERE account_id=NEW.account_id AND lot_id=NEW.lot_id),-1)
+ BEGIN SELECT RAISE(ABORT,'fifo exceeds lot'); END;
+-- lot只能由BUY fill创建且qty/cost与fill一致(成本=amount+commission)。
+CREATE TRIGGER lot_from_buy_fill BEFORE INSERT ON lot
+ WHEN NOT EXISTS(SELECT 1 FROM fills WHERE account_id=NEW.account_id AND venue=NEW.venue
+   AND trade_id=NEW.buy_trade_id AND side='BUY' AND symbol=NEW.symbol
+   AND qty=NEW.qty_original AND amount_cents+commission_cents=NEW.cost_cents_original)
+ BEGIN SELECT RAISE(ABORT,'lot not matching buy fill'); END;
+-- 预留状态机:终态RELEASED/CONSUMED不可复活;filled/released单调不减。
+CREATE TRIGGER reservation_terminal BEFORE UPDATE ON fund_reservation
+ WHEN OLD.state IN('RELEASED','CONSUMED') AND NEW.state<>OLD.state
+ BEGIN SELECT RAISE(ABORT,'reservation terminal'); END;
+CREATE TRIGGER reservation_mono BEFORE UPDATE ON fund_reservation
+ WHEN NEW.filled_cents<OLD.filled_cents OR NEW.filled_qty<OLD.filled_qty
+   OR NEW.released_cents<OLD.released_cents OR NEW.released_qty<OLD.released_qty
+ BEGIN SELECT RAISE(ABORT,'reservation regress'); END;
+CREATE TRIGGER reservation_no_delete BEFORE DELETE ON fund_reservation
+ BEGIN SELECT RAISE(ABORT,'reservation no delete'); END;
+-- fence epoch单调不减,禁止删除;executor_claim claim_gen单调。
+CREATE TRIGGER fence_epoch_mono BEFORE UPDATE ON fence
+ WHEN NEW.epoch<OLD.epoch BEGIN SELECT RAISE(ABORT,'epoch regress'); END;
+CREATE TRIGGER fence_no_delete BEFORE DELETE ON fence BEGIN SELECT RAISE(ABORT,'fence no delete'); END;
+CREATE TRIGGER claim_gen_mono BEFORE UPDATE ON executor_claim
+ WHEN NEW.claim_gen<OLD.claim_gen BEGIN SELECT RAISE(ABORT,'claim_gen regress'); END;
+-- 锚序单调:seq/lsn不得回退(旧LSN不得覆盖新水位)。
+CREATE TRIGGER global_anchor_mono BEFORE UPDATE ON global_anchor_state
+ WHEN NEW.global_anchor_seq<OLD.global_anchor_seq OR NEW.anchored_global_lsn<OLD.anchored_global_lsn
+ BEGIN SELECT RAISE(ABORT,'global anchor regress'); END;
+CREATE TRIGGER account_anchor_mono BEFORE UPDATE ON account_anchor_state
+ WHEN NEW.account_anchor_seq<OLD.account_anchor_seq OR NEW.anchored_account_lsn<OLD.anchored_account_lsn
+ BEGIN SELECT RAISE(ABORT,'account anchor regress'); END;
+CREATE INDEX fills_intent ON fills(account_id,intent_id);
+CREATE INDEX inferred_state_intent ON inferred(state,intent_id);
+CREATE INDEX reservation_state ON fund_reservation(account_id,state);
+CREATE INDEX lot_fifo ON lot(account_id,symbol,created_lsn) WHERE qty_open>0;
+CREATE INDEX outbox_pending ON outbox(delivered_at_ms) WHERE delivered_at_ms IS NULL;
+
+-- ===== 迁移设计(单独,不得混入空库建表;本节仅文档,不执行) =====
+-- M1 旧库只读备份+hash;M2 新库按本文件建表;M3 按LSN顺序回放journal重建业务表,逐表行数/hash对账;
+-- M4 inbox NULL account/verdict行迁入'__UNKNOWN__'+QUARANTINE并写conflict_evidence,禁止猜账户;
+-- M5 journal全局幂等键冲突行隔离不合并;M6 inferred_reversal补account_id须能由inferred唯一推出,否则隔离;
+-- M7 迁移全程SAFETY_GATE_BLOCKED,迁移完成不等于验收,须独立复审+故障测试实跑(NOT RUN)。
+-- 直写DB绕过:DDL无法阻止有文件写权限者;靠文件权限/独立进程/锚与hash链事后检测,见一致性审计Q10,标记UNPROVEN。
+
+===== P0_CLOSURE_MATRIX_V1.csv =====
+component,p0_id,defect,design_clauses,closure_condition,status
+R01,F-03,同trade_id只比价格,"I-9,I-10,P-9",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-01,provenance自报伪造,"P-2,P-3",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-02,推断重复入账,"P-6,P-7,P-8",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-03,发送落盘非原子,"J-3,I-2,I-3,S-3",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-04,无hash链尾截断,"G-1,G-2,G-8",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-05,fencing未原子,"F-4,F-5",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R01,A-06,无durable inbox,J-5,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D7,推断真实重复无supersede,P-7,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D8,合成trade_id碰撞冒充,"I-8,P-6",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D9,event_id规格缺失,"I-4,I-5",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D10,快照分页截断,"P-11,S-7",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D11,内存持久分叉无outbox,J-8,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R02,D12,fencing名词旧写覆盖,"F-4,F-5",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D01,意图key再生,"I-2,I-3",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D02,append key只覆盖INTENT,"I-7,I-12",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D03,fencing非原子flock冲突,"F-5,F-6,F-10",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D04,尾截断启动不验链,"J-13,G-3",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D05,torn截断legacy注入,"J-1,J-14",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R03,D06,FACT自报hash不全TOCTOU,"P-2,P-4",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R04,A1,checkpoint新鲜度未绑,G-5,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R04,A2,checkpoint签名者未定,"G-4,G-6,G-7",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R04,A3,epoch分配旧写接管,"F-1,F-3,F-6",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R04,A4,重复下单ack未入WAL,"I-3,I-11,J-3",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R04,A5,批次头字段domain genesis,G-2,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D01,fencing围不住副作用条件写残缺,"F-5,F-14",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D02,advance旁路COMMIT未知绕FAILED,"S-12,J-12",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D03,acquire非原子token倒退时钟,"F-3,F-8",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D04,hash链尾截断回滚evidence,"G-6,G-8,J-10",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D05,去重无唯一约束更正双计,"J-11,I-14",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D06,source自报inferred不可识别,"P-2,P-6,P-12",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R05,D07,快照非原子lookback,"P-11,S-14",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-01,flock租约互相阻塞,F-6,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-02,同session无凭证续租,F-9,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-03,intent发单无原子claim,F-10,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-04,prev_state无权威表,F-11,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-05,备份空DB token回退,"F-12,G-6",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-06,直写DB绕过,F-13,离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+R06,R06-07,续租未知在途无屏障,"F-7,F-14",离线mock实现条款+对应故障测试实跑原始输出+独立复审,DESIGN_ONLY_NOT_RUN_V12
+
+===== V1_3_P0_REMEDIATION_MATRIX.csv =====
+p0_id,requirement,design_files,clauses,closure_condition,status
+P0-1,"状态机与直插终态:intent/inbox/reservation/inferred/account_current/anchor 禁止直插高级或终态且状态转移须受约束;UNKNOWN 禁止回到 CLAIMED/SENDING 重发;snapshot state 流转与不可变触发器的矛盾须裁决","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;RECOVERY_STATE_MACHINE_SPEC_V1.md","审计§1.1-1/§2/Q9;S-5 UNKNOWN冻结(见P0_CLOSURE_MATRIX_V1.csv映射)","设计条款经外部审计确认+离线实现+状态跳跃与UNKNOWN重发故障测试实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+P0-2,"复合FK与跨表归属完整性:全部lsn字段须可核对到journal;epoch字段须与fence比对;version/symbol/side跨表一致;link的fill与reservation须属同一intent;conflict.existing_event_id与adjustment.ref_id须有归属约束;account_anchor与global_anchor须有引用关系","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;EVENT_JOURNAL_AUTHORITY_SPEC_V1.md;IDENTITY_IDEMPOTENCY_SPEC_V1.md","审计§1.4/§2/Q3/Q8","设计条款经外部审计确认+离线实现+错账户/无匹配/串单故障测试实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+P0-3,"账本跨表一致性:reserved_cents/reserved_qty/used_cents与预留之和;lot.qty_open与fifo之和;inferred.qty_open与冲销之和;reservation.filled与link之和;cash与流水;余额三表与lot/inferred禁止任意UPDATE/DELETE;MANUAL adjustment须双人或签名强制","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;ACCOUNT_LEDGER_SCHEMA_V1_2.sql;PROVENANCE_ACCOUNTING_SPEC_V1.md","审计§1.3/§2/Q5","设计条款经外部审计确认+离线实现+余额预留不一致注入故障测试实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+P0-4,"触发器NULL与类型绕过(schema原文标注P0-4):intent非CLAIMED/SENDING状态epoch/claim_gen可空直达终态;CORRECTION的UNIQUE NULL不去重;holder/boot空字符串;价格空串/单点/超4dp;无STRICT/typeof时文本与REAL进入整数列;inbox processed_lsn与verdict联动缺失","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;DATABASE_CONSTRAINT_AUDIT_V1_2.md","审计§1.1/§1.2/§1.3/§1.4/Q1/Q2;schema第234行P0-4标注","设计条款经外部审计确认+离线实现+NULL/空串/类型混入攻击用例实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+P0-5,"旧epoch/无claim/旧Gateway迟到写:journal/fills/余额/锚/checkpoint写入须查epoch;intent须绑holder身份;fence换holder须升epoch;executor_claim/account_current/锚表禁止DELETE后重插重置单调;lease过期写须拒绝;账户DISABLED后存量intent禁止claim/send","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;FENCING_AUTHORITY_SPEC_V1.md;FENCING_TAKEOVER_PROTOCOL_V1.md;NETWORK_SEND_AUTHORITY_PROTOCOL_V1_2.md","审计§1.1-2/§1.1-3/§1.2/Q6","设计条款经外部审计确认+离线实现+旧epoch迟到写与DELETE重置故障测试实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+P0-6,"双锚半成功窗口(schema原文标注P0-6):ANCHOR_PARTIAL/UNKNOWN/DIVERGED时须以DDL或等效强制阻止新风险而非注释;global与account锚seq对应关系须可核对;锚表禁止DELETE重置;state回ANCHORED须证据;anchored_lsn/head_hash/epoch_vector_hash须与journal/fence核对;半成功恢复判定协议须成文","DATABASE_SCHEMA_V1_3.sql;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;GLOBAL_AND_ACCOUNT_ANCHOR_PROTOCOL_V1_2.md;INTEGRITY_EXTERNAL_ANCHOR_SPEC_V1.md;ANCHOR_UPDATE_PROTOCOL_V1.md","审计§2/Q1/Q7;schema第136行P0-6标注","设计条款经外部审计确认+离线实现+锚半成功与崩溃窗口故障测试实跑原始输出+独立复审;设计完成不关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+38P0-MAPPING-REF,"38P0映射引用说明:既有38项P0(R01x7/R02x6/R03x6/R04x5/R05x7/R06x7)逐项映射以P0_CLOSURE_MATRIX_V1.csv为唯一权威保留不变;本矩阵P0-1..P0-6是V1.3 schema一致性审计的整改分组(P0-4/P0-6为schema原文编号;P0-1/2/3/5为本审计归纳待外部审计确认编号映射);本矩阵不关闭不改写不替代38P0中任何一行;Q10直写DB绕过对应R06-06仍为UNPROVEN","P0_CLOSURE_MATRIX_V1.csv;DATABASE_SCHEMA_CONSISTENCY_AUDIT_V1_3.md;ARCHITECTURE_DECISIONS_V1.md","审计§4/Q10;P0_CLOSURE_MATRIX_V1.csv全38行","38P0逐项按其原closure_condition关闭(离线mock实现+故障测试实跑原始输出+独立复审);本行仅为引用说明永不单独关闭",DESIGN_ONLY_NOT_RUN_V13_NOT_CLOSED
+
