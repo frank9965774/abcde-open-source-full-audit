@@ -1,0 +1,621 @@
+--- /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/engine.py	2026-12-27 15:43:51.129925021 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE6_STAGING/staging/writer/writer.py	2026-12-28 03:54:51.093701643 +0000
+@@ -1,148 +1,321 @@
+-"""NVDA experiment engine. KDJ formula copied from existing strategy.py kdj_j():
+-RSV on latest 9 1m bars incl forming bar, K=2/3K+1/3RSV, D=2/3D+1/3K, J=3K-2D, K=D=50 seed.
+-Only kgolden logic retained; old regime/opening/rsi/vwap paths in source were unreachable
+-(loop was for method in ("kgolden",)) and are NOT carried into experiment. No broker order code."""
+-import json, sqlite3, time, os, sys
++"""Single Writer: sole DB writer for four Phase6 STAGING databases.
++Local simulation only. SAFETY_GATE must be BLOCKED; no broker code/path."""
++import fcntl, hashlib, json, os, socket, sqlite3, struct, sys, threading, time
+ from pathlib import Path
+-sys.path.insert(0,str(Path(__file__).parent))
+-from market_time import is_preclose
+-from data_gap import check_bars
+-def kdj(bars):
+-    k=d=50.0; j=50.0
+-    for i,b in enumerate(bars):
+-        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
+-        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+-        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
+-    return k,d,j
+-SCHEMA="""
+-CREATE TABLE IF NOT EXISTS account(id INTEGER PRIMARY KEY CHECK(id=1),initial REAL,cash REAL,realized REAL);
+-CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY,v TEXT);
+-CREATE TABLE IF NOT EXISTS positions(id INTEGER PRIMARY KEY,entry_ts REAL,entry_price REAL,qty INTEGER,jpeak REAL,mfe REAL,mae REAL,status TEXT);
+-CREATE TABLE IF NOT EXISTS sim_orders(id TEXT PRIMARY KEY,ts REAL,side TEXT,reason TEXT,signal_price REAL,status TEXT);
+-CREATE TABLE IF NOT EXISTS sim_fills(id TEXT PRIMARY KEY,order_id TEXT,ts REAL,side TEXT,price REAL,qty INTEGER,fee REAL,slippage_pct REAL,spread REAL,assumption TEXT);
+-CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY,entry_ts REAL,exit_ts REAL,entry_price REAL,exit_price REAL,qty INTEGER,reason TEXT,pnl_net REAL,duration_min REAL,mfe REAL,mae REAL,post_1m REAL,post_3m REAL,post_5m REAL,post_10m REAL,post_15m REAL);
+-CREATE TABLE IF NOT EXISTS minute_records(minute TEXT PRIMARY KEY,ts REAL,o REAL,h REAL,l REAL,c REAL,v REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,signal_price REAL,reason TEXT,fill_price REAL,pos_qty INTEGER,pos_cost REAL,realized REAL,unrealized REAL,cash REAL,equity REAL,ret_pct REAL,market_ts REAL,source TEXT,continuity TEXT);
+-CREATE TABLE IF NOT EXISTS equity_curve(ts REAL,equity REAL,cash REAL,unrealized REAL);
+-CREATE TABLE IF NOT EXISTS signal_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,version TEXT NOT NULL,event_timestamp REAL NOT NULL,market_timestamp REAL,price REAL,k REAL,d REAL,j REAL,event_type TEXT NOT NULL,reason TEXT,simulated_order_id TEXT,simulated_fill_id TEXT);
+-CREATE TRIGGER IF NOT EXISTS signal_events_no_update BEFORE UPDATE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+-CREATE TABLE IF NOT EXISTS second_records(id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,market_ts REAL,price REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,reason TEXT,fresh INTEGER,data_gap INTEGER,pos_qty INTEGER,cash REAL,equity REAL,continuity TEXT);
+-CREATE TRIGGER IF NOT EXISTS second_records_no_update BEFORE UPDATE ON second_records BEGIN SELECT RAISE(ABORT,'second_records append-only'); END;
+-CREATE TRIGGER IF NOT EXISTS second_records_no_delete BEFORE DELETE ON second_records BEGIN SELECT RAISE(ABORT,'second_records append-only'); END;
+-CREATE TRIGGER IF NOT EXISTS signal_events_no_delete BEFORE DELETE ON signal_events BEGIN SELECT RAISE(ABORT,'signal_events append-only'); END;
+-"""
+-class Engine:
+-    def __init__(self,root,version):
+-        self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+-        assert self.cfg.get("safety_gate")=="BLOCKED" and self.cfg.get("broker_orders")=="FORBIDDEN", "safety config mismatch"
+-        assert self.cfg.get("preclose_exit_et")=="15:58", "preclose config must be 15:58 ET (04:58 Beijing winter / 03:58 summer)"
+-        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+-        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+-        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+-            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+-        for tbl,col,typ in [("trades","pnl_gross","REAL"),("trades","fee_buy","REAL"),("trades","fee_sell","REAL"),("positions","buy_fee","REAL")]:
+-            cols2={r[1] for r in self.db.execute(f"PRAGMA table_info({tbl})")}
+-            if col not in cols2: self.db.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {typ}")
+-        assert abs(self.cfg.get("fee_buy_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_sell_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_round_trip_usd",0)-4.2)<1e-9, "fee config must be buy 2.10 + sell 2.10 = 4.20"
+-        if not self.db.execute("SELECT 1 FROM account").fetchone():
+-            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+-        self.db.commit()
+-    def get(self,k,default=None):
+-        r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+-    def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+-    def event(self,now,market,price,k,d,j,event_type,reason="",oid=None,fid=None):
+-        self.db.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+-          (self.version,now,market.get("market_ts"),price,k,d,j,event_type,reason,oid,fid))
+-    def log(self,msg):
+-        with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+-    def tick(self,market,now=None):
+-        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+-        if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+-        k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+-        if k<=d: wait=False
+-        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+-        received=float(market.get("received_ts") or market.get("market_ts") or 0)
+-        gap_ok,gap_reason=check_bars(bars)
+-        fresh=gap_ok and market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
+-        prev_fresh=self.get("prev_fresh")
+-        if prev_fresh is not False and not fresh: self.event(now,market,price,k,d,j,"MARKET_STALE",str(market.get("continuity"))+" "+gap_reason)
+-        elif prev_fresh is False and fresh: self.event(now,market,price,k,d,j,"MARKET_RECOVERED","continuity OK and timestamps fresh")
+-        self.set("prev_fresh",fresh)
+-        prev_gap=self.get("prev_data_gap")
+-        if not gap_ok and prev_gap is not True: self.event(now,market,price,k,d,j,"DATA_GAP",gap_reason+" sim buy/sell banned")
+-        elif gap_ok and prev_gap is True: self.event(now,market,price,k,d,j,"DATA_RECOVERED","recent 1m bars continuous")
+-        self.set("prev_data_gap",not gap_ok)
+-        if golden: self.event(now,market,price,k,d,j,"GOLDEN_CROSS","prev K<=D, current K>D")
+-        if death: self.event(now,market,price,k,d,j,"DEATH_CROSS","prev K>=D, current K<D")
+-        acct=self.db.execute("SELECT * FROM account WHERE id=1").fetchone(); cash,realized=acct["cash"],acct["realized"]
+-        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+-        signal=""; reason=""; fill_price=None
+-        slip=self.cfg["slippage_assumption_pct"]
+-        if pos:
+-            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+-            jpeak=pos["jpeak"]
+-            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
+-            self.db.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,jpeak,pos["id"]))
+-            held=(now-pos["entry_ts"])/60
+-            exit_reason=None
+-            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
+-            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
+-            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and (price*(1-slip)-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]>0: exit_reason="J_EARLY_EXIT"  # net of sell slippage + full round-trip fee; entry_price already includes buy slippage
+-            elif held>=90: exit_reason="MAX_HOLD_90M"
+-            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
+-            if exit_reason and fresh:
+-                oid=f"{self.version}-SELL-{int(pos['entry_ts'])}"
+-                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+-                    fill_price=price*(1-slip); fee_sell=self.cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else self.cfg["fee_buy_usd"]
+-                    pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
+-                    self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",exit_reason,price))
+-                    self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+-                    self.db.execute("UPDATE positions SET status='CLOSED' WHERE id=?",(pos["id"],))
+-                    self.db.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",(pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],exit_reason,pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
+-                    cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
+-                    self.db.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
+-                    wait=True; signal="SELL"; reason=exit_reason
+-                    ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+-                    self.event(now,market,price,k,d,j,"SELL_SIGNAL",exit_reason,oid,None)
+-                    self.event(now,market,fill_price,k,d,j,"SELL_SIM_FILL",exit_reason,oid,oid+"-F")
+-                    self.event(now,market,price,k,d,j,ev,exit_reason,oid,oid+"-F")
+-                    if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+-                        self.set("cooldown_until",now+self.cfg["cooldown_min_after_stop"]*60)
+-                    pos=None
+-        if not pos and golden and not wait and fresh:
+-            if now < (self.get("cooldown_until",0) or 0):
+-                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file
++
++class Reject(Exception):
++    def __init__(self,code,detail=""): super().__init__(detail or code); self.code=code; self.detail=detail
++
++def _num(x):
++    return isinstance(x,(int,float)) and not isinstance(x,bool) and x==x and abs(x)!=float("inf")
++
++class WriterCore:
++    def __init__(self,root,crash_hook=None):
++        self.root=Path(root); self.crash_hook=crash_hook; self.lock=threading.RLock(); self.conns={}; self.configs={}
++        for v in VERSIONS:
++            cfg=load_config(self.root,v); self.configs[v]=cfg
++            if cfg.get("safety_gate")!="BLOCKED" or cfg.get("broker_orders")!="FORBIDDEN":
++                raise Reject("SAFETY_GATE_NOT_BLOCKED",v)
++            if abs(cfg.get("fee_buy_usd",0)-2.1)>1e-9 or abs(cfg.get("fee_sell_usd",0)-2.1)>1e-9 or abs(cfg.get("fee_round_trip_usd",0)-4.2)>1e-9:
++                raise Reject("FEE_CONFIG_MISMATCH",v)
++            p=self.root/"test_dbs"/v/"db.sqlite"
++            if not p.is_file(): raise Reject("DB_MISSING",str(p))
++            c=sqlite3.connect(p,timeout=2,isolation_level=None,check_same_thread=False)
++            c.row_factory=sqlite3.Row; c.execute("PRAGMA busy_timeout=2000"); c.execute("PRAGMA foreign_keys=ON")
++            try:
++                if c.execute("PRAGMA integrity_check").fetchone()[0]!="ok": raise Reject("DB_CORRUPT",v)
++                tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
++                if not REQUIRED_TABLES.issubset(tables): raise Reject("DB_SCHEMA_MISMATCH",f"{v} missing {sorted(REQUIRED_TABLES-tables)}")
++                acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
++                if acct is None: raise Reject("ACCOUNT_MISSING_NO_AUTOINIT",v)
++                if abs(acct["initial"]-cfg["budget_usd"])>1e-9: raise Reject("ACCOUNT_INITIAL_MISMATCH",v)
++            except sqlite3.DatabaseError as e:
++                c.close(); raise Reject("DB_CORRUPT",f"{v}:{e}")
++            self.conns[v]=c
++        self.recover_claimed()
++    def close(self):
++        for c in self.conns.values():
++            try:c.close()
++            except Exception:pass
++    def audit(self,c,v,req,action,detail=""):
++        c.execute("INSERT INTO writer_audit(ts,version_id,request_id,idempotency_key,action,detail) VALUES(?,?,?,?,?,?)",
++                  (time.time(),v,req.get("request_id") if req else None,req.get("idempotency_key") if req else None,action,str(detail)[:500]))
++    def recover_claimed(self):
++        # CLAIMED and business+COMMITTED are separate txns; business and COMMITTED
++        # are one txn. Therefore CLAIMED after restart proves business did not commit.
++        for v,c in self.conns.items():
++            rows=c.execute("SELECT * FROM writer_requests WHERE status='CLAIMED'").fetchall()
++            if rows:
++                c.execute("BEGIN IMMEDIATE")
++                for r in rows:
++                    c.execute("UPDATE writer_requests SET status='RECOVERABLE',updated_ts=? WHERE idempotency_key=?",(time.time(),r["idempotency_key"]))
++                    self.audit(c,v,dict(r),"RECOVER_CLAIMED_TO_RECOVERABLE","business txn had not committed; retry with same key required")
++                c.execute("COMMIT")
++    def validate(self,msg):
++        if not isinstance(msg,dict): raise Reject("BAD_MESSAGE")
++        req=["protocol_version","request_id","worker_id","version_id","message_type","event_sequence","event_timestamp","market_timestamp","payload","idempotency_key"]
++        if any(k not in msg for k in req): raise Reject("MISSING_FIELD",str([k for k in req if k not in msg]))
++        if msg["protocol_version"]!=PROTOCOL_VERSION: raise Reject("BAD_PROTOCOL_VERSION")
++        if msg["version_id"] not in VERSIONS: raise Reject("UNKNOWN_VERSION")
++        if WORKER_TO_VERSION.get(msg["worker_id"])!=msg["version_id"]: raise Reject("WORKER_VERSION_BINDING")
++        if msg["message_type"] not in MESSAGE_TYPES: raise Reject("UNKNOWN_MESSAGE_TYPE")
++        if not isinstance(msg["request_id"],str) or not msg["request_id"]: raise Reject("BAD_REQUEST_ID")
++        if not isinstance(msg["idempotency_key"],str) or not msg["idempotency_key"] or len(msg["idempotency_key"])>200: raise Reject("BAD_IDEMPOTENCY_KEY")
++        if not isinstance(msg["event_sequence"],int) or isinstance(msg["event_sequence"],bool) or msg["event_sequence"]<0: raise Reject("BAD_SEQUENCE")
++        if not _num(msg["event_timestamp"]) or not _num(msg["market_timestamp"]): raise Reject("BAD_TIMESTAMP")
++        if not isinstance(msg["payload"],dict): raise Reject("BAD_PAYLOAD")
++        if len(json.dumps(msg).encode())>MAX_MESSAGE_BYTES: raise Reject("MESSAGE_TOO_LARGE")
++    def state_snapshot(self,v):
++        c=self.conns[v]; acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
++        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        st={r["k"]:json.loads(r["v"]) for r in c.execute("SELECT k,v FROM state")}
++        return {"version_id":v,"cash":acct["cash"],"initial":acct["initial"],"realized":acct["realized"],
++                "position":dict(pos) if pos else None,"state":st,
++                "last_sequence":st.get("last_sequence",-1)}
++    def process(self,msg):
++        with self.lock:
++            try:
++                self.validate(msg)
++                v=msg["version_id"]; c=self.conns[v]
++                if msg["message_type"]=="PING": return {"ok":True,"status":"PONG","version_id":v}
++                if msg["message_type"]=="QUERY_STATE": return {"ok":True,"status":"STATE","snapshot":self.state_snapshot(v)}
++                if msg["message_type"]=="QUERY_REQUEST":
++                    r=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
++                    if not r: return {"ok":False,"status":"NOT_FOUND"}
++                    return {"ok":True,"status":r["status"],"result":json.loads(r["result_json"]) if r["result_json"] else None}
++                return self._tick(msg)
++            except Reject as e:
++                return {"ok":False,"status":"REJECTED","code":e.code,"detail":e.detail}
++            except sqlite3.DatabaseError as e:
++                return {"ok":False,"status":"REJECTED","code":"DB_ERROR_FAIL_CLOSED","detail":str(e)}
++    def _tick(self,msg):
++        v=msg["version_id"]; c=self.conns[v]; cfg=self.configs[v]; p=msg["payload"]
++        business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
++        payload_hash=hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
++        # Cross-version idempotency-key reuse check (single writer serializes).
++        for ov,oc in self.conns.items():
++            if ov!=v and oc.execute("SELECT 1 FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone():
++                raise Reject("IDEMPOTENCY_KEY_CROSS_VERSION",ov)
++        existing=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
++        if existing:
++            if existing["payload_hash"]!=payload_hash: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
++            if existing["status"]=="COMMITTED":
++                return {"ok":True,"status":"COMMITTED","duplicate":True,"result":json.loads(existing["result_json"])}
++            if existing["status"] in ("CLAIMED","RECOVERABLE"):
++                pass # safe retry below; CLAIMED proves prior business txn did not commit
+             else:
+-                oid=f"{self.version}-BUY-{int(market.get('market_ts') or now)}-{int(k*1000)}"
+-                if not self.db.execute("SELECT 1 FROM sim_orders WHERE id=?",(oid,)).fetchone():
+-                    fill_price=price*(1+slip); fee_buy=self.cfg["fee_buy_usd"]; budget=min(self.cfg["budget_usd"],cash); qty=int((budget-fee_buy)//fill_price)
+-                    if qty>0:
+-                        self.db.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY","NEW_GOLDEN_CROSS",price))
+-                        self.db.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee_buy,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+-                        self.db.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",(now,fill_price,qty,j if j>=90 else None,fee_buy))
+-                        cash-=fill_price*qty+fee_buy; self.db.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+-                        signal="BUY"; reason="NEW_GOLDEN_CROSS"
+-                        self.event(now,market,price,k,d,j,"BUY_SIGNAL",reason,oid,None)
+-                        self.event(now,market,fill_price,k,d,j,"BUY_SIM_FILL",reason,oid,oid+"-F")
+-        elif golden and not signal: signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
+-        self.set("prev_kd",[k,d]); self.set("wait_reset",wait)
+-        pos=self.db.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++                return {"ok":False,"status":existing["status"],"duplicate":True,"result":json.loads(existing["result_json"]) if existing["result_json"] else None}
++        else:
++            c.execute("BEGIN IMMEDIATE")
++            try:
++                c.execute("INSERT INTO writer_requests VALUES(?,?,?,?,?,'CLAIMED',?,NULL,?,?)",
++                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash,time.time(),time.time()))
++                self.audit(c,v,msg,"CLAIMED","")
++                c.execute("COMMIT")
++            except Exception:
++                c.execute("ROLLBACK"); raise
++        if self.crash_hook: self.crash_hook("after_claim",msg)
++        # Business transaction: all DB effects + COMMITTED ledger atomically.
++        try:
++            c.execute("BEGIN IMMEDIATE")
++            result=self._apply_tick(c,cfg,msg)
++            c.execute("UPDATE writer_requests SET status='COMMITTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                      (json.dumps(result),time.time(),msg["idempotency_key"]))
++            self.audit(c,v,msg,"COMMITTED",result.get("signal",""))
++            if self.crash_hook: self.crash_hook("before_business_commit",msg)
++            c.execute("COMMIT")
++        except Reject as e:
++            try:c.execute("ROLLBACK")
++            except Exception:pass
++            c.execute("BEGIN IMMEDIATE")
++            c.execute("UPDATE writer_requests SET status='REJECTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                      (json.dumps({"code":e.code,"detail":e.detail}),time.time(),msg["idempotency_key"]))
++            self.audit(c,v,msg,"REJECTED_ROLLBACK",e.code); c.execute("COMMIT")
++            return {"ok":False,"status":"REJECTED","code":e.code,"detail":e.detail}
++        except Exception as e:
++            try:c.execute("ROLLBACK")
++            except Exception:pass
++            # Leave CLAIMED/RECOVERABLE for safe retry; audit best-effort.
++            try:
++                c.execute("BEGIN IMMEDIATE"); self.audit(c,v,msg,"BUSINESS_ERROR_ROLLBACK",repr(e)); c.execute("COMMIT")
++            except Exception:pass
++            raise
++        if self.crash_hook: self.crash_hook("after_business_commit_before_ack",msg)
++        return {"ok":True,"status":"COMMITTED","duplicate":False,"result":result}
++    def _apply_tick(self,c,cfg,msg):
++        v=msg["version_id"]; p=msg["payload"]; now=float(msg["event_timestamp"]); mts=float(msg["market_timestamp"])
++        for k in ("price","k","d","j","fresh","data_gap","continuity","bar","state_updates","events","action"):
++            if k not in p: raise Reject("MISSING_PAYLOAD_FIELD",k)
++        price=p["price"]
++        if not _num(price) or price<=0: raise Reject("BAD_PRICE")
++        for k in ("k","d","j"):
++            if not _num(p[k]): raise Reject("BAD_INDICATOR",k)
++        last=c.execute("SELECT v FROM state WHERE k='last_sequence'").fetchone()
++        last_seq=json.loads(last[0]) if last else -1
++        if msg["event_sequence"]<=last_seq: raise Reject("DUPLICATE_OR_STALE_SEQUENCE",f"seq={msg['event_sequence']} last={last_seq}")
++        received=p.get("received_ts",mts)
++        fresh_calc=(p["continuity"]=="OK" and not p["data_gap"] and abs(now-mts)<=120 and _num(received) and abs(now-received)<=10)
++        if bool(p["fresh"])!=bool(fresh_calc): raise Reject("FRESHNESS_MISMATCH",f"claimed={p['fresh']} calc={fresh_calc}")
++        action=p["action"]
++        if action is not None:
++            if not isinstance(action,dict) or action.get("type") not in ("BUY","SELL"): raise Reject("BAD_ACTION")
++            if not fresh_calc: raise Reject("STALE_OR_GAP_TRADE_BANNED")
++        acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
++        if acct is None: raise Reject("ACCOUNT_MISSING_NO_AUTOINIT")
++        cash,realized=acct["cash"],acct["realized"]
++        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        signal=p.get("signal","") or ""; reason=p.get("reason","") or ""; fill_price=None
++        oid="SIM-"+hashlib.sha256(msg["idempotency_key"].encode()).hexdigest()[:24]
++        if action and action["type"]=="BUY":
++            if pos: raise Reject("POSITION_ALREADY_OPEN")
++            slip=cfg["slippage_assumption_pct"]; fill_price=price*(1+slip); fee=cfg["fee_buy_usd"]
++            qty=int((min(cfg["budget_usd"],cash)-fee)//fill_price)
++            if qty<=0: raise Reject("INSUFFICIENT_CASH")
++            c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY",action.get("reason","NEW_GOLDEN_CROSS"),price))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"STAGING local sim; adverse slippage assumption"))
++            c.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",
++                      (now,fill_price,qty,p["j"] if p["j"]>=90 else None,fee))
++            cash-=fill_price*qty+fee; c.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
++            signal,reason="BUY",action.get("reason","NEW_GOLDEN_CROSS")
++        elif action and action["type"]=="SELL":
++            if not pos: raise Reject("NO_OPEN_POSITION")
++            slip=cfg["slippage_assumption_pct"]; fill_price=price*(1-slip)
++            fee_sell=cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else cfg["fee_buy_usd"]
++            pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
++            held=(now-pos["entry_ts"])/60; mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
++            c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",action.get("reason",""),price))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"STAGING local sim; adverse slippage assumption"))
++            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=? WHERE id=?",(mfe,mae,pos["id"]))
++            c.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
++                      (pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],action.get("reason",""),pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
++            cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
++            c.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
++            signal,reason="SELL",action.get("reason","")
++        # Position marks / jpeak from worker-computed state (validated numeric).
++        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        if pos and isinstance(p.get("position_mark"),dict):
++            m=p["position_mark"]
++            c.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(m.get("mfe",pos["mfe"]),m.get("mae",pos["mae"]),m.get("jpeak",pos["jpeak"]),pos["id"]))
++            pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        for ev in p["events"]:
++            if not isinstance(ev,dict) or "event_type" not in ev: raise Reject("BAD_EVENT")
++            c.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
++                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action else None,(oid+"-F") if action else None))
++        if not isinstance(p["state_updates"],dict): raise Reject("BAD_STATE_UPDATES")
++        for k,val in p["state_updates"].items():
++            if k in ("last_sequence",): continue
++            c.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(str(k),json.dumps(val)))
++        c.execute("INSERT OR REPLACE INTO state VALUES('last_sequence',?)",(json.dumps(msg["event_sequence"]),))
+         unreal=((price-pos["entry_price"])*pos["qty"]) if pos else 0.0
+         equity=cash+((price*pos["qty"]) if pos else 0)
+-        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600)); b=bars[-1]
+-        cols=[r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")]
+-        vals=(minute,now,b["o"],b["h"],b["l"],b["c"],b.get("v",0),k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/self.cfg["budget_usd"]-1)*100,market.get("market_ts"),market.get("source"),market.get("continuity"))
+-        if "received_ts" in cols: vals=vals+(received,market.get("data_quality") or market.get("continuity"))
+-        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
+-        preserve={"golden","death","signal","signal_price","reason","fill_price"}
+-        updates=",".join((f"{c}=CASE WHEN minute_records.signal IS NOT NULL AND minute_records.signal<>'' THEN minute_records.{c} ELSE excluded.{c} END" if c in preserve else f"{c}=excluded.{c}") for c in cols[1:len(vals)])
+-        # One row per natural minute (PK); within-minute refresh only forward in time, never backward overwrite.
+-        self.db.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
+-        # post-trade marks
+-        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
+-            self.db.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+-        self.db.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+-          (now,market.get("market_ts"),price,k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,reason,int(fresh),int(not gap_ok),pos["qty"] if pos else 0,cash,equity,market.get("continuity")))
+-        if self.get("last_equity_minute")!=minute:
+-            self.db.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal)); self.set("last_equity_minute",minute)
+-        self.db.commit()
+-        return {"ok":True,"k":k,"d":d,"j":j,"golden":golden,"signal":signal,"reason":reason,"fresh":fresh,"data_gap":not gap_ok,"gap_reason":gap_reason,"equity":equity,"pos_qty":pos["qty"] if pos else 0}
++        bar=p["bar"] if isinstance(p["bar"],dict) else {}
++        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600))
++        c.execute("""INSERT INTO minute_records(minute,ts,o,h,l,c,v,k,d,j,prev_k,prev_d,golden,death,signal,signal_price,reason,fill_price,pos_qty,pos_cost,realized,unrealized,cash,equity,ret_pct,market_ts,source,continuity,received_ts,data_quality)
++                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
++                     ON CONFLICT(minute) DO UPDATE SET ts=excluded.ts,c=excluded.c,k=excluded.k,d=excluded.d,j=excluded.j,
++                     signal=CASE WHEN minute_records.signal<>'' THEN minute_records.signal ELSE excluded.signal END,
++                     fill_price=CASE WHEN minute_records.signal<>'' THEN minute_records.fill_price ELSE excluded.fill_price END,
++                     pos_qty=excluded.pos_qty,cash=excluded.cash,equity=excluded.equity,market_ts=excluded.market_ts,continuity=excluded.continuity
++                     WHERE excluded.ts>minute_records.ts""",
++                  (minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"]))
++        c.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
++                  (now,mts,price,p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,reason,int(fresh_calc),int(bool(p["data_gap"])),pos["qty"] if pos else 0,cash,equity,p["continuity"]))
++        last_eq=c.execute("SELECT v FROM state WHERE k='last_equity_minute'").fetchone()
++        if not last_eq or json.loads(last_eq[0])!=minute:
++            c.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal))
++            c.execute("INSERT OR REPLACE INTO state VALUES('last_equity_minute',?)",(json.dumps(minute),))
++        return {"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
++    def backup(self,version,dest_dir):
++        if version not in VERSIONS: raise Reject("UNKNOWN_VERSION")
++        dest_dir=Path(dest_dir); dest_dir.mkdir(parents=True,exist_ok=True)
++        dest=dest_dir/f"{version}-{int(time.time()*1000)}.sqlite"
++        with self.lock:
++            src=self.conns[version]; dst=sqlite3.connect(dest)
++            try:
++                src.backup(dst)  # SQLite Backup API, transaction-consistent
++                dst.commit()
++                integ=dst.execute("PRAGMA integrity_check").fetchone()[0]
++                acct=dst.execute("SELECT * FROM account").fetchall()
++            finally: dst.close()
++        return {"version_id":version,"backup":str(dest),"sha256":sha256_file(dest),"integrity":integ,"account":acct,"ts":time.time()}
++
++class WriterServer:
++    def __init__(self,root,socket_path,crash_hook=None):
++        self.root=Path(root); self.socket_path=Path(socket_path); self.crash_hook=crash_hook
++        self.socket_path.parent.mkdir(parents=True,exist_ok=True)
++        os.chmod(self.socket_path.parent,0o700)
++        self.lock_path=self.socket_path.parent/"writer.lock"
++        self._lock_fd=os.open(self.lock_path,os.O_CREAT|os.O_RDWR,0o600)
++        try: fcntl.flock(self._lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
++        except BlockingIOError: raise Reject("WRITER_ALREADY_RUNNING")
++        # Stale socket file alone never proves identity: flock above is authority.
++        if self.socket_path.exists(): self.socket_path.unlink()
++        self.core=WriterCore(self.root,crash_hook=crash_hook)
++        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
++        self.sock.bind(str(self.socket_path)); os.chmod(self.socket_path,0o600); self.sock.listen(128)
++        self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.thread=None
++    def serve_forever(self):
++        while not self.stop_flag:
++            try: conn,_=self.sock.accept()
++            except OSError: break
++            if not self.sem.acquire(blocking=False):
++                conn.close(); continue
++            threading.Thread(target=self._handle,args=(conn,),daemon=True).start()
++    def start(self):
++        self.thread=threading.Thread(target=self.serve_forever,daemon=True); self.thread.start()
++    def _handle(self,conn):
++        try:
++            cred=conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("iII"))
++            _pid,uid,_gid=struct.unpack("iII",cred)
++            if uid!=os.getuid(): return
++            while True:
++                hdr=self._recv_exact(conn,4)
++                if not hdr: return
++                (n,)=struct.unpack("!I",hdr)
++                if n>MAX_MESSAGE_BYTES:
++                    self._send(conn,{"ok":False,"status":"REJECTED","code":"MESSAGE_TOO_LARGE"}); return
++                data=self._recv_exact(conn,n)
++                if data is None: return
++                try: msg=json.loads(data)
++                except Exception:
++                    self._send(conn,{"ok":False,"status":"REJECTED","code":"BAD_JSON"}); continue
++                resp=self.core.process(msg)
++                self._send(conn,resp)
++        except Exception:
++            return
++        finally:
++            self.sem.release()
++            try:conn.close()
++            except Exception:pass
++    @staticmethod
++    def _recv_exact(conn,n):
++        buf=b""
++        while len(buf)<n:
++            chunk=conn.recv(n-len(buf))
++            if not chunk: return None
++            buf+=chunk
++        return buf
++    @staticmethod
++    def _send(conn,obj):
++        data=json.dumps(obj).encode(); conn.sendall(struct.pack("!I",len(data))+data)
++    def close(self):
++        self.stop_flag=True
++        try:self.sock.close()
++        except Exception:pass
++        self.core.close()
++        try:self.socket_path.unlink()
++        except FileNotFoundError:pass
++        try:fcntl.flock(self._lock_fd,fcntl.LOCK_UN); os.close(self._lock_fd)
++        except Exception:pass
++
++if __name__=="__main__":
++    root=Path(sys.argv[1]); sock=Path(sys.argv[2])
++    crash_at=os.environ.get("PHASE6_CRASH_AT","")
++    def hook(point,msg):
++        if crash_at and point==crash_at:
++            os.kill(os.getpid(),9)
++    server=WriterServer(root,sock,crash_hook=hook if crash_at else None)
++    print(f"WRITER_READY pid={os.getpid()} socket={sock}",flush=True)
++    server.serve_forever()
+
+--- /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py	2026-12-27 15:43:56.891508475 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker.py	2026-12-28 03:55:35.137571757 +0000
+@@ -1,23 +1,127 @@
+-import sys,time,json,os
++"""Four compute-only workers. No DB connection/open in this module.
++Strategy parameters/logic preserved from formal engine.py; only write path changes to IPC."""
++import json, os, socket, struct, sys, time, uuid
++from datetime import datetime
+ from pathlib import Path
+-sys.path.insert(0,str(Path(__file__).parent))
+-from engine import Engine
+-from latest_io import read_latest, write_json_atomic
+-root=Path(__file__).resolve().parent.parent; version=sys.argv[1]
+-eng=Engine(root,version); eng.log(f"START pid={os.getpid()}")
+-try:
+-    eng.event(time.time(),{},0,0,0,0,"PROCESS_RESTART",f"worker start pid={os.getpid()}"); eng.db.commit()
+-except Exception as e: eng.log(f"RESTART_EVENT_ERROR {e}")
+-while True:
+-    try:
+-        m=read_latest(root/"common_market_data"/"latest.json")
+-        if m is None:
+-            # Startup race / collector not yet published: wait, heartbeat alive, no fills.
+-            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":{"ok":False,"reason":"waiting_latest_json","fresh":False,"pos_qty":0},"market_ts":None,"continuity":"WAITING_LATEST"})
+-        else:
+-            r=eng.tick(m)
+-            write_json_atomic(root/version/"heartbeat.json",{"pid":os.getpid(),"ts":time.time(),"version":version,"result":r,"market_ts":m.get("market_ts"),"continuity":m.get("continuity")})
+-            if r.get("signal"): eng.log(str(r))
+-    except Exception as e:
+-        eng.log(f"ERROR {type(e).__name__}: {e}")
+-    time.sleep(1)
++from zoneinfo import ZoneInfo
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config
++ET=ZoneInfo("America/New_York")
++def kdj(bars):
++    k=d=50.0; j=50.0
++    for i,b in enumerate(bars):
++        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
++        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
++        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
++    return k,d,j
++def _session_break(a,b):
++    x,y=datetime.fromtimestamp(a,ET),datetime.fromtimestamp(b,ET)
++    return y.date()>x.date() and (y.hour,y.minute)==(9,30) and (x.hour,x.minute) in ((15,59),(12,59))
++def check_bars(bars,window=10):
++    if not bars or len(bars)<2: return False,"DATA_GAP:insufficient_bars"
++    recent=bars[-window:]
++    for a,b in zip(recent,recent[1:]):
++        diff=b["ts"]-a["ts"]
++        if diff==60 or (diff>60 and _session_break(a["ts"],b["ts"])): continue
++        if diff==0: return False,f"DATA_GAP:duplicate_ts={b['ts']}"
++        if diff<0: return False,f"DATA_GAP:backward_ts {a['ts']}->{b['ts']}"
++        return False,f"DATA_GAP:missing_minutes diff={diff}s at {a['ts']}->{b['ts']}"
++    return True,"OK"
++def is_preclose(ts):
++    dt=datetime.fromtimestamp(ts,ET); return dt.weekday()<5 and (15,58)<=(dt.hour,dt.minute)<(16,0)
++
++class WorkerClient:
++    def __init__(self,socket_path,version,timeout=5):
++        if version not in VERSIONS: raise ValueError(version)
++        self.socket_path=str(socket_path); self.version=version; self.worker_id=f"worker-{version.lower()}"
++        self.timeout=timeout; self.sock=None; self.sequence=None; self.faults=[]
++    def connect(self):
++        self.close(); s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(self.timeout); s.connect(self.socket_path); self.sock=s
++        snap=self.request_raw(self._msg("QUERY_STATE",{},seq=0))["snapshot"]
++        self.sequence=snap["last_sequence"]+1; return snap
++    def close(self):
++        if self.sock:
++            try:self.sock.close()
++            except Exception:pass
++        self.sock=None
++    def _msg(self,typ,payload,seq=None,key=None,now=None,market_ts=None):
++        now=now or time.time()
++        return {"protocol_version":PROTOCOL_VERSION,"request_id":str(uuid.uuid4()),"worker_id":self.worker_id,
++                "version_id":self.version,"message_type":typ,"event_sequence":self.sequence if seq is None else seq,
++                "event_timestamp":now,"market_timestamp":market_ts if market_ts is not None else now,
++                "payload":payload,"idempotency_key":key or f"{self.version}-{uuid.uuid4()}"}
++    def request_raw(self,msg):
++        data=json.dumps(msg).encode()
++        if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
++        self.sock.sendall(struct.pack("!I",len(data))+data)
++        hdr=self._exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(self._exact(n))
++    def _exact(self,n):
++        buf=b""
++        while len(buf)<n:
++            c=self.sock.recv(n-len(buf))
++            if not c: raise ConnectionError("writer closed")
++            buf+=c
++        return buf
++    def send_tick(self,payload,now,market_ts,key=None):
++        if self.sock is None: raise ConnectionError("IPC unavailable; worker pauses writes, no DB fallback")
++        msg=self._msg("TICK",payload,now=now,market_ts=market_ts,key=key)
++        try: resp=self.request_raw(msg)
++        except Exception as e:
++            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"]}); self.close(); raise
++        if resp.get("ok"): self.sequence+=1
++        return resp
++
++class StrategyWorker:
++    """Pure compute: snapshot in, IPC payload out. No DB/file writes."""
++    def __init__(self,root,version):
++        self.version=version; self.cfg=load_config(root,version)
++        assert self.cfg["safety_gate"]=="BLOCKED" and self.cfg["broker_orders"]=="FORBIDDEN"
++    def compute(self,market,snapshot,now=None):
++        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
++        if len(bars)<9 or price<=0: return None
++        k,d,j=kdj(bars); st=snapshot.get("state",{}); prev=st.get("prev_kd"); wait=st.get("wait_reset",False)
++        if k<=d: wait=False
++        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
++        received=float(market.get("received_ts") or market.get("market_ts") or 0)
++        gap_ok,gap_reason=check_bars(bars)
++        fresh=gap_ok and market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
++        events=[]; prev_fresh=st.get("prev_fresh")
++        if prev_fresh is not False and not fresh: events.append({"event_type":"MARKET_STALE","reason":str(market.get("continuity"))+" "+gap_reason})
++        elif prev_fresh is False and fresh: events.append({"event_type":"MARKET_RECOVERED","reason":"continuity OK and timestamps fresh"})
++        prev_gap=st.get("prev_data_gap")
++        if not gap_ok and prev_gap is not True: events.append({"event_type":"DATA_GAP","reason":gap_reason+" sim buy/sell banned"})
++        elif gap_ok and prev_gap is True: events.append({"event_type":"DATA_RECOVERED","reason":"recent 1m bars continuous"})
++        if golden: events.append({"event_type":"GOLDEN_CROSS","reason":"prev K<=D, current K>D"})
++        if death: events.append({"event_type":"DEATH_CROSS","reason":"prev K>=D, current K<D"})
++        pos=snapshot.get("position"); signal=""; reason=""; action=None; mark=None; slip=self.cfg["slippage_assumption_pct"]
++        if pos:
++            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
++            jpeak=pos["jpeak"]
++            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
++            mark={"mfe":mfe,"mae":mae,"jpeak":jpeak}; held=(now-pos["entry_ts"])/60; exit_reason=None
++            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
++            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
++            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and (price*(1-slip)-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]>0: exit_reason="J_EARLY_EXIT"
++            elif held>=90: exit_reason="MAX_HOLD_90M"
++            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
++            if exit_reason and fresh:
++                action={"type":"SELL","reason":exit_reason}; signal="SELL"; reason=exit_reason; wait=True
++                ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
++                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip)},{"event_type":ev,"reason":exit_reason}]
++                if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
++                    st=dict(st); st["cooldown_until"]=now+self.cfg["cooldown_min_after_stop"]*60
++                pos=None
++        if not pos and golden and not wait and fresh:
++            if now < (st.get("cooldown_until",0) or 0):
++                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
++            else:
++                action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"}; signal="BUY"; reason="NEW_GOLDEN_CROSS"
++                events += [{"event_type":"BUY_SIGNAL","reason":reason},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip)}]
++        elif golden and not signal:
++            signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
++        updates={"prev_kd":[k,d],"wait_reset":wait,"prev_fresh":fresh,"prev_data_gap":not gap_ok}
++        if "cooldown_until" in st: updates["cooldown_until"]=st["cooldown_until"]
++        return {"price":price,"k":k,"d":d,"j":j,"prev_k":prev[0] if prev else None,"prev_d":prev[1] if prev else None,
++                "golden":golden,"death":death,"fresh":fresh,"data_gap":not gap_ok,"gap_reason":gap_reason,
++                "continuity":market.get("continuity"),"received_ts":received,"bar":bars[-1],"signal":signal,"reason":reason,
++                "events":events,"state_updates":updates,"action":action,"position_mark":mark}
