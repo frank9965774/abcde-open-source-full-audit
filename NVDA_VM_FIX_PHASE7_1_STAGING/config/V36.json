@@ -1,0 +1,25 @@
+{
+ "version": "V36",
+ "source_dir": "v36",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 0,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
