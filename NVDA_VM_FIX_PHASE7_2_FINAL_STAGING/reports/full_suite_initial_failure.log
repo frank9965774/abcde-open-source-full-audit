@@ -1,0 +1,315 @@
+FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+test_1_no_duplicate_processes_topology (tests.test_phase7_2.Phase72.test_1_no_duplicate_processes_topology) ... TOPOLOGY supervisor_pid 88950
+PROC 88950   88949     0     0 /usr/bin/python3 /tmp/clean72/staging/supervisor/launcher.py /tmp/phase72-zzgs6uy1
+PROC 88951   88950 61001 61001 /usr/bin/python3 /tmp/clean72/staging/writer/writer.py /tmp/phase72-zzgs6uy1 /tmp/phase72-zzgs6uy1/runtime
+PROC 88958   88950 61011 61011 /usr/bin/python3 /tmp/clean72/staging/worker/worker_process.py /tmp/phase72-zzgs6uy1 V36 daemon
+PROC 88961   88950 61012 61012 /usr/bin/python3 /tmp/clean72/staging/worker/worker_process.py /tmp/phase72-zzgs6uy1 V361 daemon
+PROC 88964   88950 61013 61013 /usr/bin/python3 /tmp/clean72/staging/worker/worker_process.py /tmp/phase72-zzgs6uy1 V362 daemon
+PROC 88967   88950 61014 61014 /usr/bin/python3 /tmp/clean72/staging/worker/worker_process.py /tmp/phase72-zzgs6uy1 V37A daemon
+REGISTRY {"writer": {"pid": 88951, "ppid": 88950, "uid": 61001, "gid": 61001, "started_at": 1798433877.64682, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.26102375984191895, "heartbeat_pid": 88951, "log_lines": 1, "log_bytes": 525, "ready": "WRITER_READY pid=88951 uid=61001 gid=61001 runtime=/tmp/phase72-zzgs6uy1/runtime identity={\"pid\": 88951, \"ruid\": 61001, \"euid\": 61001, \"suid\": 61001, \"rgid\": 61001, \"egid\": 61001, \"sgid\": 61001, \"groups\": [61011, 61012, 61013, 61014], \"caps\": {\"Uid\": \"61001\\t61001\\t61001\\t61001\", \"Gid\": \"61001\\t61001\\t61001\\t61001\", \"Groups\": \"61011 61012 61013 61014\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V36": {"pid": 88958, "ppid": 88950, "uid": 61011, "gid": 61011, "started_at": 1798433877.7108521, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.20170164108276367, "heartbeat_pid": 88958, "log_lines": 2, "log_bytes": 567, "ready": "WORKER_READY pid=88958 uid=61011 gid=61011 version=V36 mode=daemon identity={\"pid\": 88958, \"ruid\": 61011, \"euid\": 61011, \"suid\": 61011, \"rgid\": 61011, \"egid\": 61011, \"sgid\": 61011, \"groups\": [], \"caps\": {\"Uid\": \"61011\\t61011\\t61011\\t61011\", \"Gid\": \"61011\\t61011\\t61011\\t61011\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V361": {"pid": 88961, "ppid": 88950, "uid": 61012, "gid": 61012, "started_at": 1798433877.769966, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.14243245124816895, "heartbeat_pid": 88961, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=88961 uid=61012 gid=61012 version=V361 mode=daemon identity={\"pid\": 88961, \"ruid\": 61012, \"euid\": 61012, \"suid\": 61012, \"rgid\": 61012, \"egid\": 61012, \"sgid\": 61012, \"groups\": [], \"caps\": {\"Uid\": \"61012\\t61012\\t61012\\t61012\", \"Gid\": \"61012\\t61012\\t61012\\t61012\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V362": {"pid": 88964, "ppid": 88950, "uid": 61013, "gid": 61013, "started_at": 1798433877.830848, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.06522512435913086, "heartbeat_pid": 88964, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=88964 uid=61013 gid=61013 version=V362 mode=daemon identity={\"pid\": 88964, \"ruid\": 61013, \"euid\": 61013, \"suid\": 61013, \"rgid\": 61013, \"egid\": 61013, \"sgid\": 61013, \"groups\": [], \"caps\": {\"Uid\": \"61013\\t61013\\t61013\\t61013\", \"Gid\": \"61013\\t61013\\t61013\\t61013\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V37A": {"pid": 88967, "ppid": 88950, "uid": 61014, "gid": 61014, "started_at": 1798433877.9076517, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.0010962486267089844, "heartbeat_pid": 88967, "log_lines": 1, "log_bytes": 463, "ready": "WORKER_READY pid=88967 uid=61014 gid=61014 version=V37A mode=daemon identity={\"pid\": 88967, \"ruid\": 61014, \"euid\": 61014, \"suid\": 61014, \"rgid\": 61014, \"egid\": 61014, \"sgid\": 61014, \"groups\": [], \"caps\": {\"Uid\": \"61014\\t61014\\t61014\\t61014\", \"Gid\": \"61014\\t61014\\t61014\\t61014\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}}
+1 no_duplicate_processes=6_total(1sup+1writer+4workers) client_spawn_code=NONE topology=PASS
+ok
+test_2_pressure_10000_and_log_drain (tests.test_phase7_2.Phase72.test_2_pressure_10000_and_log_drain) ... 2 pressure requests_ok=10000/10000 per_version={'V36': 2500, 'V361': 2500, 'V362': 2500, 'V37A': 2500} errors=[] elapsed=6.88s rate=1453/s worker_log_lines_drained={'V36': 2504, 'V361': 2504, 'V362': 2504, 'V37A': 2504}
+2 stdout_flood_30000_lines_drained V36_log_lines=32505 concurrent_V361_ok=200/200 pipe_blocked=NO
+ok
+test_3_heartbeat_stale_unhealthy_pause_isolation (tests.test_phase7_2.Phase72.test_3_heartbeat_stale_unhealthy_pause_isolation) ... 3 heartbeat_stale V36 health=UNHEALTHY alive=True heartbeat_age=3.0 others=['HEALTHY', 'HEALTHY', 'HEALTHY']
+3 heartbeat_recovery pause_cleared new_tick_ok=1 fault_isolation=PASS
+ok
+test_4_fault_matrix (tests.test_phase7_2.Phase72.test_4_fault_matrix) ... 4 worker_SIGKILL V361 109527->109556 restarts=1
+4 writer_SIGKILL restarts=1 ack_loss_exact_recovery duplicate=True orders=1 fills=1 positions=1 cash=(20000.0, 87.95000000000073, 0.0)
+4 writer_socket_disconnect_failed=True recovered_exact=True ok=True
+ok
+test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart) ... 5 supervisor_SIGKILL child_pids=[109580, 109587, 109590, 109593, 109596] orphans_alive=[]
+5 supervisor_restart snap_seq=0 orders=1 fills=1 procs=6
+ok
+test_6_client_without_supervisor_blocked_no_spawn (tests.test_phase7_2.Phase72.test_6_client_without_supervisor_blocked_no_spawn) ... 6 no_supervisor_client_blocked=True waited=15.0s procs=[]
+ok
+test_1_identity_evidence_writer_and_workers (tests.test_phase7_1.Phase71.test_1_identity_evidence_writer_and_workers) ... 1 writer identity={"pid": 109663, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\t61001\t61001\t61001", "Gid": "61001\t61001\t61001\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V36 daemon_pid=109669 identity={"pid": 109669, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\t61011\t61011\t61011", "Gid": "61011\t61011\t61011\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V361 daemon_pid=109673 identity={"pid": 109673, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\t61012\t61012\t61012", "Gid": "61012\t61012\t61012\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V362 daemon_pid=109676 identity={"pid": 109676, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\t61013\t61013\t61013", "Gid": "61013\t61013\t61013\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V37A daemon_pid=109679 identity={"pid": 109679, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\t61014\t61014\t61014", "Gid": "61014\t61014\t61014\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 drop_privileges real/effective/saved uid+gid, supplementary, caps=0, NoNewPrivs, root-unregainable probe inside verify: PASS 5/5
+ok
+test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... 2 four long-lived daemons pids={'V36': 109703, 'V361': 109709, 'V362': 109712, 'V37A': 109715} stable_across_6_requests_each real_UDS_IPC=4/4 heartbeat_fresh=4/4
+ERROR
+test_3_supervisor_entry_and_recovery (tests.test_phase7_1.Phase71.test_3_supervisor_entry_and_recovery) ... 3 supervisor entry writer+4workers pids={k:v['pid'] for k,v in st.items()} uid/socket/db perms PASS
+3 supervisor recovery worker 109789->109804 writer 109779->109807 restarts={'writer': {'pid': 109807, 'ppid': 109778, 'uid': 61001, 'gid': 61001, 'started_at': 1798433915.1691408, 'restarts': 1, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.7083542346954346, 'heartbeat_pid': 109779, 'log_lines': 1, 'log_bytes': 527, 'ready': 'WRITER_READY pid=109807 uid=61001 gid=61001 runtime=/tmp/phase71-7rl8qfa7/runtime identity={"pid": 109807, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\\t61001\\t61001\\t61001", "Gid": "61001\\t61001\\t61001\\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V36': {'pid': 109783, 'ppid': 109778, 'uid': 61011, 'gid': 61011, 'started_at': 1798433914.0263364, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.13329219818115234, 'heartbeat_pid': 109783, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=109783 uid=61011 gid=61011 version=V36 mode=daemon identity={"pid": 109783, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\\t61011\\t61011\\t61011", "Gid": "61011\\t61011\\t61011\\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V361': {'pid': 109804, 'ppid': 109778, 'uid': 61012, 'gid': 61012, 'started_at': 1798433914.6978757, 'restarts': 1, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.46723079681396484, 'heartbeat_pid': 109804, 'log_lines': 2, 'log_bytes': 573, 'ready': 'WORKER_READY pid=109804 uid=61012 gid=61012 version=V361 mode=daemon identity={"pid": 109804, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\\t61012\\t61012\\t61012", "Gid": "61012\\t61012\\t61012\\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V362': {'pid': 109792, 'ppid': 109778, 'uid': 61013, 'gid': 61013, 'started_at': 1798433914.163941, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.0065250396728515625, 'heartbeat_pid': 109792, 'log_lines': 2, 'log_bytes': 573, 'ready': 'WORKER_READY pid=109792 uid=61013 gid=61013 version=V362 mode=daemon identity={"pid": 109792, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\\t61013\\t61013\\t61013", "Gid": "61013\\t61013\\t61013\\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V37A': {'pid': 109795, 'ppid': 109778, 'uid': 61014, 'gid': 61014, 'started_at': 1798433914.2268739, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.4395751953125, 'heartbeat_pid': 109795, 'log_lines': 2, 'log_bytes': 573, 'ready': 'WORKER_READY pid=109795 uid=61014 gid=61014 version=V37A mode=daemon identity={"pid": 109795, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\\t61014\\t61014\\t61014", "Gid": "61014\\t61014\\t61014\\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}}
+ok
+test_4_wrong_uid_gid_impersonation (tests.test_phase7_1.Phase71.test_4_wrong_uid_gid_impersonation) ... 4 wrong_uid=PEER_UID_VERSION_BINDING wrong_gid=PEER_GID_VERSION_BINDING root_peer=PEER_UID_VERSION_BINDING (SO_PEERCRED values enforced in writer _handle)
+ok
+test_5_portable_formal_source (tests.test_phase7_1.Phase71.test_5_portable_formal_source) ... 5 FORMAL_SOURCE_MANIFEST {"supervisor_dir": "/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor", "files": {"data_gap.py": "953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350", "engine.py": "8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6", "latest_io.py": "493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde", "market_time.py": "936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c", "readonly_api.py": "f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d", "supervisor.py": "71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074", "worker.py": "bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044"}}
+5 no_hardcoded_home_paths=PASS formal_engine_sha_recorded=PASS
+ok
+test_6_fees (tests.test_phase7_1.Phase71.test_6_fees) ... 6 fees buy=2.10 sell=2.10 round_trip=4.20 safety_gate=BLOCKED 4/4
+ok
+test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-nzrhle2k/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
+ok
+test_B_impersonation_100 (tests.test_phase7.Phase7IdentityRetry.test_B_impersonation_100) ... B impersonation_rejected=100/100 peer_uid=61011
+ok
+test_C_worker_restart_pending_before_writer_20 (tests.test_phase7.Phase7IdentityRetry.test_C_worker_restart_pending_before_writer_20) ... C worker_restart_persisted_pending_recovery=20/20
+ok
+test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100) ... D ack_loss_worker_SIGKILL_writer_restart_exact_original_TICK one_order_one_fill_one_cash_change=100/100
+ok
+test_E_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_E_writer_restart_exact_tick_100) ... ERROR
+test_F_simultaneous_crash_25 (tests.test_phase7.Phase7IdentityRetry.test_F_simultaneous_crash_25) ... F worker_writer_simultaneous_crash_exact_recovery=25/25
+ok
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_stopped_workers_paused_no_db_fallback=4/4 writer_SIGKILL_supervisor_restart recovered_exact=3/4
+FAIL
+test_G_full_regression_random_walk_240_each (tests.test_phase7.Phase7Regression.test_G_full_regression_random_walk_240_each) ... /usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 117203 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/clean72/tests/test_phase7.py:184: ResourceWarning: unclosed file <_io.FileIO name=3 mode='rb' closefd=True>
+  p=prices[i-8+j];bars.append({"ts":base+(i-28+j)*60,"o":p,"h":p*1.001,"l":p*0.999,"c":p,"v":1000+j})
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+G V36 synthetic_walk240 ticks=240 orders=12 fills=12 trades=6 account=(20000.0, 20073.552690912937, 73.55269091292307) full_table_diff=0
+G V361 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20167.299774331583, 167.29977433157322) full_table_diff=0
+G V362 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20182.934222029497, 182.93422202948193) full_table_diff=0
+G V37A synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(18000.0, 18152.470027743482, 152.4700277434644) full_table_diff=0
+ok
+test_G_targeted_exits_cooldown_stale_gap (tests.test_phase7.Phase7Regression.test_G_targeted_exits_cooldown_stale_gap) ... G targeted V36 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V36 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V36 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V36 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V361 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V361 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V361 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V362 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V362 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V362 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V37A stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V37A max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V37A stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V361 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V362 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A j_early_exit signal=SELL reason=J_EARLY_EXIT orders=1 trades=1 full_table_diff=0
+G targeted V361 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V362 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V36 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V361 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V362 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V37A stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted_cases=35 all_full_table_diff=0
+ok
+test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=5a700eb79732286248b851ab1c89446455df0149d3c515ebf451ce079c47f924 integrity=ok full_state_equal=1
+H V361 backup_sha=f695f9b7fe14ee925f5be815c5a203c1ceaf3375c2fcc591744e41ed25076acd integrity=ok full_state_equal=1
+H V362 backup_sha=639680e5301bccd75aee740641052d3f05d7185add3cf884e71056dcfdd5f937 integrity=ok full_state_equal=1
+H V37A backup_sha=2575baabf02614ddd89443c4aaca8ee2fdbedf8817cf77f0b5beb469138ca681 integrity=ok full_state_equal=1
+H backup_restore_full_state=4/4 cross_version_restore_api=NONE
+ok
+test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=7.34 events_per_min_wall=12760.5 writer_['VmRSS:\t   18660 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
+ok
+test_A_writer_unique_100 (tests.test_phase6_regression.Phase6.test_A_writer_unique_100) ... A writer_unique rejected=100/100
+ok
+test_B_four_workers_100_rounds (tests.test_phase6_regression.Phase6.test_B_four_workers_100_rounds) ... B four_workers ok=400/400 rounds=100
+ok
+test_C_cross_version_100 (tests.test_phase6_regression.Phase6.test_C_cross_version_100) ... C cross_version rejected=100/100
+ok
+test_D_idempotent_duplicate_100 (tests.test_phase6_regression.Phase6.test_D_idempotent_duplicate_100) ... D duplicate original=100/100 orders=1
+ok
+test_E_ack_loss_100 (tests.test_phase6_regression.Phase6.test_E_ack_loss_100) ... E ack_loss recovered_original_no_duplicate=100/100
+ok
+test_F_sigkill_mid_txn_100 (tests.test_phase6_regression.Phase6.test_F_sigkill_mid_txn_100) ... F sigkill_mid_txn rollback_then_retry_once=100/100
+ok
+test_G_worker_crash_resend_100 (tests.test_phase6_regression.Phase6.test_G_worker_crash_resend_100) ... G worker_crash_resend=100/100
+ok
+test_H_isolation_100 (tests.test_phase6_regression.Phase6.test_H_isolation_100) ... H isolation=100/100
+ok
+test_I_corrupt_one_protects_others_100 (tests.test_phase6_regression.Phase6.test_I_corrupt_one_protects_others_100) ... I corrupt_one_reject_others_intact=100/100
+ok
+test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each) ... ERROR
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... ERROR
+test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked) ... ERROR
+test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed) ... ERROR
+test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression) ... FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+ERROR
+test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards) ... ERROR
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... ERROR
+
+======================================================================
+ERROR: test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase7_1.py", line 62, in test_2_long_lived_daemons_real_ipc_and_restart
+    now=time.time();cl.connect();assert cl.daemon_pid and cl.daemon_pid!=old
+                    ^^^^^^^^^^^^
+  File "/tmp/clean72/staging/worker/worker.py", line 171, in connect
+    snap=self.request_raw(self._msg("QUERY_STATE",{},seq=0))["snapshot"]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean72/staging/worker/worker.py", line 192, in request_raw
+    return self._as_worker("request",msg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean72/staging/worker/worker.py", line 106, in _as_worker
+    return self._control_request(fn_name,arg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean72/staging/worker/worker.py", line 95, in _control_request
+    chunk=s.recv(1<<20)
+          ^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+
+======================================================================
+ERROR: test_E_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_E_writer_restart_exact_tick_100)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase7.py", line 96, in test_E_writer_restart_exact_tick_100
+    os.kill(registry(root)["writer"]["pid"],signal.SIGKILL)
+            ^^^^^^^^^^^^^^
+  File "/tmp/clean72/tests/supervisor_fixture.py", line 18, in registry
+    return json.loads((Path(root)/"runtime/supervisor_status.json").read_text())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+======================================================================
+ERROR: test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 122, in test_J_backup_restore_100_each
+    b=core.backup(v,root/"backups"); dest=root/"restore"/v/f"{i}.sqlite"; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(b["backup"],dest)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean72/staging/writer/writer.py", line 247, in backup
+    src.backup(dst)  # SQLite Backup API, transaction-consistent
+    ^^^^^^^^^^^^^^^
+sqlite3.OperationalError: database or disk is full
+
+======================================================================
+ERROR: test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 128, in test_K_socket_permissions_illegal
+    root=make_root(); srv=start_supervisor(root)
+         ^^^^^^^^^^^
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 12, in make_root
+    d=Path(tempfile.mkdtemp(prefix="phase7-p6-")); shutil.copytree(ROOT/"config",d/"config"); init_test_dbs(d); apply_staging_permissions(d); return d
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 600, in copytree
+    return _copytree(entries=entries, src=src, dst=dst, symlinks=symlinks,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 554, in _copytree
+    raise Error(errors)
+shutil.Error: [('/tmp/clean72/config/V36.json', '/tmp/phase7-p6-ise6a6kv/config/V36.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V36.json' -> '/tmp/phase7-p6-ise6a6kv/config/V36.json'")]
+
+======================================================================
+ERROR: test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 140, in test_L_disk_full_and_locked
+    root=make_root(); core=WriterCore(root)
+         ^^^^^^^^^^^
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 12, in make_root
+    d=Path(tempfile.mkdtemp(prefix="phase7-p6-")); shutil.copytree(ROOT/"config",d/"config"); init_test_dbs(d); apply_staging_permissions(d); return d
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 600, in copytree
+    return _copytree(entries=entries, src=src, dst=dst, symlinks=symlinks,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 554, in _copytree
+    raise Error(errors)
+shutil.Error: [('/tmp/clean72/config/V37A.json', '/tmp/phase7-p6-4tiem_xe/config/V37A.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V37A.json' -> '/tmp/phase7-p6-4tiem_xe/config/V37A.json'"), ('/tmp/clean72/config/V362.json', '/tmp/phase7-p6-4tiem_xe/config/V362.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V362.json' -> '/tmp/phase7-p6-4tiem_xe/config/V362.json'"), ('/tmp/clean72/config/V361.json', '/tmp/phase7-p6-4tiem_xe/config/V361.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V361.json' -> '/tmp/phase7-p6-4tiem_xe/config/V361.json'"), ('/tmp/clean72/config/V36.json', '/tmp/phase7-p6-4tiem_xe/config/V36.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V36.json' -> '/tmp/phase7-p6-4tiem_xe/config/V36.json'")]
+
+======================================================================
+ERROR: test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 156, in test_M_stale_gap_closed
+    root=make_root(); core=WriterCore(root); now=time.time()
+         ^^^^^^^^^^^
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 12, in make_root
+    d=Path(tempfile.mkdtemp(prefix="phase7-p6-")); shutil.copytree(ROOT/"config",d/"config"); init_test_dbs(d); apply_staging_permissions(d); return d
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 600, in copytree
+    return _copytree(entries=entries, src=src, dst=dst, symlinks=symlinks,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 554, in _copytree
+    raise Error(errors)
+shutil.Error: [('/tmp/clean72/config/V37A.json', '/tmp/phase7-p6-ad6c9nct/config/V37A.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V37A.json' -> '/tmp/phase7-p6-ad6c9nct/config/V37A.json'"), ('/tmp/clean72/config/V362.json', '/tmp/phase7-p6-ad6c9nct/config/V362.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V362.json' -> '/tmp/phase7-p6-ad6c9nct/config/V362.json'"), ('/tmp/clean72/config/V361.json', '/tmp/phase7-p6-ad6c9nct/config/V361.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V361.json' -> '/tmp/phase7-p6-ad6c9nct/config/V361.json'"), ('/tmp/clean72/config/V36.json', '/tmp/phase7-p6-ad6c9nct/config/V36.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V36.json' -> '/tmp/phase7-p6-ad6c9nct/config/V36.json'")]
+
+======================================================================
+ERROR: test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 173, in test_N_strategy_regression
+    troot=Path(tempfile.mkdtemp(prefix="phase6-formal-")); (troot/v).mkdir(); shutil.copyfile(ROOT/"config"/f"{v}.json",troot/v/"config.json"); eng=Engine(troot,v)  # creates account in isolated DB only; schema lacks writer tables, formal behavior
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 273, in copyfile
+    _fastcopy_sendfile(fsrc, fdst)
+  File "/usr/lib/python3.12/shutil.py", line 164, in _fastcopy_sendfile
+    raise err from None
+  File "/usr/lib/python3.12/shutil.py", line 150, in _fastcopy_sendfile
+    sent = os.sendfile(outfd, infd, offset, blocksize)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 28] No space left on device: '/tmp/clean72/config/V36.json' -> '/tmp/phase6-formal-bt4m_877/V36/config.json'
+
+======================================================================
+ERROR: test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 189, in test_writer_guards
+    root=make_root(); c=sqlite3.connect(root/"test_dbs/V36/db.sqlite"); c.execute("delete from account"); c.commit(); c.close()
+         ^^^^^^^^^^^
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 12, in make_root
+    d=Path(tempfile.mkdtemp(prefix="phase7-p6-")); shutil.copytree(ROOT/"config",d/"config"); init_test_dbs(d); apply_staging_permissions(d); return d
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 600, in copytree
+    return _copytree(entries=entries, src=src, dst=dst, symlinks=symlinks,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/shutil.py", line 554, in _copytree
+    raise Error(errors)
+shutil.Error: [('/tmp/clean72/config/V37A.json', '/tmp/phase7-p6-mwu17eii/config/V37A.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V37A.json' -> '/tmp/phase7-p6-mwu17eii/config/V37A.json'"), ('/tmp/clean72/config/V362.json', '/tmp/phase7-p6-mwu17eii/config/V362.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V362.json' -> '/tmp/phase7-p6-mwu17eii/config/V362.json'"), ('/tmp/clean72/config/V361.json', '/tmp/phase7-p6-mwu17eii/config/V361.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V361.json' -> '/tmp/phase7-p6-mwu17eii/config/V361.json'"), ('/tmp/clean72/config/V36.json', '/tmp/phase7-p6-mwu17eii/config/V36.json', "[Errno 28] No space left on device: '/tmp/clean72/config/V36.json' -> '/tmp/phase7-p6-mwu17eii/config/V36.json'")]
+
+======================================================================
+ERROR: test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase6_regression.py", line 208, in test_O_fault_recovery_matrix
+    (root/"runtime/V36.sock").write_text("stale")
+  File "/usr/lib/python3.12/pathlib.py", line 1049, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 6] No such device or address: '/tmp/phase7-p6-umc6ec9m/runtime/V36.sock'
+
+======================================================================
+FAIL: test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/clean72/tests/test_phase7.py", line 138, in test_writer_crash_all_workers_pause_then_recover
+    self.assertEqual((paused,recovered),(4,4))
+AssertionError: Tuples differ: (4, 3) != (4, 4)
+
+First differing element 1:
+3
+4
+
+- (4, 3)
+?     ^
+
++ (4, 4)
+?     ^
+
+
+----------------------------------------------------------------------
+Ran 39 tests in 767.350s
+
+FAILED (failures=1, errors=9)
