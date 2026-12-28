@@ -44,9 +44,10 @@ class Bar:
     @property
     def stale(self):
         # 失效关闭：接收时间缺失/0/非法一律STALE，不用系统时间替代
-        if not self.received_ts_utc_ms or not isinstance(self.received_ts_utc_ms,(int,float)) or self.received_ts_utc_ms<=0:
+        r=self.received_ts_utc_ms
+        if r is None or not isinstance(r,(int,float)) or not math.isfinite(r) or r<=0 or r<self.ts_utc_ms:
             return True
-        return (self.received_ts_utc_ms - self.ts_utc_ms) > 5000
+        return (r - self.ts_utc_ms) > 5000
     def confirmable(self):
         return self.completed and not self.stale
 
@@ -59,6 +60,9 @@ class Order:
     mode: Mode = Mode.PAPER
     ts_utc_ms: int = 0
     filled_qty: float = 0.0
+    def __post_init__(self):
+        _finite("qty", self.qty)
+        if self.qty <= 0: raise ValueError("Order.qty须>0")
     def transition(self, new_status):
         if new_status not in _TRANSITIONS[self.status]:
             raise ValueError(f"非法状态转换 {self.status}->{new_status}")
@@ -105,6 +109,8 @@ class SimExecution:
             if fill.id in self._fills:
                 return self._fills[fill.id]
             order = self._orders[fill.order_id]
+            _finite("fill.qty", fill.qty)
+            if fill.qty <= 0: raise ValueError("Fill.qty须>0")
             if order.filled_qty + fill.qty > order.qty:
                 raise OverfillError(f"超量成交: 累计{order.filled_qty}+{fill.qty}>订单{order.qty}")
             order.filled_qty += fill.qty

@@ -82,3 +82,24 @@ def test_partial_self_transition_rejected():
     with pytest.raises(ValueError): o.transition(OrderStatus.PARTIALLY_FILLED)
 def test_cancel_nonexistent():
     with pytest.raises(OrderNotFoundError): SimExecution().cancel("nope")
+
+def test_stale_nan_inf_negative():
+    assert bar(received_ts_utc_ms=float("nan")).stale
+    assert bar(received_ts_utc_ms=float("inf")).stale
+    assert bar(received_ts_utc_ms=-5).stale
+    assert bar(received_ts_utc_ms=None).stale
+    assert bar(received_ts_utc_ms=999000).stale  # 早于K线时间戳
+def test_invalid_fill_qty():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "iq1"))
+    for bad in (0, -1, float("nan"), float("inf"), None):
+        with pytest.raises((ValueError, TypeError)): ex.add_fill(Fill(o.id, 100, bad))
+    assert o.filled_qty == 0 and ex.fills(o.id) == []
+def test_invalid_order_qty():
+    with pytest.raises(ValueError): Order("NVDA", Side.BUY, 0, 100, "iq2")
+    with pytest.raises(ValueError): Order("NVDA", Side.BUY, float("nan"), 100, "iq3")
+def test_overfill_records_unchanged_then_legal():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "ov3"))
+    ex.add_fill(Fill(o.id, 100, 8)); fee_before = sum(f.fee for f in ex.fills(o.id))
+    with pytest.raises(OverfillError): ex.add_fill(Fill(o.id, 100, 3))
+    assert len(ex.fills(o.id)) == 1 and sum(f.fee for f in ex.fills(o.id)) == fee_before
+    ex.add_fill(Fill(o.id, 100, 2)); assert o.status == OrderStatus.FILLED
