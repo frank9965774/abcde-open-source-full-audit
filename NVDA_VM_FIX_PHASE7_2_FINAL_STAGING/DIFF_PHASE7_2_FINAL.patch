@@ -1,0 +1,628 @@
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/FULL_TEST_REPORT.md NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/FULL_TEST_REPORT.md
+--- NVDA_VM_FIX_PHASE7_2_STAGING/FULL_TEST_REPORT.md	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/FULL_TEST_REPORT.md	2026-12-28 06:04:08.042108641 +0000
+@@ -0,0 +1,21 @@
++# 完整测试报告
++
++## 干净环境完整套件
++环境：/tmp/clean72final（仅 config/staging/tests/test_dbs 副本，无 __pycache__），`NVDA_FORMAL_SUPERVISOR_DIR=$HOME/workspace/NVDA_EXPERIMENT_V1/supervisor`。
++命令：`timeout 1800 python3 -u -m unittest -v tests.test_phase7_2_final tests.test_phase7_2 tests.test_phase7_1 tests.test_phase7 tests.test_phase6_regression`
++结果：**Ran 47 tests in 953.488s，OK，EXIT=0**。原始日志 reports/test_raw_full.log。
++构成：Phase7.2-final 新增 8 + Phase7.2 6 + Phase7.1 6 + Phase7 11 + Phase6 回归 16 = 47。含 10000 请求压力、ACK 丢失 exact 重发 100/100、Writer 重启 100/100、冒充拒绝 100/100、备份恢复、四版本策略回归等既有覆盖。
++
++## 新增测试单独运行
++`timeout 300 python3 -u -m unittest -v tests.test_phase7_2_final`：8 tests OK，EXIT=0（reports/test_phase7_2_final_raw.log）。
++
++## 初始失败保留（未删除）
++- reports/phase7_2_final_initial_failure.log：未整改 Phase7.2 代码 + 新测试，8 errors，EXIT=1（无 generation_id/health_reasons/validate_heartbeat）。
++- reports/phase7_2_final_fixture_failure.log：整改后健康日志先于 SUPERVISOR_READY，fixture 只读首行，3 failures，EXIT=1；修复 fixture 读到 READY 为止后全套通过。
++- Phase7/7.1/7.2 历史失败日志保留在 reports/ 下。
++
++## 正式环境前后对比
++reports/FORMAL_BEFORE.json、FORMAL_AFTER.json、FORMAL_SHA_COMPARISON.json：稳定源码/配置 SHA 无差异，仅 heartbeat/latest 自然变化；四库 integrity ok，资金 20000/20000/20000/18000，持仓/订单/成交/交易均为 0；正式六进程 PID 不变。判定 FORMAL_UNCHANGED，正式 BLOCKED。
++
++## 判定
++STAGING 完整套件 PASS；正式部署 BLOCKED；跨 Cell、真实 VM 崩溃、真实磁盘满、真实盘中、真实时长长跑 NOT VERIFIED。合成测试不等于真实盘中验证。
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/HEARTBEAT_IDENTITY_TEST_REPORT.md NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/HEARTBEAT_IDENTITY_TEST_REPORT.md
+--- NVDA_VM_FIX_PHASE7_2_STAGING/HEARTBEAT_IDENTITY_TEST_REPORT.md	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/HEARTBEAT_IDENTITY_TEST_REPORT.md	2026-12-28 06:03:59.703108705 +0000
+@@ -0,0 +1,16 @@
++# 心跳身份测试报告
++
++命令：`timeout 300 python3 -u -m unittest -v tests.test_phase7_2_final`，8 tests OK，EXIT=0，原始日志 reports/test_phase7_2_final_raw.log。完整套件见 FULL_TEST_REPORT.md。
++
++| 场景 | 结果 | 证据 |
++|---|---|---|
++| 身份全正确 | 接受，reasons=[] | test_1 |
++| 错误 GID（心跳 gid=99999） | 拒绝 hb_gid_mismatch | test_2 |
++| 错误 GID（/proc egid=99999） | 拒绝 proc_gid_mismatch | test_2 |
++| 错误 PPID（心跳 ppid=222） | 拒绝 hb_ppid_mismatch | test_3 |
++| 错误 PPID（/proc ppid=222） | 拒绝 proc_ppid_mismatch | test_3 |
++| 篡改真实心跳 GID（SIGSTOP 后改文件） | V36 UNHEALTHY reasons=[hb_gid_mismatch 99999!=61011]，其他三版 HEALTHY 且可正常 TICK | test_7 |
++| 心跳恢复正确（SIGCONT 后 Worker 重写） | HEALTHY，pause 清除，新 TICK ok | test_7 |
++
++校验字段：心跳 PID/UID/GID/PPID/generation_id/proc_start_ticks/boot_id/version/新鲜度 + 实测 /proc PPid、real/effective Uid/Gid、start_ticks。任意不一致/缺失/不可读 => UNHEALTHY + 暂停该版本新 TICK；Writer 异常暂停全部；健康版本不受单版本异常影响。
++判定：PASS（STAGING，合成 tick）；正式部署 BLOCKED。
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/PHASE7_2_FINAL_PATCH.md NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/PHASE7_2_FINAL_PATCH.md
+--- NVDA_VM_FIX_PHASE7_2_STAGING/PHASE7_2_FINAL_PATCH.md	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/PHASE7_2_FINAL_PATCH.md	2026-12-28 06:03:55.096108740 +0000
+@@ -0,0 +1,27 @@
++# Phase 7.2 最终收尾修复报告（STAGING，未部署）
++
++判定：STAGING 心跳身份/旧心跳/宽限期修复 PASS；正式生产 BLOCKED / NOT DEPLOYED。SAFETY_GATE=BLOCKED，watchdog 15 分钟未改，手续费买 $2.10 / 卖 $2.10 / 往返 $4.20 未改。未启动正式 Writer，未接管正式 Worker，未连券商，未改正式源码/配置/数据库/资金/策略/进程（正式前后 SHA 对比见 reports/FORMAL_SHA_COMPARISON.json，仅 heartbeat/latest 自然变化）。
++
++## 修改文件（相对 Phase 7.2，完整 DIFF 见 DIFF_PHASE7_2_FINAL.patch）
++- `staging/supervisor/launcher.py`：新增 `validate_heartbeat()` 全字段交叉验证；spawn 前隔离旧心跳；每 spawn 生成 generation_id 经环境注入；取消 3 秒无条件 healthy；SUPERVISOR_READY 仅在全部子进程心跳身份验证通过后打印，20 秒未通过抛 BLOCKED；status 增加 measured_uid/gid/ppid、generation、health_reasons。
++- `staging/common/common.py`：新增 `proc_identity()`（/proc/PID/status PPid/Uid/Gid + /proc/PID/stat start_ticks）、`boot_id()`、`heartbeat_identity()`。
++- `staging/worker/worker_process.py`、`staging/writer/writer.py`：心跳携带 pid/ppid/uid/gid/generation_id/proc_start_ticks/boot_id。
++- `tests/test_phase7_2_final.py`（新增 8 测试）、`tests/supervisor_fixture.py` 与 `tests/test_phase7_1.py`（读到 SUPERVISOR_READY 为止，健康转换日志先于 READY）。
++- 新增报告 VM_CONTINUITY_PLAN.md 等；Phase 7.2 归档未修改。
++
++## 一、Supervisor 心跳身份校验
++`_check_health` 对每个子进程同时核验：心跳 PID、UID、GID、PPID（=Supervisor PID）、generation_id、proc_start_ticks、boot_id、版本、新鲜度（≤3 秒且不超前），并与实测 /proc/PID/status（PPid、real/effective Uid/Gid）及 spawn 时记录的 start_ticks 交叉验证，不只信 registry 预设 GID。进程启动时间以 start_ticks（自开机时钟 ticks）绑定，PID 复用必然 start_ticks 不一致而被拒。任意字段不一致/缺失/无法读取 => UNHEALTHY 并暂停对应版本新 TICK（pause flag）；Writer 异常暂停全部；单版本异常不停止健康版本（测试 7 实证）。
++
++## 二、旧心跳与启动宽限期
++- spawn 前旧 heartbeat 文件原子改名 `heartbeat.stale.<ms>` 隔离保留证据，旧心跳不能冒充新进程。
++- 心跳绑定本次 spawn 的 generation_id + PID/UID/GID/PPID/start_ticks/boot_id。
++- 删除「启动后 3 秒无条件 healthy」逻辑；新 Worker 必须提交身份全匹配的新鲜心跳才 HEALTHY；启动失败/心跳缺失/身份不匹配保持 UNHEALTHY/BLOCKED，SUPERVISOR_READY 不打印。
++
++## 三、故障测试（tests/test_phase7_2_final.py，8/8 PASS）
++错误 GID 拒绝、错误 PPID 拒绝、旧心跳（旧 generation）拒绝、PID 复用模拟（start_ticks 不一致）拒绝、宽限期无心跳不误报 HEALTHY、心跳正确正常恢复、一 Worker 异常其他三独立、Supervisor 重启 Outbox 原始 TICK 不丢失不重复（一订单一成交一持仓、duplicate=True、资金只变一次）。初始失败保留：reports/phase7_2_final_initial_failure.log（未整改代码 8 errors EXIT=1）、reports/phase7_2_final_fixture_failure.log。
++
++## 四、VM 中断
++只分析不改正式，见 VM_CONTINUITY_PLAN.md。平台回收原因 NOT VERIFIED。
++
++## 未解决问题 / NOT VERIFIED
++正式 systemd 身份部署 BLOCKED；跨 Cell 锁/split-brain NOT VERIFIED；真实 VM 崩溃、真实磁盘满、真实盘中 fresh/成交/中断恢复 NOT VERIFIED；真实时长长跑 NOT VERIFIED；cgroup/seccomp/Landlock NOT VERIFIED；15 分钟 watchdog 恢复延迟未消除（按指令不改）；合成测试不等于真实盘中验证。
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/STALE_HEARTBEAT_TEST_REPORT.md NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/STALE_HEARTBEAT_TEST_REPORT.md
+--- NVDA_VM_FIX_PHASE7_2_STAGING/STALE_HEARTBEAT_TEST_REPORT.md	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/STALE_HEARTBEAT_TEST_REPORT.md	2026-12-28 06:04:04.018108672 +0000
+@@ -0,0 +1,16 @@
++# 旧心跳 / PID 复用 / 启动宽限期测试报告
++
++命令同 HEARTBEAT_IDENTITY_TEST_REPORT.md，原始日志 reports/test_phase7_2_final_raw.log。
++
++| 场景 | 结果 | 证据 |
++|---|---|---|
++| 旧 generation 心跳 | 拒绝 hb_generation_mismatch_stale_heartbeat | test_4 |
++| PID 复用模拟（心跳 start_ticks 旧值） | 拒绝 hb_start_ticks_mismatch_pid_reuse | test_4 |
++| PID 复用模拟（/proc start_ticks 变化） | 拒绝 proc_start_ticks_mismatch_pid_reuse | test_4 |
++| 心跳时间戳陈旧 60 秒 | 拒绝 heartbeat_stale_age=60.0 | test_4 |
++| 宽限期内无心跳（started_at=now） | reasons=[heartbeat_missing]，不 HEALTHY；无条件 healthy 代码已删除（源码断言） | test_5 |
++| 启动前预置四版新鲜外观旧心跳（旧 pid/generation/boot） | spawn 前全部隔离为 heartbeat.stale.*（4 个文件），新 generation 心跳验证后才 HEALTHY，measured_uid/gid/ppid 与期望一致，health_reasons=[] | test_6 |
++| Supervisor 重启后 Outbox 待确认 TICK | exact 重发 duplicate=True，一订单一成交一持仓，资金只变一次 | test_8 |
++
++机制：spawn 前原子改名隔离旧 heartbeat；generation_id 每次 spawn 新生成并经环境注入子进程心跳；SUPERVISOR_READY 仅在全部子进程身份心跳验证通过后打印，20 秒未通过抛 BLOCKED。
++判定：PASS（STAGING）；真实 VM 崩溃后旧心跳场景 NOT VERIFIED。
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/VM_CONTINUITY_PLAN.md NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/VM_CONTINUITY_PLAN.md
+--- NVDA_VM_FIX_PHASE7_2_STAGING/VM_CONTINUITY_PLAN.md	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/VM_CONTINUITY_PLAN.md	2026-12-28 05:48:03.732116070 +0000
+@@ -0,0 +1,37 @@
++# VM 连续性方案（只分析，不改正式 watchdog/timer/systemd/数据库/进程）
++
++## 1. 为什么 Cell 被平台替换
++- 证据：recovery.log 记录多次 CELL_REPLACED，boot_id 变化（如 2026-12-28T05:28:50Z prev_boot=84ca5bc7… boot=3c00777c…）；当前 boot 3c00777c-56fd-4dd4-90b6-741508db23ae，开机 05:13:20 UTC；`/` 为 overlay（upperdir=/run/hatch/overlay/upper，fsync=volatile），`/home/hatch` 为 btrfs 持久卷（/dev/mapper/rv，subvol=/home/hatch）。
++- 平台回收/替换的触发原因在 guest 内无证据（无 kernel panic/OOM/手动重启记录，journal/wtmp 仅当前 boot）。
++- 判定：**平台回收原因 NOT VERIFIED**，不猜测。
++
++## 2. 如何降低 15 分钟数据中断（方案，未实施、需 frank 批准）
++现状：外部 watchdog 每 15 分钟检查，恢复延迟即缺口长度（历史 DB 实测 576.5–898.3 秒共 6 次）。本轮按指令不改 watchdog 周期。候选方案按风险排序：
++1. **外部主机单写者**（Phase 5 推荐）：四版运行在不受 cell 回收影响的主机本地盘，cell 只做观察/审计。消除回收缺口；需 frank 批准新主机与迁移，当前 NOT VERIFIED/未批准。
++2. **guest 内开机自恢复**：若平台提供持久化启动钩子（cloud-init/user-data/持久 /etc），开机即 restore_systemd.sh，缺口缩到开机+恢复（约 1–2 分钟量级，估计，未实测）。当前 /etc 在易失 overlay，guest 内无已验证的持久钩子，NOT VERIFIED。
++3. **提高 watchdog 频率**：如 15 分钟→1 分钟，缺口上限随之下降；本轮明确禁止修改，且频率变更需 frank 单独批准，不在本方案实施。
++4. **平台侧保活/防回收**：向平台确认 cell 回收策略与保活选项；guest 内无法验证，NOT VERIFIED。
++在任一方案批准前，缺口只能如实记录，不能消除。
++
++## 3. Cell 替换后 systemd unit 自动恢复（现状与证明）
++- unit 源文件 9 个存于持久卷 `NVDA_EXPERIMENT_V1/launch/`；restore_systemd.sh 先 SHA256 校验 9/9 通过才安装到 /etc/systemd/system 并 enable/start，校验失败告警停止不安装。
++- 实测（2026-12-28 13:28:50–13:28:52 CST）：watchdog 恢复，9 unit 安装，nvda-experiment.service 与 09:15/09:20/09:25/09:29 ET 四 timer enabled/active，六进程各 1 无重复/孤儿。
++- 局限：恢复依赖外部 watchdog 周期；timer Persistent=false，错过触发不补跑；guest 开机自恢复 NOT VERIFIED。
++- 判定：watchdog 驱动恢复 PASS（多次实证），开机自恢复 NOT VERIFIED。
++
++## 4. 四版数据缺口准确记录、绝不伪造回填
++- 每版 second_records/minute_records 以真实时间戳落库；中断区间无记录即缺口，DB 实测可精确量出（13:13:53–13:28:51 CST 四版各缺 898.2–898.4 秒）。
++- recovery.log 每轮写 CELL_REPLACED/GAP … data_not_backfilled/restore_done；已知口径缺陷：GAP from 字段为上次 restore 时间而非最后心跳，实际缺口以 DB 为准（已在事故审计记录，本轮不改正式脚本）。
++- collector 行情陈旧/断档时 fresh=false，禁止模拟成交，不插值、不合成回填；休市 market_ts 停滞不产生交易。
++- 判定：缺口记录 PASS，数据完整性 PARTIAL（缺口真实存在），恢复延迟 FAIL（架构限制）。
++
++## 5. 真实盘中中断时四版安全暂停与恢复（设计，未真实验证）
++1. 中断期间：进程不存在，无新信号、无模拟成交；持仓状态以四库落盘为准，不猜测盘中价格。
++2. 恢复后：先 DB integrity + 资金/持仓/订单/成交核对；collector 重新取行情，market_ts 持续推进且 fresh=true、continuity=OK 前禁止新模拟成交（陈旧/断档 fail-closed）。
++3. 待确认请求：Outbox 原始 TICK exact 重发，幂等键不变，已提交返回原结果，不重复订单/成交/资金变化（STAGING 已验证，正式未部署）。
++4. 缺口区间标记 DATA_GAP，KDJ 以恢复后真实 K 线重新预热，不用合成数据补齐；90 分钟/15:58 ET 退出规则按恢复后真实时间执行，错过的退出如实记录不回填成交。
++5. 任一库损坏/身份不确定/行情不新鲜：对应版本保持 BLOCKED 等人工检查，其他版本独立运行。
++- 判定：设计 PARTIAL，真实盘中中断恢复 NOT VERIFIED（从未在真实盘中发生并完整观察）。
++
++## 未解决问题
++平台回收原因 NOT VERIFIED；15 分钟恢复延迟未消除（watchdog 频率按指令不改）；guest 开机自恢复 NOT VERIFIED；timer Persistent=false 漏触发不补跑；真实盘中 fresh/成交/中断恢复 NOT VERIFIED；正式身份隔离部署 BLOCKED。
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/staging/common/common.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/common/common.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/staging/common/common.py	2026-12-28 04:54:16.833176816 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/common/common.py	2026-12-28 05:46:41.031116707 +0000
+@@ -151,6 +151,35 @@
+     os.chown(root/"test_dbs",WRITER_UID,WRITER_GID); os.chmod(root/"test_dbs",0o711)
+     if (root/"outbox").exists(): os.chmod(root/"outbox",0o711)
+ 
++def boot_id():
++    try: return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
++    except Exception: return None
++def proc_identity(pid):
++    """Measured identity from /proc: PPID, real/effective UID/GID, start ticks
++    (field 22 of /proc/PID/stat, clock ticks since boot). None if unreadable;
++    callers must treat None as UNHEALTHY/BLOCKED, never as healthy."""
++    try:
++        status={}
++        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
++            if line.startswith(("PPid:","Uid:","Gid:")):
++                k,v=line.split(":",1); status[k]=v.split()
++        stat=Path(f"/proc/{pid}/stat").read_text()
++        fields=stat[stat.rindex(")")+2:].split()  # fields from state(3) onward
++        start_ticks=int(fields[19])  # field 22 overall
++        return {"pid":int(pid),"ppid":int(status["PPid"][0]),
++                "ruid":int(status["Uid"][0]),"euid":int(status["Uid"][1]),
++                "rgid":int(status["Gid"][0]),"egid":int(status["Gid"][1]),
++                "proc_start_ticks":start_ticks,"boot_id":boot_id()}
++    except Exception:
++        return None
++def heartbeat_identity(name=None):
++    """Identity block every heartbeat must carry; generation comes from the
++    Supervisor spawn environment so stale heartbeats cannot impersonate."""
++    import os
++    me=proc_identity(os.getpid()) or {}
++    return {"pid":os.getpid(),"ppid":os.getppid(),"uid":os.getuid(),"gid":os.getgid(),
++            "generation_id":os.environ.get("NVDA_GENERATION_ID"),
++            "proc_start_ticks":me.get("proc_start_ticks"),"boot_id":boot_id()}
+ def control_socket_path(root,version): return Path(root)/"runtime"/"control"/version/"worker.sock"
+ def pause_flag_path(root,version): return Path(root)/"runtime"/"control"/version/"paused"
+ def worker_heartbeat_path(root,version): return Path(root)/"outbox"/version/"heartbeat.json"
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/staging/supervisor/launcher.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/supervisor/launcher.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/staging/supervisor/launcher.py	2026-12-28 05:11:29.434433117 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/supervisor/launcher.py	2026-12-28 05:47:07.960199884 +0000
+@@ -1,26 +1,70 @@
+-"""Phase7.2 STAGING supervisor: SOLE process manager.
++"""Phase7.2 FINAL STAGING supervisor: SOLE process manager.
+ 
+ Topology: Supervisor -> 1 Writer + 4 long-lived dropped-identity Workers
+ (one per version). WorkerClient connects to each worker's control Unix
+ socket; it never spawns workers. Supervisor records PID/PPID/UID/GID/start
+ time/restart count, continuously drains every child's stdout in a dedicated
+-log thread (never READY-only), validates 0.5s heartbeats (pid+uid+ts);
+-alive != healthy; heartbeat stale >3s => UNHEALTHY + pause that version's
+-new TICKs (writer unhealthy => pause all); recovery clears pause and pending
+-exact-TICK recovery runs before new business (worker-side). Children get
+-PDEATHSIG so a SIGKILLed supervisor leaves no orphans/duplicates.
++log thread (never READY-only).
++
++Heartbeat identity (final patch): every spawn gets a fresh generation_id;
++stale heartbeat files are quarantined BEFORE spawn; _check_health cross-
++validates heartbeat PID/UID/GID/PPID/generation/proc_start_ticks/boot_id
++AND measured /proc/PID/status identity. Any mismatch/missing/unreadable
++field => UNHEALTHY + pause that version's new TICKs (writer => pause all).
++There is NO startup grace period: HEALTHY requires a fresh matching
++heartbeat. Alive != healthy. Children get PDEATHSIG so a SIGKILLed
++supervisor leaves no orphans/duplicates.
+ Formal deployment NOT DEPLOYED; formal BLOCKED. SAFETY_GATE=BLOCKED."""
+-import ctypes, json, os, signal, subprocess, sys, threading, time
++import ctypes, json, os, signal, subprocess, sys, threading, time, uuid
+ from pathlib import Path
+ HERE=Path(__file__).resolve().parent
+ sys.path.insert(0,str(HERE.parent/"common"))
+ from common import (VERSIONS,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,
+-                    apply_staging_permissions,pause_flag_path,
++                    apply_staging_permissions,pause_flag_path,proc_identity,boot_id,
+                     worker_heartbeat_path,writer_heartbeat_path,
+                     supervisor_status_path)
+ HEARTBEAT_STALE_SEC=3.0
++BOOT_ID=boot_id()
+ def _pdeathsig():
+     ctypes.CDLL(None,use_errno=True).prctl(1,signal.SIGTERM,0,0,0)
++def validate_heartbeat(name,info,hb,proc,now,supervisor_pid):
++    """Return list of rejection reasons; empty == identity fully verified.
++    info: spawn record (expected uid/gid/generation/start_ticks).
++    hb: heartbeat dict or None. proc: measured /proc identity or None."""
++    reasons=[]
++    exp_uid=WRITER_UID if name=="writer" else WORKER_UID[name]
++    exp_gid=WRITER_GID if name=="writer" else WORKER_GID[name]
++    if hb is None:
++        reasons.append("heartbeat_missing")
++    elif not isinstance(hb,dict):
++        reasons.append("heartbeat_not_object")
++    else:
++        ts=hb.get("ts")
++        if not isinstance(ts,(int,float)): reasons.append("heartbeat_ts_missing")
++        elif now-ts>HEARTBEAT_STALE_SEC: reasons.append(f"heartbeat_stale_age={now-ts:.1f}")
++        elif ts-now>1.0: reasons.append("heartbeat_ts_future")
++        if hb.get("pid")!=info["pid"]: reasons.append(f"hb_pid_mismatch {hb.get('pid')}!={info['pid']}")
++        if hb.get("uid")!=exp_uid: reasons.append(f"hb_uid_mismatch {hb.get('uid')}!={exp_uid}")
++        if hb.get("gid")!=exp_gid: reasons.append(f"hb_gid_mismatch {hb.get('gid')}!={exp_gid}")
++        if hb.get("ppid")!=supervisor_pid: reasons.append(f"hb_ppid_mismatch {hb.get('ppid')}!={supervisor_pid}")
++        if not info.get("generation_id") or hb.get("generation_id")!=info.get("generation_id"):
++            reasons.append("hb_generation_mismatch_stale_heartbeat")
++        if hb.get("proc_start_ticks")!=info.get("proc_start_ticks"):
++            reasons.append(f"hb_start_ticks_mismatch_pid_reuse {hb.get('proc_start_ticks')}!={info.get('proc_start_ticks')}")
++        if hb.get("boot_id")!=BOOT_ID: reasons.append("hb_boot_id_mismatch")
++        if name!="writer" and hb.get("version")!=name: reasons.append(f"hb_version_mismatch {hb.get('version')}!={name}")
++    if proc is None:
++        reasons.append("proc_identity_unreadable")
++    else:
++        if proc.get("pid")!=info["pid"]: reasons.append("proc_pid_mismatch")
++        if proc.get("ppid")!=supervisor_pid: reasons.append(f"proc_ppid_mismatch {proc.get('ppid')}!={supervisor_pid}")
++        if proc.get("ruid")!=exp_uid or proc.get("euid")!=exp_uid:
++            reasons.append(f"proc_uid_mismatch {proc.get('ruid')}/{proc.get('euid')}!={exp_uid}")
++        if proc.get("rgid")!=exp_gid or proc.get("egid")!=exp_gid:
++            reasons.append(f"proc_gid_mismatch {proc.get('rgid')}/{proc.get('egid')}!={exp_gid}")
++        if proc.get("proc_start_ticks")!=info.get("proc_start_ticks"):
++            reasons.append(f"proc_start_ticks_mismatch_pid_reuse {proc.get('proc_start_ticks')}!={info.get('proc_start_ticks')}")
++    return reasons
+ class Supervisor:
+     def __init__(self,root):
+         self.root=Path(root); self.runtime=self.root/"runtime"
+@@ -32,25 +76,52 @@
+         if name=="writer":
+             return [sys.executable,str(HERE.parent/"writer"/"writer.py"),str(self.root),str(self.runtime)]
+         return [sys.executable,str(HERE.parent/"worker"/"worker_process.py"),str(self.root),name,"daemon"]
++    def _heartbeat_path(self,name):
++        return writer_heartbeat_path(self.root) if name=="writer" else worker_heartbeat_path(self.root,name)
++    def _quarantine_stale_heartbeat(self,name):
++        """Move any pre-existing heartbeat aside BEFORE spawn so an old
++        process heartbeat can never impersonate the new generation."""
++        path=self._heartbeat_path(name)
++        try:
++            if path.exists():
++                q=path.with_name(f"heartbeat.stale.{int(time.time()*1000)}")
++                os.replace(path,q)
++                print(f"STALE_HEARTBEAT_QUARANTINED {name} -> {q.name}",flush=True)
++                return str(q)
++        except Exception as e:
++            print(f"STALE_HEARTBEAT_QUARANTINE_FAILED {name} {e!r} BLOCKED",flush=True)
++            raise
++        return None
+     def spawn(self,name):
++        quarantined=self._quarantine_stale_heartbeat(name)
++        generation_id=uuid.uuid4().hex
+         env=dict(os.environ); env["NVDA_SUPERVISOR_PID"]=str(os.getpid())
++        env["NVDA_GENERATION_ID"]=generation_id
+         if name=="writer":
+             for k in ("PHASE7_DROP_ACK","PHASE7_CRASH_AT","PHASE6_CRASH_AT"): env.pop(k,None)
+             if self.restarts["writer"]==0: env.update(self.writer_env_once)
+         p=subprocess.Popen(self._cmd(name),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT,text=True,bufsize=1,env=env,preexec_fn=_pdeathsig)
++        proc=proc_identity(p.pid)
+         info={"proc":p,"pid":p.pid,"ppid":os.getpid(),
+               "uid":WRITER_UID if name=="writer" else WORKER_UID[name],
+               "gid":WRITER_GID if name=="writer" else WORKER_GID[name],
+-              "started_at":time.time(),"health":"STARTING","heartbeat_age":None,
+-              "heartbeat_pid":None,"log_lines":0,"log_bytes":0,"ready":None,
++              "generation_id":generation_id,
++              "proc_start_ticks":proc.get("proc_start_ticks") if proc else None,
++              "quarantined_heartbeat":quarantined,
++              "started_at":time.time(),"health":"UNHEALTHY","health_reasons":["heartbeat_missing"],
++              "heartbeat_age":None,"heartbeat_pid":None,"heartbeat_generation_id":None,
++              "measured_uid":None,"measured_gid":None,"measured_ppid":None,
++              "log_lines":0,"log_bytes":0,"ready":None,
+               "ready_event":threading.Event()}
+         with self.lock: self.children[name]=info
+         threading.Thread(target=self._drain,args=(name,p,info),daemon=True).start()
+         marker="WRITER_READY" if name=="writer" else "WORKER_READY"
+         if not info["ready_event"].wait(timeout=20) or marker not in (info["ready"] or ""):
+             raise RuntimeError(f"{name} failed to start ready={info['ready']!r}")
+-        info["health"]="HEALTHY"; return p
++        # READY marker is NOT health: stays UNHEALTHY until a fresh heartbeat
++        # matching PID/UID/GID/PPID/generation/start-ticks is validated.
++        return p
+     def _drain(self,name,p,info):
+         logdir=self.root/"logs"; logdir.mkdir(parents=True,exist_ok=True)
+         logpath=logdir/f"{name}.log"
+@@ -68,25 +139,28 @@
+         except Exception: pass
+         info["ready_event"].set()
+     def _heartbeat(self,name):
+-        path=writer_heartbeat_path(self.root) if name=="writer" else worker_heartbeat_path(self.root,name)
+-        try: return json.loads(path.read_text())
++        try: return json.loads(self._heartbeat_path(name).read_text())
+         except Exception: return None
+     def _check_health(self):
+         now=time.time(); writer_bad=False
+         for name,info in list(self.children.items()):
+             alive=info["proc"].poll() is None; hb=self._heartbeat(name)
+-            age=(now-hb["ts"]) if hb else None
+-            info["heartbeat_age"]=age; info["heartbeat_pid"]=hb.get("pid") if hb else None
+-            exp_uid=WRITER_UID if name=="writer" else WORKER_UID[name]
+-            healthy=bool(alive and hb and age is not None and age<=HEARTBEAT_STALE_SEC
+-                         and hb.get("pid")==info["pid"] and hb.get("uid")==exp_uid)
+-            if not healthy and alive and now-info["started_at"]<HEARTBEAT_STALE_SEC:
+-                healthy=True
++            proc=proc_identity(info["pid"]) if alive else None
++            age=(now-hb["ts"]) if hb and isinstance(hb.get("ts"),(int,float)) else None
++            info["heartbeat_age"]=age
++            info["heartbeat_pid"]=hb.get("pid") if hb else None
++            info["heartbeat_generation_id"]=hb.get("generation_id") if hb else None
++            info["measured_uid"]=proc.get("euid") if proc else None
++            info["measured_gid"]=proc.get("egid") if proc else None
++            info["measured_ppid"]=proc.get("ppid") if proc else None
++            reasons=validate_heartbeat(name,info,hb,proc,now,os.getpid()) if alive else ["process_dead"]
++            healthy=bool(alive and not reasons)
+             prev=info["health"]
+             info["health"]="HEALTHY" if healthy else ("DEAD" if not alive else "UNHEALTHY")
++            info["health_reasons"]=reasons
+             if name=="writer" and not healthy: writer_bad=True
+             if prev!=info["health"]:
+-                print(f"HEALTH {name} {prev}->{info['health']} pid={info['pid']} heartbeat_age={age}",flush=True)
++                print(f"HEALTH {name} {prev}->{info['health']} pid={info['pid']} heartbeat_age={age} reasons={reasons}",flush=True)
+         for v in VERSIONS:
+             if v not in self.children: continue
+             flag=pause_flag_path(self.root,v)
+@@ -102,6 +176,12 @@
+         st={}
+         for name,info in self.children.items():
+             st[name]={"pid":info["pid"],"ppid":info["ppid"],"uid":info["uid"],"gid":info["gid"],
++                      "generation_id":info["generation_id"],"proc_start_ticks":info["proc_start_ticks"],
++                      "measured_uid":info["measured_uid"],"measured_gid":info["measured_gid"],
++                      "measured_ppid":info["measured_ppid"],
++                      "heartbeat_generation_id":info["heartbeat_generation_id"],
++                      "health_reasons":info["health_reasons"],
++                      "quarantined_heartbeat":info["quarantined_heartbeat"],
+                       "started_at":info["started_at"],"restarts":self.restarts[name],
+                       "alive":info["proc"].poll() is None,"health":info["health"],
+                       "heartbeat_age":info["heartbeat_age"],"heartbeat_pid":info["heartbeat_pid"],
+@@ -117,7 +197,16 @@
+         signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+         self.spawn("writer")
+         for v in VERSIONS: self.spawn(v)
+-        self._check_health()
++        # No grace: SUPERVISOR_READY only after every child presents a fresh
++        # identity-matching heartbeat; otherwise BLOCKED (raise, fail-closed).
++        deadline=time.time()+20
++        while True:
++            self._check_health()
++            if all(i["health"]=="HEALTHY" for i in self.children.values()): break
++            if time.time()>deadline:
++                bad={n:i["health_reasons"] for n,i in self.children.items() if i["health"]!="HEALTHY"}
++                raise RuntimeError(f"BLOCKED startup heartbeat identity not verified: {bad}")
++            time.sleep(0.1)
+         print("SUPERVISOR_READY "+json.dumps(self.status()),flush=True)
+         while not self.stop:
+             for name in list(self.children):
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/worker/worker_process.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py	2026-12-28 04:57:46.566156174 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/worker/worker_process.py	2026-12-28 05:46:45.899116669 +0000
+@@ -4,7 +4,7 @@
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+ sys.path.insert(0,str(Path(__file__).resolve().parent))
+-from common import VERSIONS,WORKER_UID,WORKER_GID,drop_privileges,payload_hash,identity_evidence,control_socket_path
++from common import VERSIONS,WORKER_UID,WORKER_GID,drop_privileges,payload_hash,identity_evidence,control_socket_path,heartbeat_identity
+ from outbox import DurableOutbox
+ from worker import _socket_request
+ 
+@@ -41,7 +41,7 @@
+                 try:
+                     hb=root/"outbox"/version/"heartbeat.json"
+                     tmp=hb.with_suffix(".tmp")
+-                    tmp.write_text(json.dumps({"pid":os.getpid(),"ppid":os.getppid(),"uid":os.getuid(),"gid":os.getgid(),
++                    tmp.write_text(json.dumps({**heartbeat_identity(),
+                         "version":version,"ts":time.time(),"requests":state["requests"],"identity":identity_evidence()}))
+                     os.replace(tmp,hb)
+                 except Exception: pass
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/writer/writer.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py	2026-12-28 04:57:46.566622915 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/writer/writer.py	2026-12-28 05:46:52.783116616 +0000
+@@ -3,7 +3,7 @@
+ import fcntl, hashlib, json, os, socket, sqlite3, struct, sys, threading, time
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+-from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,UID_TO_VERSION,payload_hash,drop_privileges,identity_evidence,writer_heartbeat_path
++from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,UID_TO_VERSION,payload_hash,drop_privileges,identity_evidence,writer_heartbeat_path,heartbeat_identity
+ 
+ class Reject(Exception):
+     def __init__(self,code,detail=""): super().__init__(detail or code); self.code=code; self.detail=detail
+@@ -276,7 +276,8 @@
+         # Back-compat path name for tests/tools: not a socket, points to runtime dir listing.
+         self.socket_path=self.runtime
+     def _heartbeat(self):
+-        # Independent 0.5s heartbeat; supervisor validates pid/uid/ts, alive != healthy.
++        # Independent 0.5s heartbeat; supervisor validates pid/uid/gid/ppid/
++        # generation/start-ticks against /proc, alive != healthy.
+         sup_pid=int(os.environ.get("NVDA_SUPERVISOR_PID") or 0)
+         while not self.stop_flag:
+             if sup_pid and os.getppid()!=sup_pid:
+@@ -285,7 +286,7 @@
+                 os._exit(70)
+             try:
+                 tmp=writer_heartbeat_path(self.root).with_suffix(".tmp")
+-                tmp.write_text(json.dumps({"pid":os.getpid(),"uid":os.getuid(),"gid":os.getgid(),"ts":time.time(),"role":"writer"}))
++                tmp.write_text(json.dumps({**heartbeat_identity(),"ts":time.time(),"role":"writer"}))
+                 os.replace(tmp,writer_heartbeat_path(self.root))
+             except Exception: pass
+             time.sleep(0.5)
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/supervisor_fixture.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py	2026-12-28 05:13:21.962087643 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/supervisor_fixture.py	2026-12-28 05:47:27.629116348 +0000
+@@ -6,10 +6,15 @@
+     env=dict(os.environ); env.update(env_extra or {})
+     p=subprocess.Popen([sys.executable,str(ROOT/"staging/supervisor/launcher.py"),str(root)],
+                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1,env=env)
+-    line=p.stdout.readline()
+-    if "SUPERVISOR_READY" not in line:
+-        rest=p.stdout.read() if p.poll() is not None else ""
+-        raise AssertionError(f"supervisor failed: {line}{rest}")
++    # Health-transition lines may precede SUPERVISOR_READY (no grace period:
++    # READY is printed only after all heartbeats verify). Read until READY.
++    lines=[]
++    while True:
++        line=p.stdout.readline()
++        if not line:
++            raise AssertionError(f"supervisor failed: {''.join(lines)}")
++        lines.append(line)
++        if "SUPERVISOR_READY" in line: break
+     return p
+ def stop_supervisor(p,kill=False):
+     if p.poll() is None:
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_1.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_1.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_1.py	2026-12-28 04:55:33.221973845 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_1.py	2026-12-28 05:47:33.250116304 +0000
+@@ -68,7 +68,9 @@
+         root=make_root()
+         sup=subprocess.Popen([sys.executable,str(ROOT/"staging/supervisor/launcher.py"),str(root)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+         try:
+-            line=sup.stdout.readline();assert "SUPERVISOR_READY" in line,line
++            line=""
++            while "SUPERVISOR_READY" not in line:
++                line=sup.stdout.readline();assert line,"supervisor exited before READY"
+             st=json.loads(line.split("SUPERVISOR_READY ",1)[1])
+             assert set(st)=={"writer",*VERSIONS},st
+             for name,info in st.items():
+diff -ruN '--exclude=__pycache__' '--exclude=runtime' '--exclude=logs' '--exclude=outbox' '--exclude=test_dbs' '--exclude=reports' '--exclude=DIFF_PHASE7_2_FINAL.patch' '--exclude=SHA256SUMS.txt' '--exclude=MANIFEST_PHASE7_2_FINAL.txt' NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_2_final.py NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py
+--- NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_2_final.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py	2026-12-28 05:46:37.343116735 +0000
+@@ -0,0 +1,151 @@
++"""Phase7.2 FINAL: heartbeat identity (PID/UID/GID/PPID/start-ticks/generation),
++stale-heartbeat quarantine, no grace-period HEALTHY, fault isolation,
++supervisor-restart exact Outbox recovery. STAGING only, synthetic ticks."""
++import json, os, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unittest
++from pathlib import Path
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "staging/common")); sys.path.insert(0, str(ROOT / "staging/worker"))
++sys.path.insert(0, str(ROOT / "staging/supervisor")); sys.path.insert(0, str(Path(__file__).resolve().parent))
++from common import VERSIONS, WORKER_UID, WORKER_GID, WRITER_UID, WRITER_GID, init_test_dbs, apply_staging_permissions
++from worker import WorkerClient
++from supervisor_fixture import start_supervisor, stop_supervisor, registry, wait_registry
++import launcher
++
++def make_root():
++    d = Path(tempfile.mkdtemp(prefix="phase72final-"))
++    shutil.copytree(ROOT / "config", d / "config"); init_test_dbs(d); apply_staging_permissions(d); return d
++
++def payload(now, action=None):
++    return {"price": 100.0, "k": 60, "d": 50, "j": 80, "prev_k": 49, "prev_d": 50, "golden": True,
++            "death": False, "fresh": True, "data_gap": False, "continuity": "OK", "received_ts": now,
++            "bar": {"ts": int(now), "o": 100, "h": 101, "l": 99, "c": 100, "v": 1000},
++            "signal": "BUY" if action else "", "reason": action.get("reason", "") if action else "",
++            "events": [], "state_updates": {"prev_kd": [60, 50], "wait_reset": False},
++            "action": action, "position_mark": None}
++
++def counts(root, v):
++    c = sqlite3.connect(f"file:{root}/test_dbs/{v}/db.sqlite?mode=ro", uri=True)
++    r = {t: c.execute(f"select count(*) from {t}").fetchone()[0] for t in ("positions", "sim_orders", "sim_fills", "trades")}
++    r["account"] = c.execute("select initial,cash,realized from account").fetchone(); c.close(); return r
++
++def base_case():
++    """Fabricated but internally consistent identity case for validate_heartbeat."""
++    now = time.time()
++    info = {"pid": 424242, "ppid": 111, "uid": WORKER_UID["V36"], "gid": WORKER_GID["V36"],
++            "generation_id": "gen-current", "proc_start_ticks": 987654, "started_at": now}
++    hb = {"pid": 424242, "ppid": 111, "uid": WORKER_UID["V36"], "gid": WORKER_GID["V36"],
++          "generation_id": "gen-current", "proc_start_ticks": 987654,
++          "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
++    proc = {"pid": 424242, "ppid": 111, "ruid": WORKER_UID["V36"], "euid": WORKER_UID["V36"],
++            "rgid": WORKER_GID["V36"], "egid": WORKER_GID["V36"], "proc_start_ticks": 987654}
++    return now, info, hb, proc
++
++class IdentityUnit(unittest.TestCase):
++    def validate(self, info, hb, proc, now):
++        return launcher.validate_heartbeat("V36", info, hb, proc, now, supervisor_pid=111)
++    def test_1_correct_identity_accepted(self):
++        now, info, hb, proc = base_case()
++        reasons = self.validate(info, hb, proc, now)
++        print(f"1 correct_identity reasons={reasons}")
++        self.assertEqual(reasons, [])
++    def test_2_wrong_gid_rejected(self):
++        now, info, hb, proc = base_case(); hb["gid"] = 99999
++        r1 = self.validate(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["egid"] = 99999
++        r2 = self.validate(info, hb, proc, now)
++        print(f"2 wrong_gid hb_reasons={r1} proc_reasons={r2}")
++        self.assertTrue(any("gid" in r for r in r1)); self.assertTrue(any("gid" in r for r in r2))
++    def test_3_wrong_ppid_rejected(self):
++        now, info, hb, proc = base_case(); hb["ppid"] = 222
++        r1 = self.validate(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["ppid"] = 222
++        r2 = self.validate(info, hb, proc, now)
++        print(f"3 wrong_ppid hb_reasons={r1} proc_reasons={r2}")
++        self.assertTrue(any("ppid" in r for r in r1)); self.assertTrue(any("ppid" in r for r in r2))
++    def test_4_old_heartbeat_and_pid_reuse_rejected(self):
++        now, info, hb, proc = base_case(); hb["generation_id"] = "gen-OLD"
++        r1 = self.validate(info, hb, proc, now)
++        now, info, hb, proc = base_case(); hb["proc_start_ticks"] = 111111  # PID reused by newer proc
++        r2 = self.validate(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["proc_start_ticks"] = 222222
++        r3 = self.validate(info, hb, proc, now)
++        now, info, hb, proc = base_case(); hb["ts"] = now - 60
++        r4 = self.validate(info, hb, proc, now)
++        print(f"4 old_generation={r1} pid_reuse_hb={r2} pid_reuse_proc={r3} stale_ts={r4}")
++        for r in (r1, r2, r3, r4): self.assertTrue(r)
++    def test_5_no_heartbeat_in_grace_not_healthy(self):
++        now, info, hb, proc = base_case()  # started_at == now: inside old 3s grace
++        r = self.validate(info, None, proc, now)
++        print(f"5 grace_no_heartbeat reasons={r}")
++        self.assertTrue(any("missing" in x for x in r))
++        src = (ROOT / "staging/supervisor/launcher.py").read_text()
++        self.assertNotIn("now-info[\"started_at\"]<HEARTBEAT_STALE_SEC", src)
++        print("5 grace_unconditional_healthy_code=ABSENT")
++
++class Integration(unittest.TestCase):
++    def test_6_stale_heartbeat_quarantined_before_start(self):
++        root = make_root()
++        # Plant fresh-looking stale heartbeats (old pid/generation) for every child.
++        now = time.time()
++        for v in VERSIONS:
++            p = root / "outbox" / v / "heartbeat.json"
++            p.write_text(json.dumps({"pid": 999999, "ppid": 1, "uid": WORKER_UID[v], "gid": WORKER_GID[v],
++                                     "generation_id": "gen-STALE", "proc_start_ticks": 1,
++                                     "boot_id": "old-boot", "version": v, "ts": now}))
++            os.chown(p, WORKER_UID[v], WORKER_GID[v])
++        sup = start_supervisor(root)
++        try:
++            st = wait_registry(root, lambda s: all(s[k]["health"] == "HEALTHY" for k in s))
++            for name, info in st.items():
++                self.assertNotEqual(info["generation_id"], "gen-STALE")
++                self.assertEqual(info["heartbeat_generation_id"], info["generation_id"])
++                self.assertEqual(info["measured_uid"], info["uid"]); self.assertEqual(info["measured_gid"], info["gid"])
++                self.assertEqual(info["measured_ppid"], sup.pid)
++                self.assertEqual(info["health_reasons"], [])
++            quarantined = sorted(str(p.relative_to(root)) for p in root.rglob("heartbeat.stale.*"))
++            print(f"6 stale_quarantined={quarantined} generations={[st[k]['generation_id'][:8] for k in st]}")
++            self.assertGreaterEqual(len(quarantined), 4)
++        finally: stop_supervisor(sup)
++    def test_7_tampered_gid_unhealthy_isolation_then_recovery(self):
++        root = make_root(); sup = start_supervisor(root)
++        clients = {v: WorkerClient(root, v, timeout=2) for v in VERSIONS}
++        try:
++            for cl in clients.values(): cl.connect()
++            pid = registry(root)["V36"]["pid"]; os.kill(pid, signal.SIGSTOP)
++            hb_path = root / "outbox/V36/heartbeat.json"
++            hb = json.loads(hb_path.read_text()); hb["gid"] = 99999; hb["ts"] = time.time()
++            hb_path.write_text(json.dumps(hb))
++            st = wait_registry(root, lambda s: s["V36"]["health"] == "UNHEALTHY", timeout=10)
++            print(f"7 tampered_gid V36={st['V36']['health']} reasons={st['V36']['health_reasons']} others={[st[v]['health'] for v in VERSIONS[1:]]}")
++            self.assertTrue(any("gid" in r for r in st["V36"]["health_reasons"]))
++            self.assertTrue(all(st[v]["health"] == "HEALTHY" for v in VERSIONS[1:]))
++            now = time.time(); r = clients["V361"].send_tick(payload(now), now, now, key="gid-other")
++            self.assertTrue(r["ok"], r)  # healthy versions keep running
++            os.kill(pid, signal.SIGCONT)  # worker rewrites correct heartbeat
++            st = wait_registry(root, lambda s: s["V36"]["health"] == "HEALTHY", timeout=10)
++            now = time.time(); r = clients["V36"].send_tick(payload(now), now, now, key="gid-recovered")
++            self.assertTrue(r["ok"], r)
++            print("7 correct_heartbeat_recovery=HEALTHY new_tick_ok=1 isolation=PASS")
++        finally:
++            try: os.kill(registry(root)["V36"]["pid"], signal.SIGCONT)
++            except Exception: pass
++            stop_supervisor(sup)
++    def test_8_supervisor_restart_outbox_exact_no_duplicate(self):
++        root = make_root(); sup = start_supervisor(root, {"PHASE7_DROP_ACK": "1"})
++        cl = WorkerClient(root, "V36", timeout=1); cl.connect(); now = time.time()
++        try: cl.send_tick(payload(now, {"type": "BUY", "reason": "NEW_GOLDEN_CROSS"}), now, now, key="F72F-ACK")
++        except Exception: pass
++        self.assertEqual(counts(root, "V36")["sim_orders"], 1)
++        cash_before = counts(root, "V36")["account"]
++        sup.kill(); sup.wait(timeout=5); sup.stdout.close(); time.sleep(1)
++        sup2 = start_supervisor(root)
++        try:
++            cl2 = WorkerClient(root, "V36", timeout=5)
++            rec = cl2.recover_pending(); c = counts(root, "V36")  # exact pending first, before connect/new business
++            print(f"8 supervisor_restart recovered={rec['recovered']} duplicate={rec['response'].get('duplicate')} orders={c['sim_orders']} fills={c['sim_fills']} positions={c['positions']} cash={c['account']}")
++            self.assertTrue(rec["recovered"] and rec["response"]["duplicate"])
++            self.assertEqual((c["sim_orders"], c["sim_fills"], c["positions"]), (1, 1, 1))
++            self.assertEqual(c["account"], cash_before)
++        finally: stop_supervisor(sup2)
++
++if __name__ == "__main__": unittest.main(verbosity=2)
