@@ -1,0 +1,2 @@
+# Test Report Phase6
+命令：timeout 600 python3 -m unittest -v tests.test_phase6；python3 tests/perf_phase6.py。结果 Ran 16 tests OK EXIT=0。A100 B100轮/400 C100 D100 E100 F100 G100 H100 I100 J400 K PASS L PASS M PASS N PASS O PASS。完整原始日志 test_raw.log。判定 PARTIAL PASS（隔离实现通过；跨 Cell/真实盘中/长运行/迁移 NOT VERIFIED）。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
