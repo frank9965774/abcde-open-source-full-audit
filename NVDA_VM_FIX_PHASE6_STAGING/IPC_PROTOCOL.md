@@ -1,0 +1,2 @@
+# IPC
+判定 PASS（隔离）。UDS only、无 TCP、目录 0700、socket 0600、SO_PEERCRED uid、长度上限 65536、队列 semaphore 128、字段 protocol_version/request_id/worker_id/version_id/message_type/event_sequence/event_timestamp/market_timestamp/payload/idempotency_key。未知类型/非法/过期交易/重复序列拒绝；断线重连查 ledger；无 DB fallback。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
