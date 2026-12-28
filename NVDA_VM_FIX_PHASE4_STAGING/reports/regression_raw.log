@@ -1,0 +1,63 @@
+$ timeout 180 python3 -m unittest -v tests.test_phase3_staging tests.test_phase2_staging
+test_06_takeover_mid_transaction_rolls_back (tests.test_phase3_staging.TestDbFencing.test_06_takeover_mid_transaction_rolls_back) ... ok
+test_07_old_epoch_commit_rejected (tests.test_phase3_staging.TestDbFencing.test_07_old_epoch_commit_rejected) ... ok
+test_08_four_dbs_old_writer_fencing (tests.test_phase3_staging.TestDbFencing.test_08_four_dbs_old_writer_fencing) ... ok
+test_valid_owner_tick_commits_with_claim (tests.test_phase3_staging.TestDbFencing.test_valid_owner_tick_commits_with_claim) ... ok
+test_04_heartbeat_and_acquire_simultaneous (tests.test_phase3_staging.TestHeartbeatAcquireRace.test_04_heartbeat_and_acquire_simultaneous) ... ok
+test_05_old_heartbeat_cannot_overwrite_new_epoch (tests.test_phase3_staging.TestHeartbeatAcquireRace.test_05_old_heartbeat_cannot_overwrite_new_epoch) ... ok
+test_expired_heartbeat_not_renewed (tests.test_phase3_staging.TestHeartbeatAcquireRace.test_expired_heartbeat_not_renewed) ... ok
+test_09_collector_latest_into_preopen (tests.test_phase3_staging.TestPreopenFresh.test_09_collector_latest_into_preopen) ... ok
+test_10_market_closed_cannot_ready (tests.test_phase3_staging.TestPreopenFresh.test_10_market_closed_cannot_ready) ... ok
+test_11_two_preopen_same_phase_concurrent (tests.test_phase3_staging.TestPreopenLedgerConcurrency.test_11_two_preopen_same_phase_concurrent) ... ok
+test_12_crash_after_claim_recovery_auditable (tests.test_phase3_staging.TestPreopenLedgerConcurrency.test_12_crash_after_claim_recovery_auditable) ... ok
+test_expired_phase_no_blind_catchup (tests.test_phase3_staging.TestPreopenLedgerConcurrency.test_expired_phase_no_blind_catchup) ... ok
+test_01_same_boot_two_supervisors_simultaneous (tests.test_phase3_staging.TestSameBootDuplicate.test_01_same_boot_two_supervisors_simultaneous) ... ok
+test_02_duplicate_while_running_refused_epoch_unchanged (tests.test_phase3_staging.TestSameBootDuplicate.test_02_duplicate_while_running_refused_epoch_unchanged) ... ok
+test_03_original_heartbeat_valid_after_duplicate_rejected (tests.test_phase3_staging.TestSameBootDuplicate.test_03_original_heartbeat_valid_after_duplicate_rejected) ... ok
+test_same_boot_restart_after_exit_with_proof (tests.test_phase3_staging.TestSameBootDuplicate.test_same_boot_restart_after_exit_with_proof) ... ok
+test_migration_backup_verify_report (tests.test_phase2_staging.TestDbGuard.test_migration_backup_verify_report) ... ok
+test_missing_account_no_auto_init (tests.test_phase2_staging.TestDbGuard.test_missing_account_no_auto_init) ... ok
+test_missing_db_no_auto_create (tests.test_phase2_staging.TestDbGuard.test_missing_db_no_auto_create) ... ok
+test_normal_startup_preserves (tests.test_phase2_staging.TestDbGuard.test_normal_startup_preserves) ... ok
+test_schema_mismatch_stops (tests.test_phase2_staging.TestDbGuard.test_schema_mismatch_stops) ... ok
+test_wrong_initial_stops_no_reset (tests.test_phase2_staging.TestDbGuard.test_wrong_initial_stops_no_reset) ... ok
+test_restore_script_idempotent_markers (tests.test_phase2_staging.TestDuplicateStartIsolated.test_restore_script_idempotent_markers) ... ok
+test_second_supervisor_lease_refused (tests.test_phase2_staging.TestDuplicateStartIsolated.test_second_supervisor_lease_refused) ... ok
+test_four_versions_independent (tests.test_phase2_staging.TestIndependenceSafety.test_four_versions_independent) ... ok
+test_safety_gate_blocked_all_configs (tests.test_phase2_staging.TestIndependenceSafety.test_safety_gate_blocked_all_configs) ... ok
+test_stale_market_no_fill (tests.test_phase2_staging.TestIndependenceSafety.test_stale_market_no_fill) ... ok
+test_double_instance_competition (tests.test_phase2_staging.TestLeaseFencing.test_double_instance_competition) ... ok
+test_expired_lease_takeover_and_stale_writer_fenced (tests.test_phase2_staging.TestLeaseFencing.test_expired_lease_takeover_and_stale_writer_fenced) ... ok
+test_same_boot_restart (tests.test_phase2_staging.TestLeaseFencing.test_same_boot_restart) ... ok
+test_unreadable_lease_refused (tests.test_phase2_staging.TestLeaseFencing.test_unreadable_lease_refused) ... ok
+test_api_old_data (tests.test_phase2_staging.TestMarketGap.test_api_old_data) ... ok
+test_internal_gap_in_bars (tests.test_phase2_staging.TestMarketGap.test_internal_gap_in_bars) ... ok
+test_market_closed_stale (tests.test_phase2_staging.TestMarketGap.test_market_closed_stale) ... ok
+test_missing_five_minutes (tests.test_phase2_staging.TestMarketGap.test_missing_five_minutes) ... ok
+test_missing_one_minute_no_synthetic (tests.test_phase2_staging.TestMarketGap.test_missing_one_minute_no_synthetic) ... ok
+test_normal_continuous (tests.test_phase2_staging.TestMarketGap.test_normal_continuous) ... ok
+test_timestamp_backward (tests.test_phase2_staging.TestMarketGap.test_timestamp_backward) ... ok
+test_vm_interrupt_recovery_no_fill (tests.test_phase2_staging.TestMarketGap.test_vm_interrupt_recovery_no_fill) ... ok
+test_duplicate_skip_and_expired_no_catchup (tests.test_phase2_staging.TestPreopenLedger.test_duplicate_skip_and_expired_no_catchup) ... ok
+
+----------------------------------------------------------------------
+Ran 40 tests in 3.324s
+
+OK
+EXIT=0
+$ python3 tests/simulate_vm_replacement.py
+old_cell_acquired epoch=1
+new_cell_refused_while_old_live BLOCKED: lease_held_by_other_cell boot=boot-old-cell epoch=1 expires_at=1060 heartbeat_age=30s old_instance_isolation_not_confirmed stay_BLOCKED
+new_cell_takeover_after_expiry epoch=2
+old_writer_fenced=True
+V36 db_preserved initial=20000.0 integrity=ok
+V361 db_preserved initial=20000.0 integrity=ok
+V362 db_preserved initial=20000.0 integrity=ok
+V37A db_preserved initial=18000.0 integrity=ok
+post_interrupt_market continuity=DATA_GAP bars=12 reason=DATA_GAP:awaiting_real_bar quote_minute=1798422900 last_real_bar=1798422060 missing_minutes>=14 single_quote_not_used_to_fill_history
+real_clock_reacquire epoch=3
+concurrent_supervisor_1 exit=1 refused=True
+concurrent_supervisor_2 exit=1 refused=True
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN no_broker_connection
+RESULT PASS
+EXIT=0
