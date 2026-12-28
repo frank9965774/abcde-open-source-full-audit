@@ -1,0 +1,242 @@
+NVDA VM 替换专项修复第一阶段 源码提交清单
+提交时间: 2026-12-28T02:32:26.006893+00:00
+审计基线: NVDA_VM_REPLACEMENT_SPECIAL_AUDIT_20261228 (PARTIAL PASS / CONDITIONAL GO)
+性质: 只提交源码原样,未修改任何运行文件/策略/资金/数据库,未连券商下单,SAFETY_GATE=BLOCKED,broker_orders=FORBIDDEN,未安装补丁未替换正式版。等待ChatGPT独立源码审计,第二阶段命令未到不改代码。
+凭证扫描: 已扫 token/password/secret/api_key/.env/Longbridge密钥模式,无真实凭证;仅 supervisor.py 环境变量名 NVDA_SUP_* 误报。unit中含内部代理主机名 hatch-egress-proxy:3128 与CA路径,无凭证。watchdog cron定义含chat/device标识,已脱敏一行并明示,其余原文。
+
+当前运行进程(提交时实测):
+   1990       1 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+   2028    1990 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+   2029    1990 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36
+   2030    1990 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361
+   2031    1990 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362
+   2032    1990 Mon Dec 28 02:28:04 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A
+
+实际运行路径根: ~/workspace/NVDA_EXPERIMENT_V1 (下表相对路径即实际路径)
+当前运行版本: 以SHA为准;supervisor为Phase2B批准版71915b6c...,其余见下表与审计对应。
+
+文件清单 (相对路径 | 字节 | SHA256 | 与审计对应 | 源文件mtime):
+supervisor/supervisor.py | 12616 | 71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074 | 与审计一致 | 2026-12-27T22:46:18.513809+00:00
+supervisor/worker.py | 1285 | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | 与审计一致 | 2026-12-27T15:43:56.891509+00:00
+supervisor/engine.py | 15098 | 8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6 | 与审计一致 | 2026-12-27T15:43:51.129925+00:00
+supervisor/data_gap.py | 1379 | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 审计未记录此文件SHA | 2026-12-27T15:29:44.643518+00:00
+supervisor/latest_io.py | 1018 | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 审计未记录此文件SHA | 2026-12-27T15:14:44.323522+00:00
+supervisor/market_time.py | 1116 | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 审计未记录此文件SHA | 2026-12-27T15:14:42.010522+00:00
+supervisor/readonly_api.py | 734 | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | 审计未记录此文件SHA | 2026-12-27T15:29:44.646518+00:00
+common_market_data/market_collector.py | 4243 | 4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5 | 与审计一致 | 2026-12-27T15:29:56.944518+00:00
+launch/restore_systemd.sh | 7897 | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 与审计一致 | 2026-12-27T22:53:02.574737+00:00
+launch/daily_preopen.py | 4224 | c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de | 与审计一致 | 2026-12-27T16:23:11.286330+00:00
+launch/watchdog.sh | 525 | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 审计未记录此文件SHA | 2026-12-27T15:43:56.898930+00:00
+launch/start.sh | 521 | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 审计未记录此文件SHA | 2026-12-27T14:59:50.664034+00:00
+launch/restart.sh | 83 | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | 审计未记录此文件SHA | 2026-12-27T14:59:50.664148+00:00
+launch/stop.sh | 1006 | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 审计未记录此文件SHA | 2026-12-27T14:59:50.664098+00:00
+launch/status.sh | 226 | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | 审计未记录此文件SHA | 2026-12-27T14:56:43.760298+00:00
+launch/desired_state.json | 272 | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | 审计未记录此文件SHA | 2026-12-27T22:15:51.363632+00:00
+launch/nvda-experiment.service | 1121 | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 审计未记录此文件SHA | 2026-12-27T22:45:37.407125+00:00
+launch/nvda-preopen-0915.service | 578 | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 审计未记录此文件SHA | 2026-12-27T16:23:14.227330+00:00
+launch/nvda-preopen-0915.timer | 204 | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 审计未记录此文件SHA | 2026-12-27T22:15:41.979303+00:00
+launch/nvda-preopen-0920.service | 578 | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | 审计未记录此文件SHA | 2026-12-27T16:23:14.230330+00:00
+launch/nvda-preopen-0920.timer | 204 | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 审计未记录此文件SHA | 2026-12-27T22:15:41.979595+00:00
+launch/nvda-preopen-0925.service | 572 | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | 审计未记录此文件SHA | 2026-12-27T16:23:14.234510+00:00
+launch/nvda-preopen-0925.timer | 201 | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | 审计未记录此文件SHA | 2026-12-27T22:15:41.979811+00:00
+launch/nvda-preopen-0929.service | 576 | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | 审计未记录此文件SHA | 2026-12-27T16:23:14.237570+00:00
+launch/nvda-preopen-0929.timer | 203 | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 审计未记录此文件SHA | 2026-12-27T22:15:41.980010+00:00
+V36/config.json | 551 | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | 审计未记录此文件SHA | 2026-12-27T15:43:45.203766+00:00
+V361/config.json | 553 | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 审计未记录此文件SHA | 2026-12-27T15:43:45.204069+00:00
+V362/config.json | 553 | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 审计未记录此文件SHA | 2026-12-27T15:43:45.204341+00:00
+V37A/config.json | 552 | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | 审计未记录此文件SHA | 2026-12-27T15:43:45.204508+00:00
+watchdog/nvda-experiment-watchdog__interval@15m.md | 1298 | 1948e8ae3c8dea988da8619a84ec431d467f75b74467d9e1d0c495bb49273017 | 审计未记录; 原文件含chat/device标识已脱敏一行,其余原文; 本地watchdog.sh为原文 | 
+logs/recovery_and_supervisor_events_excerpt.txt | 8150 | 663204658bab713e28bbb765b90e8aa5e4ceb0db4e9a96cbc9b6b3d6b0a082af | 日志摘录,审计未记录SHA | 
+
+完整目录结构 (maxdepth2,排除backups/__pycache__;数据库/日志仅列名):
+~/workspace/NVDA_EXPERIMENT_V1
+~/workspace/NVDA_EXPERIMENT_V1/common_market_data
+~/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py
+~/workspace/NVDA_EXPERIMENT_V1/common_market_data/collector.log
+~/workspace/NVDA_EXPERIMENT_V1/common_market_data/minute_snapshots.jsonl
+~/workspace/NVDA_EXPERIMENT_V1/common_market_data/latest.json
+~/workspace/NVDA_EXPERIMENT_V1/V36
+~/workspace/NVDA_EXPERIMENT_V1/V36/config.json
+~/workspace/NVDA_EXPERIMENT_V1/V36/db.sqlite
+~/workspace/NVDA_EXPERIMENT_V1/V36/runtime.log
+~/workspace/NVDA_EXPERIMENT_V1/V36/heartbeat.json.tmp.4636
+~/workspace/NVDA_EXPERIMENT_V1/V36/heartbeat.json
+~/workspace/NVDA_EXPERIMENT_V1/V361
+~/workspace/NVDA_EXPERIMENT_V1/V361/config.json
+~/workspace/NVDA_EXPERIMENT_V1/V361/db.sqlite
+~/workspace/NVDA_EXPERIMENT_V1/V361/runtime.log
+~/workspace/NVDA_EXPERIMENT_V1/V361/heartbeat.json.tmp.1940
+~/workspace/NVDA_EXPERIMENT_V1/V361/heartbeat.json
+~/workspace/NVDA_EXPERIMENT_V1/V362
+~/workspace/NVDA_EXPERIMENT_V1/V362/config.json
+~/workspace/NVDA_EXPERIMENT_V1/V362/db.sqlite
+~/workspace/NVDA_EXPERIMENT_V1/V362/runtime.log
+~/workspace/NVDA_EXPERIMENT_V1/V362/heartbeat.json.tmp.1921
+~/workspace/NVDA_EXPERIMENT_V1/V362/heartbeat.json
+~/workspace/NVDA_EXPERIMENT_V1/V37A
+~/workspace/NVDA_EXPERIMENT_V1/V37A/config.json
+~/workspace/NVDA_EXPERIMENT_V1/V37A/db.sqlite
+~/workspace/NVDA_EXPERIMENT_V1/V37A/runtime.log
+~/workspace/NVDA_EXPERIMENT_V1/V37A/heartbeat.json.tmp.4639
+~/workspace/NVDA_EXPERIMENT_V1/V37A/heartbeat.json.tmp.1942
+~/workspace/NVDA_EXPERIMENT_V1/V37A/heartbeat.json
+~/workspace/NVDA_EXPERIMENT_V1/reports
+~/workspace/NVDA_EXPERIMENT_V1/reports/TEST_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/COMPARISON_TEMPLATE.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/SAFETY_BOUNDARY.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/RUNBOOK.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_V36_RUNTIME.log
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_V361_RUNTIME.log
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_V362_RUNTIME.log
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_V37A_RUNTIME.log
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_LIVE_RUNTIME_STATUS.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_DATABASE_STATUS.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_MARKET_DATA_STATUS.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_ORDER_WRITE_ISOLATION_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_STARTUP_ACCEPTANCE_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_PRE_BACKUP.sha256
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_PRE_BACKUP.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_TEST_RAW_LOG.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_SIGNAL_EVENT_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PROCESS_CONTROL_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_LEDGER_RECONCILIATION.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_REPAIR_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_SHA256SUMS.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_1_TEST_RAW_LOG.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PHASE2_1_INSTALL_ACCEPTANCE.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_MONDAY_GO_NO_GO.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/FINAL_PATCH_PRE_SHA256.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/FINAL_PATCH_TEST_RAW_LOG.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/KDJ_CROSS_DAY_RAW.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FINAL_SHA256SUMS.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FINAL_PATCH_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_DATA_GAP_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_READONLY_API_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_V37A_NET_PROFIT_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FEE_RECONCILIATION.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_KDJ_CROSS_DAY_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_INDEPENDENT_RECORDING_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_MINUTE_DATA_CONTINUITY.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FEE_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_INDEPENDENCE_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_REMAINING_FIXES.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FOUR_VERSION_FINAL_AUDIT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/P0P1_TEST_RAW_LOG.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_P0_P1_REPAIR_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FEE_REPAIR_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_INDEPENDENT_RECORDING_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_MINUTE_APPEND_ONLY_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PROCESS_RECOVERY_TEST.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_FINAL_GO_NO_GO.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/SUPERVISOR_TEST_RAW.log
+~/workspace/NVDA_EXPERIMENT_V1/reports/SUPERVISOR_REPAIR_REPORT.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/PREOPEN_E2E_RAW_LOG.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/PREOPEN_GROWTH_LOCK_RAW.txt
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_PREOPEN_PRECHECK.md
+~/workspace/NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-27_manual.json
+~/workspace/NVDA_EXPERIMENT_V1/reports/NVDA_LONGTERM_DEPLOYMENT.md
+~/workspace/NVDA_EXPERIMENT_V1/manifests
+~/workspace/NVDA_EXPERIMENT_V1/manifests/BASELINE_MANIFEST.md
+~/workspace/NVDA_EXPERIMENT_V1/launch
+~/workspace/NVDA_EXPERIMENT_V1/launch/start.sh
+~/workspace/NVDA_EXPERIMENT_V1/launch/stop.sh
+~/workspace/NVDA_EXPERIMENT_V1/launch/restart.sh
+~/workspace/NVDA_EXPERIMENT_V1/launch/status.sh
+~/workspace/NVDA_EXPERIMENT_V1/launch/init_db.py
+~/workspace/NVDA_EXPERIMENT_V1/launch/backup.py
+~/workspace/NVDA_EXPERIMENT_V1/launch/watchdog.sh
+~/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0915.service
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0920.service
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0925.service
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0929.service
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-experiment.service
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0915.timer
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0920.timer
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0925.timer
+~/workspace/NVDA_EXPERIMENT_V1/launch/nvda-preopen-0929.timer
+~/workspace/NVDA_EXPERIMENT_V1/launch/desired_state.json
+~/workspace/NVDA_EXPERIMENT_V1/launch/.restore.lock
+~/workspace/NVDA_EXPERIMENT_V1/launch/restore_systemd.sh
+~/workspace/NVDA_EXPERIMENT_V1/supervisor
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/engine.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.lock
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/market_time.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/latest_io.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/data_gap.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/readonly_api.py
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.pid
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/collector.pid
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/V36.pid
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/V361.pid
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/V362.pid
+~/workspace/NVDA_EXPERIMENT_V1/supervisor/V37A.pid
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/test_raw.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/supervisor.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/collector.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/V36.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/V361.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/V362.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/V37A.out
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/alerts.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/daily_preopen.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/runtime_state.json
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/recovery.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/phase2b_deploy_20261227_225301.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/supervisor_events.log
+~/workspace/NVDA_EXPERIMENT_V1/audit_logs/phase2b_deploy_20261227_225301.json
+~/workspace/NVDA_EXPERIMENT_V1/tests
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_experiment.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_phase2.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_phase2_1.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_final_patch.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_p0p1.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_supervisor.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_preopen_e2e.py
+~/workspace/NVDA_EXPERIMENT_V1/tests/test_restore_hardening.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v36_strategy.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v36_executor.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v361_strategy.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v361_executor.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v362_strategy.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v362_executor.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v37a_strategy.py
+~/workspace/NVDA_EXPERIMENT_V1/original_reference/v37a_executor.py
+
+注: backups/ 下为历史备份(多版本),reports/ 为历史报告,tests/ 为离线测试,original_reference/ 为原始策略参考,均非当前运行入口,本阶段未提交;如审计需要再补。
+
+watchdog 15分钟恢复机制调用关系:
+1. VM外 Muse 定时任务 nvda-experiment-watchdog 每15分钟触发(定义见 watchdog/ 文件;本地无常驻watchdog进程,launch/watchdog.sh 是本地幂等拉起脚本,当前无定时器调用它——待审计确认)。
+2. 定时任务检查六进程+systemd service/timers;若unit丢失或服务未运行,运行 launch/restore_systemd.sh。
+3. restore_systemd.sh: flock防并发 -> 9个canonical unit SHA256校验(失败停止不安装) -> boot_id比较记录CELL_REPLACED/GAP(data_not_backfilled) -> 安装unit到/etc/systemd/system -> daemon-reload/enable/start -> 按组件状态case A/B/C/D reconcile(不直接启动collector/worker,只启动supervisor或等待) -> 验证六进程各一 -> 写restore_done/runtime_state。
+4. systemd nvda-experiment.service 启动 supervisor.py;supervisor flock单实例 -> reconcile_orphans()清理旧代孤儿(清不掉拒绝启动,exit75防重复) -> 拉起 collector + worker V36/V361/V362/V37A(PDEATHSIG=SIGTERM,独立进程组) -> 监控退出退避重启(上限30s,稳定120s重置)。
+5. worker.py 以版本参数启动 engine,各自打开 V*/db.sqlite;collector 只读 Longbridge quotes/candlesticks 写 common_market_data/latest.json。
+6. 盘前 timers 09:15/09:20/09:25/09:29 ET -> daily_preopen.py health/warmup/e2e(临时库)/ready。
+
+四版本启动脚本说明: 无每版本独立启动脚本。实际入口: systemd->supervisor.py->worker.py V36|V361|V362|V37A;手动入口 launch/start.sh(防重复)/restart.sh/stop.sh/status.sh/watchdog.sh 已提交原文。
+
+VM替换检测/恢复/孤儿清理源码位置:
+- 检测: launch/restore_systemd.sh boot_id比较+CELL_REPLACED/GAP记录;desired_state.json
+- 恢复: launch/restore_systemd.sh 全文;launch/*.service/*.timer canonical unit
+- 孤儿清理: supervisor/supervisor.py find_orphans/reconcile_orphans/PR_SET_PDEATHSIG/flock/exit75
+- 数据缺口: supervisor/data_gap.py;engine.py DATA_GAP/fresh门;market_collector.py continuity
+实际恢复日志: logs/recovery_and_supervisor_events_excerpt.txt (recovery.log全文+supervisor_events末80行)
+
+重点问题现状说明(A-G,只述现状风险,不声称已修复):
+A. /etc/systemd/system丢失原因: 根/为overlay,upperdir在/run tmpfs,fsync=volatile;cell替换后易失层重置,unit与enable链接丢失。workspace在持久btrfs卷保留。平台回收触发原因guest内UNKNOWN。
+B. canonical unit唯一可信源现状: launch/下9个unit为源,restore先SHA校验再安装,审计时/etc与源9/9一致。但每次启动可靠恢复依赖VM外watchdog触发restore;guest内无启动钩子保证新cell开机即自恢复,cell启动到watchdog触发之间无服务。NOT VERIFIED: 平台级开机自恢复不存在已证实。
+C. 缩短15分钟延迟现状: 当前发现延迟上限约15分钟+恢复约2秒。frank此前明确不要改5分钟(Phase2A),本阶段未改。缩短需改watchdog间隔或外部探活,属第二阶段决策,未实施。
+D. 防重复/孤儿/DB并发现状: supervisor flock+exit75+RestartPreventExitStatus=75;孤儿exact-cmdline reconcile+pid/starttime/cmdline复核;PDEATHSIG;KillMode=control-group兜底;restore flock+case区分不直接拉组件;四DB各自独立文件,单worker写各自库。残余: 跨cell旧进程与新进程同时写同一持久DB的理论窗口未完全排除(审计已披露),SIGKILL孤儿已隔离+生产验证,cell替换瞬间并发NOT VERIFIED。
+E. 恢复不重置现状: restore不触碰DB/资金/历史,只装unit启服务;engine打开既有DB续跑;多次恢复后资金20000/20000/20000/18000与历史保留已实证。init_db.py存在于launch/但不在恢复路径(未提交,待审计确认是否应移除/隔离)。
+F. 盘前定时器现状: 4 timer+4 service canonical,restore重装enable;OnCalendar America/New_York,WantedBy=default.target。Persistent=false: cell在触发时刻死亡且watchdog未先恢复则漏执行不补跑;重复执行未观察到,无执行幂等键证据。今日实际执行NOT RUN。
+G. 行情中断fail-closed现状: fresh需continuity=OK且market_ts<=120s且received<=10s;DATA_GAP禁模拟买卖;缺口不补造(recovery.log data_not_backfilled,minute缺失真实);休市fresh=false sim_orders/fills恒0。真实开盘fresh推进与模拟成交链路NOT VERIFIED(0笔)。
+
+未验证/缺失:
+- 无每版本独立启动脚本(实际入口已说明);无本地常驻watchdog进程(watchdog.sh无定时调用,靠VM外定时任务)
+- 平台cell回收触发原因UNKNOWN;开机自恢复NOT VERIFIED;盘中替换缺口10-15分钟风险残留
+- 今日盘前四阶段实际执行NOT RUN;真实开盘/模拟成交NOT VERIFIED
+- init_db.py/backup.py未提交(非恢复路径);tests/reports/backups/original_reference未提交
