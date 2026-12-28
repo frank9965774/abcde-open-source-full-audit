@@ -1,0 +1,62 @@
+import threading, pytest
+from market_data.interfaces import *
+
+def bar(**kw):
+    d = dict(symbol="NVDA", ts_utc_ms=1000000, tz_original="ET", open=100, high=101, low=99, close=100.5, volume=1000, completed=True, source="test")
+    d.update(kw); return Bar(**d)
+
+def test_bar_ok(): assert bar().confirmable()
+def test_bar_nan():
+    with pytest.raises(ValueError): bar(close=float("nan"))
+def test_bar_inf():
+    with pytest.raises(ValueError): bar(high=float("inf"))
+def test_bar_ohlc_out_of_range():
+    with pytest.raises(ValueError): bar(open=102)
+def test_bar_stale():
+    assert not bar(received_ts_utc_ms=1000000+6000).confirmable()
+def test_bar_uncompleted():
+    assert not bar(completed=False).confirmable()
+def test_mode_only_paper():
+    assert [m.value for m in Mode] == ["PAPER"]
+def test_illegal_transition():
+    o = Order("NVDA", Side.BUY, 10, 100, "c1"); o.transition(OrderStatus.FILLED)
+    with pytest.raises(ValueError): o.transition(OrderStatus.CANCELLED)
+def test_partial_then_filled_fee():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 30, 100, "c2"))
+    ex.add_fill(Fill(o.id, 100, 10)); ex.add_fill(Fill(o.id, 100, 10))
+    assert o.status == OrderStatus.PARTIALLY_FILLED
+    ex.add_fill(Fill(o.id, 100, 10))
+    assert o.status == OrderStatus.FILLED
+    assert round(sum(f.fee for f in ex.fills(o.id)), 2) == 2.10
+def test_round_trip_fee():
+    ex = SimExecution()
+    b = ex.submit(Order("NVDA", Side.BUY, 10, 100, "b1")); ex.add_fill(Fill(b.id, 100, 10))
+    s = ex.submit(Order("NVDA", Side.SELL, 10, 101, "s1")); ex.add_fill(Fill(s.id, 101, 10))
+    assert round(sum(f.fee for f in ex.fills()), 2) == 4.20
+def test_no_fill_fee_zero():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "c3"))
+    assert ex.fills(o.id) == []
+def test_duplicate_order():
+    ex = SimExecution()
+    a = ex.submit(Order("NVDA", Side.BUY, 10, 100, "dup"))
+    b = ex.submit(Order("NVDA", Side.BUY, 10, 100, "dup"))
+    assert a.id == b.id
+def test_concurrent_duplicate():
+    ex = SimExecution(); results = []
+    def go(): results.append(ex.submit(Order("NVDA", Side.BUY, 10, 100, "conc")).id)
+    threads = [threading.Thread(target=go) for _ in range(20)]
+    [t.start() for t in threads]; [t.join() for t in threads]
+    assert len(set(results)) == 1
+def test_duplicate_fill():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "c4"))
+    f = Fill(o.id, 100, 10); ex.add_fill(f); ex.add_fill(f)
+    assert len(ex.fills(o.id)) == 1
+def test_slippage_separate():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "c5"))
+    f = ex.add_fill(Fill(o.id, 100.05, 10, slippage=0.5))
+    assert f.fee == 2.10 and f.slippage == 0.5
+def test_longbridge_not_callable():
+    with pytest.raises(NotImplementedError):
+        LongbridgeAdapter().submit(None)
+def test_safety_gate():
+    assert SafetyGate().check(Order("NVDA", Side.BUY, 10, 100, "c6"))[0]
