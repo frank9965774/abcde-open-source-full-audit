@@ -1,0 +1,106 @@
+{
+ "files": {
+  "supervisor/data_gap.py": "953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350",
+  "supervisor/engine.py": "8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6",
+  "supervisor/latest_io.py": "493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde",
+  "supervisor/market_time.py": "936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c",
+  "supervisor/readonly_api.py": "f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d",
+  "supervisor/supervisor.py": "71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074",
+  "supervisor/worker.py": "bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044",
+  "common_market_data/latest.json": "396f17fe23e821872449e664afa8380e6ae15b1a71106f5f0262e050ef9fd8b2",
+  "common_market_data/market_collector.py": "4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5",
+  "launch/backup.py": "626043e308a17561b548f1c465107f736a84c9870f809181aa5dd81e924f60aa",
+  "launch/daily_preopen.py": "c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de",
+  "launch/desired_state.json": "c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532",
+  "launch/init_db.py": "3fbad708b59055b6c89eec4575b56ee17e553b97b093a2a3f3efa78aaa596213",
+  "launch/nvda-experiment.service": "1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6",
+  "launch/nvda-preopen-0915.service": "07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8",
+  "launch/nvda-preopen-0915.timer": "91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86",
+  "launch/nvda-preopen-0920.service": "cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58",
+  "launch/nvda-preopen-0920.timer": "9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2",
+  "launch/nvda-preopen-0925.service": "f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81",
+  "launch/nvda-preopen-0925.timer": "b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4",
+  "launch/nvda-preopen-0929.service": "d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418",
+  "launch/nvda-preopen-0929.timer": "0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1",
+  "launch/restart.sh": "e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7",
+  "launch/restore_systemd.sh": "184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8",
+  "launch/start.sh": "0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6",
+  "launch/status.sh": "d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625",
+  "launch/stop.sh": "3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3",
+  "launch/watchdog.sh": "2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f",
+  "V36/config.json": "b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec",
+  "V36/heartbeat.json": "624193df1e2a9965b963425e49762d5f72e32f3515091dd2c6cc4d79b8fdf29d",
+  "V361/config.json": "4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85",
+  "V361/heartbeat.json": "a4882ccfb56d84f0e680e27e8b40b1f48c7be0dd2221e4b6e2f64d9bb9d23040",
+  "V362/config.json": "77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19",
+  "V362/heartbeat.json": "8d63e2c0941c8482add47c18a89db58afe5d9e8a1bd1a144ff6ba15642c70376",
+  "V37A/config.json": "a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26",
+  "V37A/heartbeat.json": "b50f905c95c11cc585d21bf1ee61d4c69222f0b2a241e6bed1bcae087eab6b6e"
+ },
+ "dbs": {
+  "V36": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V361": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V362": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V37A": {
+   "integrity": "ok",
+   "account": [
+    18000.0,
+    18000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  }
+ },
+ "procs": [
+  "44968       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+  "45006   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+  "45007   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+  "45008   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+  "45009   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+  "45010   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+ ]
+}
