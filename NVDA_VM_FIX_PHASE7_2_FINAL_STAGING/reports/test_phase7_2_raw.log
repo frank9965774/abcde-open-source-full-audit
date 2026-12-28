@@ -1,0 +1,38 @@
+test_1_no_duplicate_processes_topology (tests.test_phase7_2.Phase72.test_1_no_duplicate_processes_topology) ... TOPOLOGY supervisor_pid 68083
+PROC 68083   68082     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/supervisor/launcher.py /tmp/phase72-iq2j0znr
+PROC 68084   68083 61001 61001 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py /tmp/phase72-iq2j0znr /tmp/phase72-iq2j0znr/runtime
+PROC 68090   68083 61011 61011 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py /tmp/phase72-iq2j0znr V36 daemon
+PROC 68094   68083 61012 61012 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py /tmp/phase72-iq2j0znr V361 daemon
+PROC 68097   68083 61013 61013 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py /tmp/phase72-iq2j0znr V362 daemon
+PROC 68100   68083 61014 61014 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/worker/worker_process.py /tmp/phase72-iq2j0znr V37A daemon
+REGISTRY {"writer": {"pid": 68084, "ppid": 68083, "uid": 61001, "gid": 61001, "started_at": 1798433811.0649114, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.24679279327392578, "heartbeat_pid": 68084, "log_lines": 1, "log_bytes": 525, "ready": "WRITER_READY pid=68084 uid=61001 gid=61001 runtime=/tmp/phase72-iq2j0znr/runtime identity={\"pid\": 68084, \"ruid\": 61001, \"euid\": 61001, \"suid\": 61001, \"rgid\": 61001, \"egid\": 61001, \"sgid\": 61001, \"groups\": [61011, 61012, 61013, 61014], \"caps\": {\"Uid\": \"61001\\t61001\\t61001\\t61001\", \"Gid\": \"61001\\t61001\\t61001\\t61001\", \"Groups\": \"61011 61012 61013 61014\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V36": {"pid": 68090, "ppid": 68083, "uid": 61011, "gid": 61011, "started_at": 1798433811.130701, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.18372774124145508, "heartbeat_pid": 68090, "log_lines": 2, "log_bytes": 567, "ready": "WORKER_READY pid=68090 uid=61011 gid=61011 version=V36 mode=daemon identity={\"pid\": 68090, \"ruid\": 61011, \"euid\": 61011, \"suid\": 61011, \"rgid\": 61011, \"egid\": 61011, \"sgid\": 61011, \"groups\": [], \"caps\": {\"Uid\": \"61011\\t61011\\t61011\\t61011\", \"Gid\": \"61011\\t61011\\t61011\\t61011\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V361": {"pid": 68094, "ppid": 68083, "uid": 61012, "gid": 61012, "started_at": 1798433811.1937456, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.12401580810546875, "heartbeat_pid": 68094, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=68094 uid=61012 gid=61012 version=V361 mode=daemon identity={\"pid\": 68094, \"ruid\": 61012, \"euid\": 61012, \"suid\": 61012, \"rgid\": 61012, \"egid\": 61012, \"sgid\": 61012, \"groups\": [], \"caps\": {\"Uid\": \"61012\\t61012\\t61012\\t61012\", \"Gid\": \"61012\\t61012\\t61012\\t61012\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V362": {"pid": 68097, "ppid": 68083, "uid": 61013, "gid": 61013, "started_at": 1798433811.2535045, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.0641164779663086, "heartbeat_pid": 68097, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=68097 uid=61013 gid=61013 version=V362 mode=daemon identity={\"pid\": 68097, \"ruid\": 61013, \"euid\": 61013, \"suid\": 61013, \"rgid\": 61013, \"egid\": 61013, \"sgid\": 61013, \"groups\": [], \"caps\": {\"Uid\": \"61013\\t61013\\t61013\\t61013\", \"Gid\": \"61013\\t61013\\t61013\\t61013\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V37A": {"pid": 68100, "ppid": 68083, "uid": 61014, "gid": 61014, "started_at": 1798433811.3149202, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.0010552406311035156, "heartbeat_pid": 68100, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=68100 uid=61014 gid=61014 version=V37A mode=daemon identity={\"pid\": 68100, \"ruid\": 61014, \"euid\": 61014, \"suid\": 61014, \"rgid\": 61014, \"egid\": 61014, \"sgid\": 61014, \"groups\": [], \"caps\": {\"Uid\": \"61014\\t61014\\t61014\\t61014\", \"Gid\": \"61014\\t61014\\t61014\\t61014\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}}
+1 no_duplicate_processes=6_total(1sup+1writer+4workers) client_spawn_code=NONE topology=PASS
+ok
+test_2_pressure_10000_and_log_drain (tests.test_phase7_2.Phase72.test_2_pressure_10000_and_log_drain) ... 2 pressure requests_ok=10000/10000 per_version={'V36': 2500, 'V361': 2500, 'V362': 2500, 'V37A': 2500} errors=[] elapsed=7.04s rate=1420/s worker_log_lines_drained={'V36': 2504, 'V361': 2504, 'V362': 2504, 'V37A': 2504}
+2 stdout_flood_30000_lines_drained V36_log_lines=32505 concurrent_V361_ok=200/200 pipe_blocked=NO
+ok
+test_3_heartbeat_stale_unhealthy_pause_isolation (tests.test_phase7_2.Phase72.test_3_heartbeat_stale_unhealthy_pause_isolation) ... 3 heartbeat_stale V36 health=UNHEALTHY alive=True heartbeat_age=3.0 others=['HEALTHY', 'HEALTHY', 'HEALTHY']
+3 heartbeat_recovery pause_cleared new_tick_ok=1 fault_isolation=PASS
+ok
+test_4_fault_matrix (tests.test_phase7_2.Phase72.test_4_fault_matrix) ... 4 worker_SIGKILL V361 88665->88704 restarts=1
+4 writer_SIGKILL restarts=1 ack_loss_exact_recovery duplicate=True orders=1 fills=1 positions=1 cash=(20000.0, 87.95000000000073, 0.0)
+4 writer_socket_disconnect_failed=True recovered_exact=True ok=True
+ok
+test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart) ... 5 supervisor_SIGKILL child_pids=[88734, 88738, 88744, 88747, 88750] orphans_alive=[88734, 88738, 88744, 88747, 88750]
+FAIL
+test_6_client_without_supervisor_blocked_no_spawn (tests.test_phase7_2.Phase72.test_6_client_without_supervisor_blocked_no_spawn) ... 6 no_supervisor_client_blocked=True waited=15.0s procs=[]
+ok
+
+======================================================================
+FAIL: test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_2.py", line 141, in test_5_supervisor_sigkill_no_orphans_then_restart
+    assert not alive
+           ^^^^^^^^^
+AssertionError
+
+----------------------------------------------------------------------
+Ran 6 tests in 34.713s
+
+FAILED (failures=1)
