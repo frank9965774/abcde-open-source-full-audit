@@ -1,0 +1,106 @@
+# NVDA Phase4 Cross-Cell Lock & DB Consistency Validation
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Isolated STAGING only. No deployment. No broker/Longbridge. Formal dir unchanged, six formal processes untouched. Watchdog 15m unchanged.
+
+## Final verdict
+- A offline single-machine: PASS (1400 phase4 cases incl. B; see counts; failures=0)
+- B same-cell dual-process: PASS (same boot_id only)
+- C two independent cells sharing real test volume: NOT VERIFIED
+- D SQLite cross-cell concurrency: NOT VERIFIED
+- E cell crash and rejoin (real independent cell): NOT VERIFIED
+- Phase3 PARTIAL items cannot be upgraded to PASS. Deployment remains BLOCKED/FAIL for cross-cell claim.
+
+## Why C/D/E NOT VERIFIED
+Cell A boot_id=84ca5bc7-c88e-4074-90bc-de4abf62f5b2. Child-subagent Cell B probe returned identical boot_id, hostname htch-runtime, same btrfs mount, same formal PIDs. Platform did not provide two independent cells simultaneously accessing one test volume in this run. Same-process/same-cell dual instances were NOT substituted for cross-cell proof.
+
+## Storage audit (same cell evidence only)
+- /home/hatch: /dev/mapper/rv btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/home/hatch
+- Root / overlay upperdir=/run/hatch/overlay/upper fsync=volatile (from mount log)
+- Same-cell flock mutual exclusion, atomic rename visibility, file+dir fsync: 100/100 PASS (category B only)
+- Cross-cell flock coherence, rename visibility/consistency, fsync durability, cache/delayed visibility, lock loss, split-brain: NOT VERIFIED
+- SQLite WAL/delete journal, BEGIN IMMEDIATE lock, checkpoint, crash rollback: same-cell PASS; cross-cell lock coherence NOT VERIFIED. WAL on shared multi-host storage is generally unsafe without coherent shared memory/locking; do not deploy cross-cell WAL writers on this evidence.
+
+## Lease tests (100 each unless noted)
+S1 simultaneous acquire single owner 100/100 B; S2 foreign heartbeat refused 100/100 A; S3 live lease no unconditional takeover 100/100 A; S4 takeover after release/expiry 100/100 A; S5 old epoch invalid 100/100 A; S6 delayed heartbeat no overwrite 100/100 A; S7 corrupt lease BLOCKED 100/100 A; S7b SIGKILL crash expiry takeover 100/100 B; S8 epoch monotonic 100/100 A; S9 heartbeat/acquire race 100/100 B.
+Simulated boot_ids in A/B do not prove independent cells.
+
+## SQLite fencing
+Four test DBs V36/V361/V362/V37A: 25 each, 100 total, old epoch refused+rollback, new epoch committed, integrity ok, WAL/delete alternated, checkpoint recorded. Open-txn blocks takeover then new owner commits 100/100 B. Crash mid-txn SIGKILL no half-commit, duplicate PK refused, integrity ok 100/100 B. Timestamps/rows/journal in raw log per case.
+Persistent test_dbs integrity before/after ok, accounts 20000/20000/20000/18000 preserved (storage_audit_raw.log).
+
+## Regression
+Phase2+Phase3: Ran 40 tests OK EXIT=0. simulate_vm_replacement RESULT PASS EXIT=0 (simulation only).
+
+## Diff vs Phase3
+Runtime source unchanged from Phase3 staging (supervisor/launch diff only __pycache__, removed). Phase4 adds tests/test_phase4_crosscell.py, tests/storage_audit.py, probe/, test_dbs/, reports/. No strategy/config/funds change.
+
+## Unresolved risks / safe alternative architecture
+1. Cross-cell flock/SQLite coherence unproven; split-brain possible if two cells ever mount same volume concurrently.
+2. Current architecture is NOT proven suitable for concurrent multi-cell writers on shared volume.
+3. Safe alternatives: (a) single-writer external host/VM with local disk + systemd; (b) external consensus/lease service with fencing tokens enforced by DB server (e.g. Postgres advisory lock + epoch column checked in same DB transaction); (c) object-store conditional writes (If-None-Match/CAS) for lease + single-writer queue; (d) keep current single-cell + watchdog restore, fail-closed, accept gap. Do not bypass locks or lower standard.
+4. Real cell crash/rejoin, platform回收 cause, cross-cell rename/fsync visibility remain NOT VERIFIED.
+
+## Reproduce
+python3 tests/test_phase4_crosscell.py
+python3 -m unittest -v tests.test_phase3_staging tests.test_phase2_staging
+python3 tests/simulate_vm_replacement.py
+python3 tests/storage_audit.py
+# Cell B probe (child subagent, read-only)
+Conclusion: Cell B boot_id IDENTICAL to Cell A: 84ca5bc7-c88e-4074-90bc-de4abf62f5b2. Therefore child subagent is SAME cell, NOT an independent Cell B. No cross-cell upgrade permitted.
+date_utc=2026-12-28T03:29:30Z hostname=htch-runtime
+workspace=/dev/mapper/rv btrfs subvolid=256 subvol=/home/hatch
+probe file visible: phase4-probe-nonce=7f3a9c1e-20261228-cellA boot_id=84ca5bc7-c88e-4074-90bc-de4abf62f5b2
+formal PIDs read-only: 1962/2000/2001/2002/2003/2004
+# Diff vs Phase3
+Runtime source identical to Phase3 staging. Added Phase4 tests/storage audit/probe/test DBs/reports only. No deployment.
+b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec  551  V36/config.json
+4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85  553  V361/config.json
+77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19  553  V362/config.json
+a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26  552  V37A/config.json
+4cc03c7e7934149aed1d5ee7dcc8ed05a2106c897aa4f0056198bb79973d01cd  6094  common_market_data/market_collector.py
+c7bf4b41109f269c1bda2fa8cbe9655893fed48eeadde58c78e27ea5ac1477a3  10730  launch/daily_preopen.py
+c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532  272  launch/desired_state.json
+1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6  1121  launch/nvda-experiment.service
+07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8  578  launch/nvda-preopen-0915.service
+91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86  204  launch/nvda-preopen-0915.timer
+cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58  578  launch/nvda-preopen-0920.service
+9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2  204  launch/nvda-preopen-0920.timer
+f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81  572  launch/nvda-preopen-0925.service
+b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4  201  launch/nvda-preopen-0925.timer
+d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418  576  launch/nvda-preopen-0929.service
+0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1  203  launch/nvda-preopen-0929.timer
+e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7  83  launch/restart.sh
+184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8  7897  launch/restore_systemd.sh
+0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6  521  launch/start.sh
+d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625  226  launch/status.sh
+3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3  1006  launch/stop.sh
+2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f  525  launch/watchdog.sh
+8ad5eaf39f95418a28ceef449b66e4f94035ef3df7eb0e43657651c0684722ab  143  probe/cell_a_probe.txt
+1656b6a0fd2459e55413bcb6e178819f5122ca27c13bfbf3d29b1e659f89e3ae  504  reports/CELL_B_PROBE.md
+af16120b32569ea037ac7ad894dac47369b8a7deb0fa195b4b2be4bc9efe66a1  138  reports/DIFF_PHASE4.md
+33d3e41fd9a143ba6a788665b2e56f0895136b22f03164048b14c24bbc0e4436  4232  reports/TEST_REPORT_PHASE4.md
+f14abbf265b54c8913ceccf25d48df3d16be82b3dea3cd790446d6892a587b3f  18642  reports/formal_sha_after.txt
+f14abbf265b54c8913ceccf25d48df3d16be82b3dea3cd790446d6892a587b3f  18642  reports/formal_sha_before.txt
+d8b0bb77ae13df22c3ff71b47dc37158bb8c312a894bf888709bdcb60d384d4b  6097  reports/regression_raw.log
+acb7f0b290aa1e7f7f5cf51dd4a89e6c382ac45fe9514e913b8540b80d1dcc0a  14151  reports/storage_audit_raw.log
+afad4a2b58218ca872a287e1e0ddee5f07df0f8855e956defbac7c497f4bb72c  439078  reports/test_phase4_raw.log
+953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350  1379  supervisor/data_gap.py
+b312d638049dc072ef5efb8af164dc666eec46cb3c05e3b8f1609d3be06f2656  2934  supervisor/db_fencing.py
+2bfa38cc9cdfa73b482f3bc481fa217c69f7d4e887cd3a12481e822bb2f5f63c  5765  supervisor/db_guard.py
+bffd628f529a7118737a5d5e05aec2c91677f45c66afd102148bf8690a979b81  17522  supervisor/engine.py
+493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde  1018  supervisor/latest_io.py
+a092d0f6db7b7b1bea2c2b6268ae361815ca9ce2f3fa2cecd873abfaf25b9f4b  9329  supervisor/lease_fencing.py
+9b321a4ecfb7fb874d940cedfe0bb414dcde57318bf27ffa9822f2f9bfc3a99c  1717  supervisor/market_freshness.py
+936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c  1116  supervisor/market_time.py
+f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d  734  supervisor/readonly_api.py
+e7711dc8498d7241ed0448556998a68fd123e8c5abc0231e36ec01cf65d24625  4183  supervisor/startup_guard.py
+64b335a036b5cfbebddadcfab5d9199eac1836a0d9ad944d2179b5a7cdc5b8f2  13328  supervisor/supervisor.py
+a875261229eddfe14533c3529e7aa67f9241912060e45faf4d4216f4fb5f99c0  1268  supervisor/worker.py
+b0d23084bec433fd0d3c768a78442d8c172cb9159e799d8888f1354bfddb883c  24576  test_dbs/V36/db.sqlite
+b0d23084bec433fd0d3c768a78442d8c172cb9159e799d8888f1354bfddb883c  24576  test_dbs/V361/db.sqlite
+b0d23084bec433fd0d3c768a78442d8c172cb9159e799d8888f1354bfddb883c  24576  test_dbs/V362/db.sqlite
+5f219a69781f975ae580e22bd71b62f25e411805beb81e82d397519c4351ea53  24576  test_dbs/V37A/db.sqlite
+0eadde3e013bd711209b2fac4e22f18235327194476794474ce76ede62f79354  3561  tests/simulate_vm_replacement.py
+8ba3bf29c3c0f6302fc55082094768f32538532bf8994e013e345608930a2edb  2024  tests/storage_audit.py
+3d6499c50c99bce4cbda715bd8c6c8411eda52f7a8e690bf6fb6d9a8e2701060  12668  tests/test_phase2_staging.py
+21eb27c3e3bad1ddfbe57f20bedc3e4451a426caabd879ae943e763222671c9e  13603  tests/test_phase3_staging.py
+4928f29307d4558002230ba03937dfff91e7ed7386500e2214c26c2f8984f75d  15188  tests/test_phase4_crosscell.py
