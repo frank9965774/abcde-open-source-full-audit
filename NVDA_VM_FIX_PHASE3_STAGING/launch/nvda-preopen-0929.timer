@@ -1,0 +1,8 @@
+[Unit]
+Description=NVDA daily preopen ready 09:29 America/New_York
+[Timer]
+OnCalendar=Mon..Fri 09:29:00 America/New_York
+Persistent=false
+Unit=nvda-preopen-0929.service
+[Install]
+WantedBy=default.target
