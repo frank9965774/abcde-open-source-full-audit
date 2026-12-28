@@ -1,0 +1,163 @@
+ts_utc 2026-12-28T03:31:14Z
+boot_id 84ca5bc7-c88e-4074-90bc-de4abf62f5b2
+$ hostname
+htch-runtime
+EXIT= 0
+$ uname -a
+Linux htch-runtime 7.0.0-58-generic #1 SMP PREEMPT_DYNAMIC Thu Dec 17 13:49:52 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+EXIT= 0
+$ df -T /home/hatch/workspace/NVDA_VM_FIX_PHASE4_STAGING
+Filesystem     Type  1K-blocks    Used Available Use% Mounted on
+/dev/mapper/rv btrfs 157267968 5801028 150543692   4% /home/hatch
+EXIT= 0
+$ findmnt -no SOURCE,FSTYPE,OPTIONS /home/hatch
+overlay[/home/hatch]        overlay rw,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr
+/dev/mapper/rv[/home/hatch] btrfs   rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/home/hatch
+/dev/mapper/rv[/home/hatch] btrfs   rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/home/hatch
+EXIT= 0
+$ stat -f -c type=%T bsize=%s blocks=%b files=%c /home/hatch/workspace/NVDA_VM_FIX_PHASE4_STAGING
+type=btrfs bsize=4096 blocks=39316992 files=0
+EXIT= 0
+$ lsblk -o NAME,TYPE,FSTYPE,UUID,MOUNTPOINTS
+NAME      TYPE FSTYPE UUID MOUNTPOINTS
+loop0     loop             [SWAP]
+vda       disk             
+vdb       disk             
+vdc       disk             
+└─vdc1    part             
+pmem0     disk             
+├─pmem0p1 part             /opt/muse/skills
+│                          /opt/muse/assets
+│                          /opt/hatch/bin/tripcom-connector-cli
+│                          /opt/hatch/bin/nubank-connector-cli
+│                          /opt/hatch/bin/myrealtrip-inc-connector-cli
+│                          /opt/hatch/bin/myaster-connector-cli
+│                          /opt/hatch/bin/magalu-commerce-connector-cli
+│                          /opt/hatch/bin/getyourguide
+│                          /opt/hatch/bin/gett-rides-connector-cli
+│                          /opt/hatch/bin/dubizzle-connector-cli
+│                          /opt/hatch/bin/accor-connector-cli
+│                          /opt/hatch/bin/dreamrender-connector-cli
+│                          /opt/hatch/bin/meta-ai
+│                          /opt/hatch/bin/expedia
+│                          /opt/hatch
+│                          /home/hatch/assets
+│                          /home/hatch/assets
+│                          /etc/resolv.conf
+│                          /etc/hosts
+├─pmem0p3 part             
+├─pmem0p4 part             /opt/hatch-private/prompts
+│                          /opt/hatch-private/configs
+└─pmem0p5 part             
+EXIT= 0
+$ cat /proc/mounts
+overlay / overlay rw,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+tmpfs /tmp tmpfs rw,nosuid,nodev,size=818980k,nr_inodes=409600,uid=131072,gid=131072,inode64 0 0
+tmpfs /tmp tmpfs rw,nosuid,nodev,size=524288k,uid=131072,gid=131072,inode64 0 0
+tmpfs /sys tmpfs ro,nosuid,nodev,noexec,relatime,size=4096k,nr_inodes=1024,mode=555,uid=131072,gid=131072,inode64 0 0
+sysfs /sys/block sysfs ro,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys/bus sysfs ro,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys/class sysfs ro,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys/dev sysfs ro,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys/devices sysfs ro,nosuid,nodev,noexec,relatime 0 0
+sysfs /sys/kernel sysfs ro,nosuid,nodev,noexec,relatime 0 0
+tmpfs /dev tmpfs rw,nosuid,size=4096k,nr_inodes=65536,mode=755,uid=131072,gid=131072,inode64 0 0
+tmpfs /dev/shm tmpfs rw,nosuid,nodev,size=818980k,nr_inodes=409600,uid=131072,gid=131072,inode64 0 0
+devpts /dev/pts devpts rw,nosuid,noexec,relatime,gid=131077,mode=620,ptmxmode=666 0 0
+mqueue /dev/mqueue mqueue rw,nosuid,nodev,noexec,relatime 0 0
+tmpfs /run tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,uid=131072,gid=131072,inode64 0 0
+tmpfs /run/host tmpfs ro,nosuid,nodev,noexec,size=1637956k,nr_inodes=819200,mode=755,uid=131072,gid=131072,inode64 0 0
+overlay /run/host/os-release overlay ro,nosuid,nodev,noexec,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+tmpfs /run/host/incoming tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/auth tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/blob-proxy tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/browser-broker-liveness tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/cell-anchors tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/egress-tls tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/noded tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/privsep tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/resume tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /run/hatch/resume btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /run/hatch/runtime-cell tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/telemetry tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/hatch/upload-store tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /run/lock tmpfs rw,nosuid,nodev,noexec,relatime,size=5120k,uid=131072,gid=131072,inode64 0 0
+tmpfs /etc/hatch/credentials tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p1 /etc/hosts erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+tmpfs /etc/pki/nssdb tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p1 /etc/resolv.conf erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+overlay /home/hatch overlay rw,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+tmpfs /home/hatch/.stagged-uploads tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /home/hatch/.pki/nssdb tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p1 /home/hatch/assets erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/mapper/rv /home/hatch btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/home/hatch 0 0
+/dev/mapper/rv /home/hatch btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/home/hatch 0 0
+/dev/pmem0p1 /home/hatch/assets erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+tmpfs /home/hatch/.pki/nssdb tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /home/hatch/.stagged-uploads tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p1 /opt/hatch erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+overlay /opt/hatch/connectors overlay ro,relatime,lowerdir=/run/hatch/connectors-base-lower,upperdir=/run/hatch/connectors-scoped-upper,workdir=/run/hatch/connectors-scoped-work,uuid=on,nouserxattr 0 0
+overlay /opt/hatch/bin overlay ro,relatime,lowerdir=/run/hatch/bin-scoped-names:/run/hatch/bin-base-lower,redirect_dir=on,nouserxattr 0 0
+/dev/pmem0p1 /opt/hatch/bin/expedia erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/meta-ai erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/dreamrender-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/accor-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/dubizzle-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/gett-rides-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/getyourguide erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/magalu-commerce-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/myaster-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/myrealtrip-inc-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/nubank-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/hatch/bin/tripcom-connector-cli erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+overlay /opt/hatch-image/bin overlay ro,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+tmpfs /opt/hatch-image/bin/igd-cli tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /opt/hatch-image/bin/messenger-cli tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /opt/hatch-image/bin/reboot-as-poweroff tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /opt/hatch-image/models tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p4 /opt/hatch-private/configs squashfs ro,nosuid,nodev,noexec,relatime,errors=continue,threads=percpu 0 0
+tmpfs /opt/hatch-private/configs/malscandb tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/pmem0p4 /opt/hatch-private/prompts squashfs ro,nosuid,nodev,noexec,relatime,errors=continue,threads=percpu 0 0
+overlay /opt/meta-chromium overlay ro,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+/dev/pmem0p1 /opt/muse/assets erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+/dev/pmem0p1 /opt/muse/skills erofs ro,relatime,user_xattr,acl,cache_strategy=readaround,dax=always 0 0
+overlay /opt/muse-games/sdk overlay ro,relatime,lowerdir=/sysroot,upperdir=/run/hatch/overlay/upper,workdir=/run/hatch/overlay/work,redirect_dir=on,uuid=on,xino=on,metacopy=on,fsync=volatile,nouserxattr 0 0
+tmpfs /var/cache/apt/archives tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /var/cache/apt/archives btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /var/lib/hatch/catalog_search_media tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /var/lib/hatch/catalog_search_media btrfs ro,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /var/lib/hatch/git tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /var/lib/hatch/git btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /var/lib/hatch/os-intent tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /var/lib/hatch/os-intent btrfs rw,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /var/lib/hatch/postgres tmpfs ro,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /var/lib/hatch/ticketmaster tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+/dev/mapper/rv /var/lib/hatch/ticketmaster btrfs ro,nosuid,nodev,noatime,compress-force=zstd:3,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/data 0 0
+tmpfs /var/lib/hatch-browser/rootfs-base/usr/share/hatch/chromium/webgl-allowed-domains.txt tmpfs ro,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,inode64 0 0
+tmpfs /var/tmp tmpfs rw,nosuid,nodev,size=2097152k,uid=131072,gid=131072,inode64 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+proc /proc/sys proc ro,nosuid,nodev,noexec,relatime 0 0
+proc /proc/sys/net proc rw,nosuid,nodev,noexec,relatime 0 0
+tmpfs /proc/sys/kernel/random/boot_id tmpfs ro,nosuid,nodev,noexec,size=1637956k,nr_inodes=819200,mode=755,uid=131072,gid=131072,inode64 0 0
+proc /proc/sys/net proc rw,nosuid,nodev,noexec,relatime 0 0
+proc /proc/acpi proc ro,nosuid,nodev,noexec,relatime 0 0
+proc /proc/bus proc ro,nosuid,nodev,noexec,relatime 0 0
+proc /proc/fs proc ro,nosuid,nodev,noexec,relatime 0 0
+proc /proc/irq proc ro,nosuid,nodev,noexec,relatime 0 0
+proc /proc/scsi proc ro,nosuid,nodev,noexec,relatime 0 0
+tmpfs /proc/sys/kernel/random/boot_id tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,uid=131072,gid=131072,inode64 0 0
+tmpfs /proc/kmsg tmpfs rw,nosuid,nodev,size=1637956k,nr_inodes=819200,mode=755,uid=131072,gid=131072,inode64 0 0
+cgroup2 /sys/fs/cgroup cgroup2 rw,relatime,nsdelegate,memory_recursiveprot 0 0
+EXIT= 0
+V36 journal_mode= ('wal',) synchronous= None integrity_before= ('ok',)
+V36 checkpoint= (0, 0, 0) integrity_after= ('ok',) account= [(1, 20000.0, 20000.0)]
+V36 files= ['db.sqlite']
+V361 journal_mode= ('wal',) synchronous= None integrity_before= ('ok',)
+V361 checkpoint= (0, 0, 0) integrity_after= ('ok',) account= [(1, 20000.0, 20000.0)]
+V361 files= ['db.sqlite']
+V362 journal_mode= ('wal',) synchronous= None integrity_before= ('ok',)
+V362 checkpoint= (0, 0, 0) integrity_after= ('ok',) account= [(1, 20000.0, 20000.0)]
+V362 files= ['db.sqlite']
+V37A journal_mode= ('wal',) synchronous= None integrity_before= ('ok',)
+V37A checkpoint= (0, 0, 0) integrity_after= ('ok',) account= [(1, 18000.0, 18000.0)]
+V37A files= ['db.sqlite']
