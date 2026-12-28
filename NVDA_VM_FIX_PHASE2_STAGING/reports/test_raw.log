@@ -1,0 +1,29 @@
+test_migration_backup_verify_report (tests.test_phase2_staging.TestDbGuard.test_migration_backup_verify_report) ... ok
+test_missing_account_no_auto_init (tests.test_phase2_staging.TestDbGuard.test_missing_account_no_auto_init) ... ok
+test_missing_db_no_auto_create (tests.test_phase2_staging.TestDbGuard.test_missing_db_no_auto_create) ... ok
+test_normal_startup_preserves (tests.test_phase2_staging.TestDbGuard.test_normal_startup_preserves) ... ok
+test_schema_mismatch_stops (tests.test_phase2_staging.TestDbGuard.test_schema_mismatch_stops) ... ok
+test_wrong_initial_stops_no_reset (tests.test_phase2_staging.TestDbGuard.test_wrong_initial_stops_no_reset) ... ok
+test_restore_script_idempotent_markers (tests.test_phase2_staging.TestDuplicateStartIsolated.test_restore_script_idempotent_markers) ... ok
+test_second_supervisor_lease_refused (tests.test_phase2_staging.TestDuplicateStartIsolated.test_second_supervisor_lease_refused) ... ok
+test_four_versions_independent (tests.test_phase2_staging.TestIndependenceSafety.test_four_versions_independent) ... ok
+test_safety_gate_blocked_all_configs (tests.test_phase2_staging.TestIndependenceSafety.test_safety_gate_blocked_all_configs) ... ok
+test_stale_market_no_fill (tests.test_phase2_staging.TestIndependenceSafety.test_stale_market_no_fill) ... ok
+test_double_instance_competition (tests.test_phase2_staging.TestLeaseFencing.test_double_instance_competition) ... ok
+test_expired_lease_takeover_and_stale_writer_fenced (tests.test_phase2_staging.TestLeaseFencing.test_expired_lease_takeover_and_stale_writer_fenced) ... ok
+test_same_boot_restart (tests.test_phase2_staging.TestLeaseFencing.test_same_boot_restart) ... ok
+test_unreadable_lease_refused (tests.test_phase2_staging.TestLeaseFencing.test_unreadable_lease_refused) ... ok
+test_api_old_data (tests.test_phase2_staging.TestMarketGap.test_api_old_data) ... ok
+test_internal_gap_in_bars (tests.test_phase2_staging.TestMarketGap.test_internal_gap_in_bars) ... ok
+test_market_closed_stale (tests.test_phase2_staging.TestMarketGap.test_market_closed_stale) ... ok
+test_missing_five_minutes (tests.test_phase2_staging.TestMarketGap.test_missing_five_minutes) ... ok
+test_missing_one_minute_no_synthetic (tests.test_phase2_staging.TestMarketGap.test_missing_one_minute_no_synthetic) ... ok
+test_normal_continuous (tests.test_phase2_staging.TestMarketGap.test_normal_continuous) ... ok
+test_timestamp_backward (tests.test_phase2_staging.TestMarketGap.test_timestamp_backward) ... ok
+test_vm_interrupt_recovery_no_fill (tests.test_phase2_staging.TestMarketGap.test_vm_interrupt_recovery_no_fill) ... ok
+test_duplicate_skip_and_expired_no_catchup (tests.test_phase2_staging.TestPreopenLedger.test_duplicate_skip_and_expired_no_catchup) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.087s
+
+OK
