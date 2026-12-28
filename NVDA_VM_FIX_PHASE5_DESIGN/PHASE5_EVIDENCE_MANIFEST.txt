@@ -1,0 +1,68 @@
+PHASE5_EVIDENCE_MANIFEST — NVDA 第五轮单写者架构设计与迁移风险评估
+审计时间: 2026-12-28 11:46 CST 起 (03:46 UTC 实测)
+性质: 只架构设计 + 源码只读审计 + 风险评估。不编码、不部署、不迁移。
+边界: 未修改正式运行目录/六进程/策略/配置/资金/正式DB/watchdog; 未连 Longbridge/券商; SAFETY_GATE=BLOCKED; broker_orders=FORBIDDEN; watchdog 15分钟不变; 未部署 Phase2/3/4。
+
+交付文件 (本目录):
+1 ARCHITECTURE_PHASE5.md
+2 SINGLE_WRITER_DESIGN.md
+3 FAILURE_RECOVERY_MATRIX.md
+4 FOUR_VERSION_ISOLATION_AUDIT.md
+5 STORAGE_AND_DATABASE_RISK.md
+6 MIGRATION_RISK_ASSESSMENT.md
+7 PHASE5_TEST_PLAN.md
+8 PHASE5_EVIDENCE_MANIFEST.txt (本文件)
+
+现有系统实测证据:
+- boot_id 84ca5bc7-c88e-4074-90bc-de4abf62f5b2, uptime约50min (03:46 UTC)
+- 六进程: supervisor 1962(PPID1) collector 2000 V36 2001 V361 2002 V362 2003 V37A 2004, 03:12:20 UTC启动, RSS合计约79MB
+- systemd nvda-experiment.service enabled+active MainPID1962 NRestarts0; 四timer下次14:15/14:20/14:25/14:29 UTC Persistent=false
+- 四库各2498560字节 journal=delete integrity=ok; 资金20000/20000/20000/18000; positions/sim_orders/sim_fills/trades=0
+- second_records 20031/20041/20022/20021; minute_records 423/版; signal_events 39/39/40/39
+- 挂载: / overlay upperdir=/run tmpfs fsync=volatile; /home/hatch btrfs subvol=/home/hatch 150G/144G可用
+- latest.json: price141.83 market_ts1798135200 continuity=STALE_OR_MARKET_CLOSED (休市, fresh禁成交)
+- recovery.log: 多次 CELL_REPLACED+GAP data_not_backfilled
+
+源码证据行号:
+- supervisor.py:6-12,36,55,95-124,128-159,181-201,224-240
+- worker.py:6-23
+- engine.py:17-48,57-148
+- market_collector.py:21-66
+- readonly_api.py:5-14; latest_io.py:7-24; data_gap.py:8-29
+- restore_systemd.sh:4-6,21-42,62-65,81-131
+- daily_preopen.py:13,22,29,38-57
+- launch/nvda-experiment.service; launch/nvda-preopen-*.timer; launch/backup.py:3
+
+正式源码SHA256 (只读实测, 与Phase1审计一致):
+71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074 supervisor/supervisor.py
+bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 supervisor/worker.py
+8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6 supervisor/engine.py
+4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5 common_market_data/market_collector.py
+184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 launch/restore_systemd.sh
+c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de launch/daily_preopen.py
+b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec V36/config.json
+4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 V361/config.json
+77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 V362/config.json
+a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 V37A/config.json
+1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 launch/nvda-experiment.service
+
+最终回答:
+1 单写者能否满足四版本同时运行? PARTIAL PASS (设计可, writer未实现未测)
+2 能否避免跨Cell共享卷锁? PARTIAL PASS (单实例前提下不依赖; 跨Cell并发仍NOT VERIFIED)
+3 四套数据库能否继续独立? PASS (设计保留四独立DB, writer按版队列事务)
+4 VM替换后能否安全恢复? PARTIAL PASS (现有restore+watchdog实证恢复但有10-15min缺口; 盘中/旧实例NOT VERIFIED)
+5 目前正式环境是否适合迁移? FAIL/BLOCKED (未批准/未实现/首开盘未验证)
+6 迁移前置条件? 见MIGRATION_RISK_ASSESSMENT.md七项
+7 无法验证风险? 跨Cell锁/split-brain、真实盘中fresh与成交、guest开机自恢复、平台回收原因、writer IPC延迟、备份恢复时间
+
+判定汇总:
+- 架构设计 PARTIAL PASS
+- 单写者推荐方案2 PARTIAL PASS
+- 恢复矩阵 PARTIAL PASS
+- 四版本隔离 PASS (单Cell内)
+- 存储数据库 PARTIAL PASS; 跨Cell FAIL/BLOCKED
+- 迁移就绪 FAIL/BLOCKED
+- 测试计划 PARTIAL PASS (执行NOT RUN)
+- SAFETY_GATE BLOCKED PASS
+
+完成后停止, 等待ChatGPT第五轮独立审计。禁止部署。
