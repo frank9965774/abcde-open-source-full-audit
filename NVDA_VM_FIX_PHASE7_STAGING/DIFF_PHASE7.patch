@@ -1,0 +1,660 @@
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/common/common.py NVDA_VM_FIX_PHASE7_STAGING/staging/common/common.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/common/common.py	2026-12-28 03:53:16.737883117 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/common/common.py	2026-12-28 04:19:29.511950059 +0000
+@@ -44,3 +44,43 @@
+     root=Path(root)
+     for v in VERSIONS:
+         init_test_db(root/"test_dbs"/v/"db.sqlite",load_config(root,v))
++
++# Phase7 OS identity map. Numeric IDs need no passwd entry; launcher must be
++# privileged (root/systemd) and irreversibly drop before exec'ing worker/writer.
++WRITER_UID=61001; WRITER_GID=61001
++WORKER_UID={v:61011+i for i,v in enumerate(VERSIONS)}
++WORKER_GID={v:61011+i for i,v in enumerate(VERSIONS)}
++UID_TO_VERSION={uid:v for v,uid in WORKER_UID.items()}
++def payload_hash(msg):
++    business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
++    return hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
++def drop_privileges(uid,gid):
++    import os
++    if os.getuid()==uid and os.getgid()==gid: return
++    if os.getuid()!=0: raise PermissionError(f"cannot drop to uid={uid} from uid={os.getuid()}")
++    os.setgroups([]); os.setgid(gid); os.setuid(uid)
++    if os.getuid()!=uid or os.geteuid()!=uid or os.getgid()!=gid or os.getegid()!=gid:
++        raise PermissionError("privilege drop verification failed")
++def apply_staging_permissions(root):
++    """Root-only fixture setup: writer owns DBs/runtime, each worker owns only its outbox."""
++    import os
++    root=Path(root)
++    for p in [root,root/"config",root/"staging",root/"tests"]:
++        if p.exists(): os.chmod(p,0o755)
++    for p in root.rglob("*"):
++        if "test_dbs" in p.parts or "outbox" in p.parts or "runtime" in p.parts: continue
++        if p.is_dir(): os.chmod(p,0o755)
++        elif p.is_file(): os.chmod(p,0o644)
++    runtime=root/"runtime"; runtime.mkdir(parents=True,exist_ok=True)
++    os.chown(runtime,WRITER_UID,WRITER_GID); os.chmod(runtime,0o711)
++    for v in VERSIONS:
++        d=root/"test_dbs"/v; d.mkdir(parents=True,exist_ok=True)
++        os.chown(d,WRITER_UID,WRITER_GID); os.chmod(d,0o700)
++        db=d/"db.sqlite"
++        if db.exists(): os.chown(db,WRITER_UID,WRITER_GID); os.chmod(db,0o600)
++        od=root/"outbox"/v; od.mkdir(parents=True,exist_ok=True)
++        os.chown(od,WORKER_UID[v],WORKER_GID[v]); os.chmod(od,0o700)
++        for p in od.iterdir():
++            os.chown(p,WORKER_UID[v],WORKER_GID[v]); os.chmod(p,0o600)
++    os.chown(root/"test_dbs",WRITER_UID,WRITER_GID); os.chmod(root/"test_dbs",0o711)
++    if (root/"outbox").exists(): os.chmod(root/"outbox",0o711)
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/outbox.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/outbox.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/outbox.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/outbox.py	2026-12-28 04:19:36.559950359 +0000
+@@ -0,0 +1,85 @@
++"""Per-version durable pending-request ledger owned by that worker UID only."""
++import json, os, sqlite3, time
++from pathlib import Path
++import sys
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++from common import payload_hash
++
++SCHEMA="""
++CREATE TABLE IF NOT EXISTS pending_requests(
++ request_id TEXT PRIMARY KEY,event_sequence INTEGER NOT NULL,
++ idempotency_key TEXT NOT NULL UNIQUE,payload_hash TEXT NOT NULL,
++ request_json TEXT NOT NULL,status TEXT NOT NULL,result_json TEXT,
++ created_ts REAL NOT NULL,updated_ts REAL NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
++CREATE TABLE IF NOT EXISTS outbox_audit(
++ id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,request_id TEXT,
++ idempotency_key TEXT,action TEXT NOT NULL,detail TEXT);
++"""
++class DurableOutbox:
++    def __init__(self,path,version):
++        self.path=Path(path); self.version=version
++        self.path.parent.mkdir(parents=True,exist_ok=True)
++        self.db=sqlite3.connect(self.path,isolation_level=None)
++        self.db.row_factory=sqlite3.Row
++        self.db.execute("PRAGMA journal_mode=WAL")
++        self.db.execute("PRAGMA synchronous=FULL")
++        self.db.executescript(SCHEMA)
++        try: os.chmod(self.path,0o600)
++        except Exception: pass
++    def close(self): self.db.close()
++    def _audit(self,msg,action,detail=""):
++        self.db.execute("INSERT INTO outbox_audit(ts,request_id,idempotency_key,action,detail) VALUES(?,?,?,?,?)",
++                        (time.time(),msg.get("request_id"),msg.get("idempotency_key"),action,str(detail)[:500]))
++    def persist_before_send(self,msg):
++        if msg["version_id"]!=self.version: raise ValueError("outbox version mismatch")
++        h=payload_hash(msg); raw=json.dumps(msg,sort_keys=True)
++        self.db.execute("BEGIN IMMEDIATE")
++        try:
++            old=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
++            if old:
++                if old["request_json"]!=raw or old["payload_hash"]!=h:
++                    raise ValueError("same idempotency key with different original request")
++                self.db.execute("COMMIT"); return dict(old)
++            # No skipping an unconfirmed business event.
++            pending=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
++            if pending: raise RuntimeError(f"UNCONFIRMED_PENDING_BLOCKS_NEW seq={pending['event_sequence']} key={pending['idempotency_key']}")
++            self.db.execute("INSERT INTO pending_requests VALUES(?,?,?,?,?,'PENDING',NULL,?,?,0)",
++                            (msg["request_id"],msg["event_sequence"],msg["idempotency_key"],h,raw,time.time(),time.time()))
++            self._audit(msg,"PERSISTED_BEFORE_SEND",h)
++            self.db.execute("COMMIT")
++        except Exception:
++            try:self.db.execute("ROLLBACK")
++            except Exception:pass
++            raise
++        # fsync file + directory for crash durability beyond SQLite FULL.
++        fd=os.open(self.path,os.O_RDWR); os.fsync(fd); os.close(fd)
++        dfd=os.open(self.path.parent,os.O_RDONLY); os.fsync(dfd); os.close(dfd)
++        return self.get(msg["idempotency_key"])
++    def get(self,key):
++        r=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(key,)).fetchone()
++        return dict(r) if r else None
++    def unconfirmed(self):
++        r=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
++        return dict(r) if r else None
++    def mark_attempt(self,key):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET attempts=attempts+1,updated_ts=? WHERE idempotency_key=?",(time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"SEND_ATTEMPT",r["attempts"])
++        self.db.execute("COMMIT")
++    def mark_unknown(self,key,detail):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='UNKNOWN',updated_ts=? WHERE idempotency_key=? AND status!='ACKED'",(time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"UNKNOWN_PAUSED_MANUAL_REVIEW_IF_UNRESOLVED",detail)
++        self.db.execute("COMMIT")
++    def mark_acked(self,key,result):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='ACKED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                        (json.dumps(result,sort_keys=True),time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"ACKED_ORIGINAL_RESULT",result.get("status",""))
++        self.db.execute("COMMIT")
++    def mark_rejected(self,key,result):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='REJECTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                        (json.dumps(result,sort_keys=True),time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"REJECTED",result.get("code",""))
++        self.db.execute("COMMIT")
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker.py	2026-12-28 03:55:35.137571757 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py	2026-12-28 04:36:17.240891191 +0000
+@@ -1,11 +1,13 @@
+ """Four compute-only workers. No DB connection/open in this module.
+ Strategy parameters/logic preserved from formal engine.py; only write path changes to IPC."""
+-import json, os, socket, struct, sys, time, uuid
++import json, os, socket, struct, subprocess, sys, time, uuid
+ from datetime import datetime
+ from pathlib import Path
+ from zoneinfo import ZoneInfo
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+-from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config
++from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from outbox import DurableOutbox
+ ET=ZoneInfo("America/New_York")
+ def kdj(bars):
+     k=d=50.0; j=50.0
+@@ -30,20 +32,106 @@
+ def is_preclose(ts):
+     dt=datetime.fromtimestamp(ts,ET); return dt.weekday()<5 and (15,58)<=(dt.hour,dt.minute)<(16,0)
+ 
++def _socket_request(socket_path,msg,timeout=5):
++    data=json.dumps(msg).encode()
++    if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
++    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(timeout); s.connect(str(socket_path))
++    try:
++        s.sendall(struct.pack("!I",len(data))+data)
++        def exact(n):
++            buf=b""
++            while len(buf)<n:
++                c=s.recv(n-len(buf))
++                if not c: raise ConnectionError("writer closed / ACK lost")
++                buf+=c
++            return buf
++        hdr=exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(exact(n))
++    finally: s.close()
++
+ class WorkerClient:
+-    def __init__(self,socket_path,version,timeout=5):
++    """Launcher-side handle. Every IPC request executes in a forked child that
++    irreversibly drops to this version's UID/GID first (when launcher is root),
++    persists TICK to that worker-owned outbox before sending, and only then
++    connects to that version's socket. No DB fallback path exists."""
++    def __init__(self,root,version,timeout=5):
+         if version not in VERSIONS: raise ValueError(version)
+-        self.socket_path=str(socket_path); self.version=version; self.worker_id=f"worker-{version.lower()}"
+-        self.timeout=timeout; self.sock=None; self.sequence=None; self.faults=[]
++        self.root=Path(root); self.version=version; self.worker_id=f"worker-{version.lower()}"
++        self.socket_path=self.root/"runtime"/f"{version}.sock"
++        self.outbox_path=self.root/"outbox"/version/"outbox.sqlite"
++        self.timeout=timeout; self.sequence=None; self.snapshot=None; self.faults=[]; self.sock=None
++    def _as_worker(self,fn_name,arg=None):
++        if os.getuid()==WORKER_UID[self.version]:
++            return self._worker_op(fn_name,arg)
++        if os.getuid()!=0:
++            raise PermissionError(f"launcher uid={os.getuid()} cannot become worker uid={WORKER_UID[self.version]}")
++        # Spawn (not fork) a fresh interpreter that drops identity before touching
++        # outbox/socket. Safe from a multi-threaded launcher; production should
++        # use long-lived dropped worker processes instead of one-shot spawns.
++        helper=str(Path(__file__).resolve().parent/"worker_request.py")
++        req=json.dumps({"root":str(self.root),"version":self.version,"fn":fn_name,"arg":arg,"timeout":self.timeout})
++        try:
++            cp=subprocess.run([sys.executable,helper],input=req,capture_output=True,text=True,timeout=self.timeout+15)
++        except subprocess.TimeoutExpired as e:
++            raise ConnectionError(f"worker request helper timeout; pending retained if persisted: {e}")
++        if cp.returncode!=0 or not cp.stdout.strip():
++            raise ConnectionError(f"worker helper failed rc={cp.returncode} stderr={cp.stderr[-500:]}")
++        out=json.loads(cp.stdout.strip().splitlines()[-1])
++        if not out["ok"]:raise ConnectionError(out["error"])
++        return out["value"]
++    def _worker_op(self,fn_name,arg):
++        assert os.getuid()==WORKER_UID[self.version], f"worker uid mismatch {os.getuid()}"
++        if fn_name=="request":
++            msg=arg
++            if msg.get("message_type")=="TICK" and msg.get("version_id")!=self.version:
++                # Cannot persist another version in this worker outbox; endpoint must reject impersonation.
++                return _socket_request(self.socket_path,msg,self.timeout)
++            if msg.get("message_type")=="TICK":
++                box=DurableOutbox(self.outbox_path,self.version)
++                try:
++                    box.persist_before_send(msg); box.mark_attempt(msg["idempotency_key"])
++                    try: resp=_socket_request(self.socket_path,msg,self.timeout)
++                    except Exception as e:
++                        box.mark_unknown(msg["idempotency_key"],repr(e)); raise
++                    if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++                    else: box.mark_rejected(msg["idempotency_key"],resp)
++                    return resp
++                finally: box.close()
++            return _socket_request(self.socket_path,msg,self.timeout)
++        if fn_name=="recover":
++            box=DurableOutbox(self.outbox_path,self.version)
++            try:
++                pending=box.unconfirmed()
++                if not pending: return {"recovered":False}
++                msg=json.loads(pending["request_json"])  # exact original TICK, never QUERY_REQUEST
++                assert payload_hash(msg)==pending["payload_hash"]
++                box.mark_attempt(msg["idempotency_key"])
++                try: resp=_socket_request(self.socket_path,msg,self.timeout)
++                except Exception as e:
++                    box.mark_unknown(msg["idempotency_key"],repr(e)); raise
++                if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++                else: box.mark_rejected(msg["idempotency_key"],resp)
++                return {"recovered":True,"request":msg,"response":resp}
++            finally: box.close()
++        if fn_name=="pending":
++            box=DurableOutbox(self.outbox_path,self.version)
++            try: return box.unconfirmed()
++            finally: box.close()
++        raise ValueError(fn_name)
+     def connect(self):
+-        self.close(); s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(self.timeout); s.connect(self.socket_path); self.sock=s
+         snap=self.request_raw(self._msg("QUERY_STATE",{},seq=0))["snapshot"]
+-        self.sequence=snap["last_sequence"]+1; return snap
+-    def close(self):
+-        if self.sock:
+-            try:self.sock.close()
+-            except Exception:pass
+-        self.sock=None
++        self.snapshot=snap; self.sequence=snap["last_sequence"]+1
++        pending=self._as_worker("pending")
++        if pending:
++            # Must resolve exact original before any new business event.
++            rec=self.recover_pending()
++            if rec.get("recovered") and rec["response"].get("ok"):
++                self.snapshot=rec["response"]["result"]["snapshot"]; self.sequence=pending["event_sequence"]+1
++            elif rec.get("recovered"):
++                self.sequence=pending["event_sequence"]  # rejected: sequence not consumed by writer
++        return self.snapshot
++    def recover_pending(self):
++        return self._as_worker("recover")
++    def close(self): self.sock=None
+     def _msg(self,typ,payload,seq=None,key=None,now=None,market_ts=None):
+         now=now or time.time()
+         return {"protocol_version":PROTOCOL_VERSION,"request_id":str(uuid.uuid4()),"worker_id":self.worker_id,
+@@ -51,24 +139,15 @@
+                 "event_timestamp":now,"market_timestamp":market_ts if market_ts is not None else now,
+                 "payload":payload,"idempotency_key":key or f"{self.version}-{uuid.uuid4()}"}
+     def request_raw(self,msg):
+-        data=json.dumps(msg).encode()
+-        if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
+-        self.sock.sendall(struct.pack("!I",len(data))+data)
+-        hdr=self._exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(self._exact(n))
+-    def _exact(self,n):
+-        buf=b""
+-        while len(buf)<n:
+-            c=self.sock.recv(n-len(buf))
+-            if not c: raise ConnectionError("writer closed")
+-            buf+=c
+-        return buf
++        return self._as_worker("request",msg)
+     def send_tick(self,payload,now,market_ts,key=None):
+-        if self.sock is None: raise ConnectionError("IPC unavailable; worker pauses writes, no DB fallback")
++        if self.sequence is None: raise ConnectionError("not connected; worker pauses writes, no DB fallback")
+         msg=self._msg("TICK",payload,now=now,market_ts=market_ts,key=key)
+         try: resp=self.request_raw(msg)
+         except Exception as e:
+-            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"]}); self.close(); raise
+-        if resp.get("ok"): self.sequence+=1
++            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"],"request":msg}); raise
++        if resp.get("ok"):
++            self.sequence+=1; self.snapshot=resp["result"].get("snapshot",self.snapshot)
+         return resp
+ 
+ class StrategyWorker:
+@@ -107,7 +186,7 @@
+             if exit_reason and fresh:
+                 action={"type":"SELL","reason":exit_reason}; signal="SELL"; reason=exit_reason; wait=True
+                 ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+-                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip)},{"event_type":ev,"reason":exit_reason}]
++                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason,"fill_ref":False,"order_ref":True},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip),"fill_ref":True,"order_ref":True},{"event_type":ev,"reason":exit_reason,"fill_ref":True,"order_ref":True}]
+                 if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                     st=dict(st); st["cooldown_until"]=now+self.cfg["cooldown_min_after_stop"]*60
+                 pos=None
+@@ -116,7 +195,7 @@
+                 signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+             else:
+                 action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"}; signal="BUY"; reason="NEW_GOLDEN_CROSS"
+-                events += [{"event_type":"BUY_SIGNAL","reason":reason},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip)}]
++                events += [{"event_type":"BUY_SIGNAL","reason":reason,"fill_ref":False,"order_ref":True},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip),"fill_ref":True,"order_ref":True}]
+         elif golden and not signal:
+             signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
+         updates={"prev_kd":[k,d],"wait_reset":wait,"prev_fresh":fresh,"prev_data_gap":not gap_ok}
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_process.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_process.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_process.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_process.py	2026-12-28 04:20:08.246951708 +0000
+@@ -0,0 +1,66 @@
++"""Long-lived Phase7 worker process. Launcher drops to version UID/GID before exec
++(or this process drops itself if started privileged). Modes are test/staging only."""
++import json, os, socket, sqlite3, struct, sys, time, uuid
++from pathlib import Path
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from common import VERSIONS,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
++from outbox import DurableOutbox
++from worker import _socket_request
++
++def buy_payload(now):
++    return {"price":100.0,"k":60,"d":50,"j":80,"prev_k":49,"prev_d":50,"golden":True,"death":False,
++      "fresh":True,"data_gap":False,"continuity":"OK","received_ts":now,
++      "bar":{"ts":int(now),"o":100,"h":101,"l":99,"c":100,"v":1000},"signal":"BUY","reason":"NEW_GOLDEN_CROSS",
++      "events":[{"event_type":"BUY_SIGNAL","reason":"NEW_GOLDEN_CROSS"},{"event_type":"BUY_SIM_FILL","reason":"NEW_GOLDEN_CROSS","price":100.05}],
++      "state_updates":{"prev_kd":[60,50],"wait_reset":False,"prev_fresh":True,"prev_data_gap":False},
++      "action":{"type":"BUY","reason":"NEW_GOLDEN_CROSS"},"position_mark":None}
++
++def main():
++    root=Path(sys.argv[1]); version=sys.argv[2]; mode=sys.argv[3]
++    if os.getuid()==0: drop_privileges(WORKER_UID[version],WORKER_GID[version])
++    assert os.getuid()==WORKER_UID[version] and os.getgid()==WORKER_GID[version]
++    print(f"WORKER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} version={version} mode={mode}",flush=True)
++    sock=root/"runtime"/f"{version}.sock"; box=DurableOutbox(root/"outbox"/version/"outbox.sqlite",version)
++    if mode=="send_buy_wait_ack":
++        key=sys.argv[4]; now=float(sys.argv[5])
++        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{version.lower()}",
++             "version_id":version,"message_type":"TICK","event_sequence":0,"event_timestamp":now,
++             "market_timestamp":now,"payload":buy_payload(now),"idempotency_key":key}
++        box.persist_before_send(msg); box.mark_attempt(key)
++        print("PERSISTED_AND_SENDING "+json.dumps({"request_id":msg["request_id"],"idempotency_key":key,"payload_hash":payload_hash(msg)}),flush=True)
++        resp=_socket_request(sock,msg,timeout=60)
++        box.mark_acked(key,resp); print("ACK "+json.dumps(resp),flush=True)
++    elif mode=="recover":
++        pending=box.unconfirmed()
++        if not pending:
++            print("NO_PENDING",flush=True); return
++        msg=json.loads(pending["request_json"])
++        print("RECOVERING_EXACT_TICK "+json.dumps({"request_id":msg["request_id"],"idempotency_key":msg["idempotency_key"],"payload_hash":pending["payload_hash"],"attempts":pending["attempts"]}),flush=True)
++        box.mark_attempt(msg["idempotency_key"])
++        resp=_socket_request(sock,msg,timeout=10)
++        if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++        else: box.mark_rejected(msg["idempotency_key"],resp)
++        print("RECOVERED "+json.dumps(resp),flush=True)
++    elif mode=="attack":
++        results={}
++        for v in VERSIONS:
++            db=root/"test_dbs"/v/"db.sqlite"
++            for label,fn in [
++                ("append",lambda db=db: open(db,"ab").write(b"x")),
++                ("sqlite_write",lambda db=db: sqlite3.connect(db).execute("INSERT INTO state VALUES('attack','1')")),
++                ("socket_connect",lambda v=v: socket.socket(socket.AF_UNIX,socket.SOCK_STREAM).connect(str(root/"runtime"/f"{v}.sock"))),
++            ]:
++                try: fn(); results[f"{v}:{label}"]="ALLOWED"
++                except Exception as e: results[f"{v}:{label}"]=f"DENIED:{type(e).__name__}:{e}"
++        # Impersonation through own socket claiming another version.
++        other=[v for v in VERSIONS if v!=version][0]; now=time.time()
++        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{other.lower()}",
++             "version_id":other,"message_type":"PING","event_sequence":0,"event_timestamp":now,
++             "market_timestamp":now,"payload":{},"idempotency_key":f"impersonate-{version}-{other}"}
++        try: results["impersonate_other_version"]= _socket_request(sock,msg,timeout=5)
++        except Exception as e: results["impersonate_other_version"]=f"DENIED:{e}"
++        print("ATTACK_RESULTS "+json.dumps(results),flush=True)
++    else: raise ValueError(mode)
++    box.close()
++if __name__=="__main__": main()
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_request.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_request.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_request.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_request.py	2026-12-28 04:27:59.583971770 +0000
+@@ -0,0 +1,18 @@
++"""One-shot dropped-identity worker request executor (no fork from threaded launcher).
++Reads JSON {root,version,fn,arg} on stdin, drops to version UID/GID, executes, prints JSON."""
++import json,os,sys
++from pathlib import Path
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from common import WORKER_UID,WORKER_GID,drop_privileges
++from worker import WorkerClient
++def main():
++    req=json.load(sys.stdin);version=req["version"]
++    if os.getuid()==0:drop_privileges(WORKER_UID[version],WORKER_GID[version])
++    client=WorkerClient(req["root"],version,timeout=req.get("timeout",5))
++    try:
++        value=client._worker_op(req["fn"],req.get("arg"))
++        print(json.dumps({"ok":True,"value":value}))
++    except BaseException as e:
++        print(json.dumps({"ok":False,"error":repr(e)}))
++if __name__=="__main__":main()
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/writer/writer.py NVDA_VM_FIX_PHASE7_STAGING/staging/writer/writer.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/writer/writer.py	2026-12-28 03:54:51.093701643 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/writer/writer.py	2026-12-28 04:21:26.831709468 +0000
+@@ -3,7 +3,7 @@
+ import fcntl, hashlib, json, os, socket, sqlite3, struct, sys, threading, time
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+-from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file
++from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,UID_TO_VERSION,payload_hash,drop_privileges
+ 
+ class Reject(Exception):
+     def __init__(self,code,detail=""): super().__init__(detail or code); self.code=code; self.detail=detail
+@@ -74,11 +74,13 @@
+         return {"version_id":v,"cash":acct["cash"],"initial":acct["initial"],"realized":acct["realized"],
+                 "position":dict(pos) if pos else None,"state":st,
+                 "last_sequence":st.get("last_sequence",-1)}
+-    def process(self,msg):
++    def process(self,msg,peer_uid=None):
+         with self.lock:
+             try:
+                 self.validate(msg)
+                 v=msg["version_id"]; c=self.conns[v]
++                if peer_uid is not None and peer_uid!=WORKER_UID[v]:
++                    raise Reject("PEER_UID_VERSION_BINDING",f"peer_uid={peer_uid} expected={WORKER_UID[v]} version={v}")
+                 if msg["message_type"]=="PING": return {"ok":True,"status":"PONG","version_id":v}
+                 if msg["message_type"]=="QUERY_STATE": return {"ok":True,"status":"STATE","snapshot":self.state_snapshot(v)}
+                 if msg["message_type"]=="QUERY_REQUEST":
+@@ -93,14 +95,14 @@
+     def _tick(self,msg):
+         v=msg["version_id"]; c=self.conns[v]; cfg=self.configs[v]; p=msg["payload"]
+         business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
+-        payload_hash=hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
++        payload_hash_value=payload_hash(msg)
+         # Cross-version idempotency-key reuse check (single writer serializes).
+         for ov,oc in self.conns.items():
+             if ov!=v and oc.execute("SELECT 1 FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone():
+                 raise Reject("IDEMPOTENCY_KEY_CROSS_VERSION",ov)
+         existing=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
+         if existing:
+-            if existing["payload_hash"]!=payload_hash: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
++            if existing["payload_hash"]!=payload_hash_value: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
+             if existing["status"]=="COMMITTED":
+                 return {"ok":True,"status":"COMMITTED","duplicate":True,"result":json.loads(existing["result_json"])}
+             if existing["status"] in ("CLAIMED","RECOVERABLE"):
+@@ -111,7 +113,7 @@
+             c.execute("BEGIN IMMEDIATE")
+             try:
+                 c.execute("INSERT INTO writer_requests VALUES(?,?,?,?,?,'CLAIMED',?,NULL,?,?)",
+-                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash,time.time(),time.time()))
++                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash_value,time.time(),time.time()))
+                 self.audit(c,v,msg,"CLAIMED","")
+                 c.execute("COMMIT")
+             except Exception:
+@@ -167,27 +169,30 @@
+         cash,realized=acct["cash"],acct["realized"]
+         pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+         signal=p.get("signal","") or ""; reason=p.get("reason","") or ""; fill_price=None
+-        oid="SIM-"+hashlib.sha256(msg["idempotency_key"].encode()).hexdigest()[:24]
++        oid=None
+         if action and action["type"]=="BUY":
+             if pos: raise Reject("POSITION_ALREADY_OPEN")
++            oid=f"{v}-BUY-{int(mts)}-{int(p['k']*1000)}"
+             slip=cfg["slippage_assumption_pct"]; fill_price=price*(1+slip); fee=cfg["fee_buy_usd"]
+             qty=int((min(cfg["budget_usd"],cash)-fee)//fill_price)
+             if qty<=0: raise Reject("INSUFFICIENT_CASH")
+             c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY",action.get("reason","NEW_GOLDEN_CROSS"),price))
+-            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"STAGING local sim; adverse slippage assumption"))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+             c.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",
+                       (now,fill_price,qty,p["j"] if p["j"]>=90 else None,fee))
+             cash-=fill_price*qty+fee; c.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+             signal,reason="BUY",action.get("reason","NEW_GOLDEN_CROSS")
+         elif action and action["type"]=="SELL":
+             if not pos: raise Reject("NO_OPEN_POSITION")
++            oid=f"{v}-SELL-{int(pos['entry_ts'])}"
+             slip=cfg["slippage_assumption_pct"]; fill_price=price*(1-slip)
+             fee_sell=cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else cfg["fee_buy_usd"]
+             pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
+             held=(now-pos["entry_ts"])/60; mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+             c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",action.get("reason",""),price))
+-            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"STAGING local sim; adverse slippage assumption"))
+-            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=? WHERE id=?",(mfe,mae,pos["id"]))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
++            mark=p.get("position_mark") if isinstance(p.get("position_mark"),dict) else {}
++            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,mark.get("jpeak",pos["jpeak"]),pos["id"]))
+             c.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],action.get("reason",""),pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
+             cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
+@@ -202,7 +207,7 @@
+         for ev in p["events"]:
+             if not isinstance(ev,dict) or "event_type" not in ev: raise Reject("BAD_EVENT")
+             c.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+-                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action else None,(oid+"-F") if action else None))
++                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action and ev.get("order_ref") else None,(oid+"-F") if action and ev.get("fill_ref") else None))
+         if not isinstance(p["state_updates"],dict): raise Reject("BAD_STATE_UPDATES")
+         for k,val in p["state_updates"].items():
+             if k in ("last_sequence",): continue
+@@ -212,21 +217,24 @@
+         equity=cash+((price*pos["qty"]) if pos else 0)
+         bar=p["bar"] if isinstance(p["bar"],dict) else {}
+         minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600))
+-        c.execute("""INSERT INTO minute_records(minute,ts,o,h,l,c,v,k,d,j,prev_k,prev_d,golden,death,signal,signal_price,reason,fill_price,pos_qty,pos_cost,realized,unrealized,cash,equity,ret_pct,market_ts,source,continuity,received_ts,data_quality)
+-                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+-                     ON CONFLICT(minute) DO UPDATE SET ts=excluded.ts,c=excluded.c,k=excluded.k,d=excluded.d,j=excluded.j,
+-                     signal=CASE WHEN minute_records.signal<>'' THEN minute_records.signal ELSE excluded.signal END,
+-                     fill_price=CASE WHEN minute_records.signal<>'' THEN minute_records.fill_price ELSE excluded.fill_price END,
+-                     pos_qty=excluded.pos_qty,cash=excluded.cash,equity=excluded.equity,market_ts=excluded.market_ts,continuity=excluded.continuity
+-                     WHERE excluded.ts>minute_records.ts""",
+-                  (minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"]))
++        cols=[r[1] for r in c.execute("PRAGMA table_info(minute_records)")]
++        vals=(minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"])
++        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
++        preserve={"golden","death","signal","signal_price","reason","fill_price"}
++        updates=",".join((f"{col}=CASE WHEN minute_records.signal IS NOT NULL AND minute_records.signal<>'' THEN minute_records.{col} ELSE excluded.{col} END" if col in preserve else f"{col}=excluded.{col}") for col in cols[1:len(vals)])
++        c.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
++        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
++            c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+         c.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (now,mts,price,p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,reason,int(fresh_calc),int(bool(p["data_gap"])),pos["qty"] if pos else 0,cash,equity,p["continuity"]))
+         last_eq=c.execute("SELECT v FROM state WHERE k='last_equity_minute'").fetchone()
+         if not last_eq or json.loads(last_eq[0])!=minute:
+             c.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal))
+             c.execute("INSERT OR REPLACE INTO state VALUES('last_equity_minute',?)",(json.dumps(minute),))
+-        return {"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
++        acct2=c.execute("SELECT * FROM account WHERE id=1").fetchone(); pos2=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        st2={r["k"]:json.loads(r["v"]) for r in c.execute("SELECT k,v FROM state")}
++        snapshot={"version_id":v,"cash":acct2["cash"],"initial":acct2["initial"],"realized":acct2["realized"],"position":dict(pos2) if pos2 else None,"state":st2,"last_sequence":st2.get("last_sequence",-1)}
++        return {"snapshot":snapshot,"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
+     def backup(self,version,dest_dir):
+         if version not in VERSIONS: raise Reject("UNKNOWN_VERSION")
+         dest_dir=Path(dest_dir); dest_dir.mkdir(parents=True,exist_ok=True)
+@@ -242,34 +250,47 @@
+         return {"version_id":version,"backup":str(dest),"sha256":sha256_file(dest),"integrity":integ,"account":acct,"ts":time.time()}
+ 
+ class WriterServer:
+-    def __init__(self,root,socket_path,crash_hook=None):
+-        self.root=Path(root); self.socket_path=Path(socket_path); self.crash_hook=crash_hook
+-        self.socket_path.parent.mkdir(parents=True,exist_ok=True)
+-        os.chmod(self.socket_path.parent,0o700)
+-        self.lock_path=self.socket_path.parent/"writer.lock"
++    """Per-version UDS endpoints. Socket file group=that worker gid, mode 0660;
++    SO_PEERCRED uid must exactly equal that version's worker uid. No TCP."""
++    def __init__(self,root,runtime_dir,crash_hook=None,drop_ack=False):
++        self.root=Path(root); self.runtime=Path(runtime_dir); self.crash_hook=crash_hook; self.drop_ack=drop_ack
++        self.runtime.mkdir(parents=True,exist_ok=True)
++        # runtime dir traverse-only for workers; writer owns it when dropped.
++        try: os.chmod(self.runtime,0o711)
++        except Exception: pass
++        self.lock_path=self.runtime/"writer.lock"
+         self._lock_fd=os.open(self.lock_path,os.O_CREAT|os.O_RDWR,0o600)
+         try: fcntl.flock(self._lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+         except BlockingIOError: raise Reject("WRITER_ALREADY_RUNNING")
+-        # Stale socket file alone never proves identity: flock above is authority.
+-        if self.socket_path.exists(): self.socket_path.unlink()
+         self.core=WriterCore(self.root,crash_hook=crash_hook)
+-        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+-        self.sock.bind(str(self.socket_path)); os.chmod(self.socket_path,0o600); self.sock.listen(128)
+-        self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.thread=None
++        self.socks={}; self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.threads=[]
++        for v in VERSIONS:
++            sp=self.runtime/f"{v}.sock"
++            if sp.exists(): sp.unlink()  # flock above, not socket presence, is identity authority
++            sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); sock.bind(str(sp))
++            try: os.chown(sp,os.getuid(),WORKER_GID[v])
++            except Exception: pass
++            os.chmod(sp,0o660); sock.listen(128); self.socks[v]=sock
++        # Back-compat path name for tests/tools: not a socket, points to runtime dir listing.
++        self.socket_path=self.runtime
+     def serve_forever(self):
++        for v,sock in self.socks.items():
++            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
++        for t in self.threads: t.join()
++    def _accept_loop(self,v,sock):
+         while not self.stop_flag:
+-            try: conn,_=self.sock.accept()
++            try: conn,_=sock.accept()
+             except OSError: break
+             if not self.sem.acquire(blocking=False):
+                 conn.close(); continue
+-            threading.Thread(target=self._handle,args=(conn,),daemon=True).start()
++            threading.Thread(target=self._handle,args=(v,conn),daemon=True).start()
+     def start(self):
+-        self.thread=threading.Thread(target=self.serve_forever,daemon=True); self.thread.start()
+-    def _handle(self,conn):
++        for v,sock in self.socks.items():
++            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
++    def _handle(self,endpoint_version,conn):
+         try:
+             cred=conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("iII"))
+-            _pid,uid,_gid=struct.unpack("iII",cred)
+-            if uid!=os.getuid(): return
++            _pid,uid,gid=struct.unpack("iII",cred)
+             while True:
+                 hdr=self._recv_exact(conn,4)
+                 if not hdr: return
+@@ -281,7 +302,14 @@
+                 try: msg=json.loads(data)
+                 except Exception:
+                     self._send(conn,{"ok":False,"status":"REJECTED","code":"BAD_JSON"}); continue
+-                resp=self.core.process(msg)
++                # Endpoint binding plus peer uid binding; claimed fields alone prove nothing.
++                if isinstance(msg,dict) and msg.get("version_id")!=endpoint_version:
++                    resp={"ok":False,"status":"REJECTED","code":"ENDPOINT_VERSION_BINDING","detail":f"endpoint={endpoint_version} claimed={msg.get('version_id')} peer_uid={uid} peer_gid={gid}"}
++                else:
++                    resp=self.core.process(msg,peer_uid=uid)
++                if self.drop_ack and isinstance(msg,dict) and msg.get("message_type")=="TICK" and resp.get("ok"):
++                    # Committed in DB, ACK deliberately withheld (fault injection).
++                    time.sleep(30); return
+                 self._send(conn,resp)
+         except Exception:
+             return
+@@ -302,20 +330,28 @@
+         data=json.dumps(obj).encode(); conn.sendall(struct.pack("!I",len(data))+data)
+     def close(self):
+         self.stop_flag=True
+-        try:self.sock.close()
+-        except Exception:pass
++        for sock in self.socks.values():
++            try:sock.close()
++            except Exception:pass
+         self.core.close()
+-        try:self.socket_path.unlink()
+-        except FileNotFoundError:pass
++        for v in VERSIONS:
++            try:(self.runtime/f"{v}.sock").unlink()
++            except FileNotFoundError:pass
+         try:fcntl.flock(self._lock_fd,fcntl.LOCK_UN); os.close(self._lock_fd)
+         except Exception:pass
+ 
+ if __name__=="__main__":
+-    root=Path(sys.argv[1]); sock=Path(sys.argv[2])
+-    crash_at=os.environ.get("PHASE6_CRASH_AT","")
++    root=Path(sys.argv[1]); runtime=Path(sys.argv[2])
++    # Irreversible drop when launched privileged; no-op if already writer uid.
++    if os.getuid()==0:
++        # Writer keeps worker gids only as supplementary groups so it can chgrp
++        # each socket to that worker's gid; primary gid/uid are writer-only.
++        os.setgroups([WORKER_GID[v] for v in VERSIONS]); os.setgid(WRITER_GID); os.setuid(WRITER_UID)
++    crash_at=os.environ.get("PHASE7_CRASH_AT",os.environ.get("PHASE6_CRASH_AT",""))
++    drop_ack=os.environ.get("PHASE7_DROP_ACK","")=="1"
+     def hook(point,msg):
+         if crash_at and point==crash_at:
+             os.kill(os.getpid(),9)
+-    server=WriterServer(root,sock,crash_hook=hook if crash_at else None)
+-    print(f"WRITER_READY pid={os.getpid()} socket={sock}",flush=True)
++    server=WriterServer(root,runtime,crash_hook=hook if crash_at else None,drop_ack=drop_ack)
++    print(f"WRITER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} runtime={runtime}",flush=True)
+     server.serve_forever()
