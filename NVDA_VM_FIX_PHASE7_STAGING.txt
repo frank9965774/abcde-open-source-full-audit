@@ -1,0 +1,2518 @@
+NVDA PHASE7 STAGING INTEGRATED DELIVERY
+SAFETY_GATE=BLOCKED; NOT DEPLOYED; NOT MIGRATED
+
+
+===== DIFF_PHASE7.patch =====
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/common/common.py NVDA_VM_FIX_PHASE7_STAGING/staging/common/common.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/common/common.py	2026-12-28 03:53:16.737883117 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/common/common.py	2026-12-28 04:19:29.511950059 +0000
+@@ -44,3 +44,43 @@
+     root=Path(root)
+     for v in VERSIONS:
+         init_test_db(root/"test_dbs"/v/"db.sqlite",load_config(root,v))
++
++# Phase7 OS identity map. Numeric IDs need no passwd entry; launcher must be
++# privileged (root/systemd) and irreversibly drop before exec'ing worker/writer.
++WRITER_UID=61001; WRITER_GID=61001
++WORKER_UID={v:61011+i for i,v in enumerate(VERSIONS)}
++WORKER_GID={v:61011+i for i,v in enumerate(VERSIONS)}
++UID_TO_VERSION={uid:v for v,uid in WORKER_UID.items()}
++def payload_hash(msg):
++    business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
++    return hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
++def drop_privileges(uid,gid):
++    import os
++    if os.getuid()==uid and os.getgid()==gid: return
++    if os.getuid()!=0: raise PermissionError(f"cannot drop to uid={uid} from uid={os.getuid()}")
++    os.setgroups([]); os.setgid(gid); os.setuid(uid)
++    if os.getuid()!=uid or os.geteuid()!=uid or os.getgid()!=gid or os.getegid()!=gid:
++        raise PermissionError("privilege drop verification failed")
++def apply_staging_permissions(root):
++    """Root-only fixture setup: writer owns DBs/runtime, each worker owns only its outbox."""
++    import os
++    root=Path(root)
++    for p in [root,root/"config",root/"staging",root/"tests"]:
++        if p.exists(): os.chmod(p,0o755)
++    for p in root.rglob("*"):
++        if "test_dbs" in p.parts or "outbox" in p.parts or "runtime" in p.parts: continue
++        if p.is_dir(): os.chmod(p,0o755)
++        elif p.is_file(): os.chmod(p,0o644)
++    runtime=root/"runtime"; runtime.mkdir(parents=True,exist_ok=True)
++    os.chown(runtime,WRITER_UID,WRITER_GID); os.chmod(runtime,0o711)
++    for v in VERSIONS:
++        d=root/"test_dbs"/v; d.mkdir(parents=True,exist_ok=True)
++        os.chown(d,WRITER_UID,WRITER_GID); os.chmod(d,0o700)
++        db=d/"db.sqlite"
++        if db.exists(): os.chown(db,WRITER_UID,WRITER_GID); os.chmod(db,0o600)
++        od=root/"outbox"/v; od.mkdir(parents=True,exist_ok=True)
++        os.chown(od,WORKER_UID[v],WORKER_GID[v]); os.chmod(od,0o700)
++        for p in od.iterdir():
++            os.chown(p,WORKER_UID[v],WORKER_GID[v]); os.chmod(p,0o600)
++    os.chown(root/"test_dbs",WRITER_UID,WRITER_GID); os.chmod(root/"test_dbs",0o711)
++    if (root/"outbox").exists(): os.chmod(root/"outbox",0o711)
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/outbox.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/outbox.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/outbox.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/outbox.py	2026-12-28 04:19:36.559950359 +0000
+@@ -0,0 +1,85 @@
++"""Per-version durable pending-request ledger owned by that worker UID only."""
++import json, os, sqlite3, time
++from pathlib import Path
++import sys
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++from common import payload_hash
++
++SCHEMA="""
++CREATE TABLE IF NOT EXISTS pending_requests(
++ request_id TEXT PRIMARY KEY,event_sequence INTEGER NOT NULL,
++ idempotency_key TEXT NOT NULL UNIQUE,payload_hash TEXT NOT NULL,
++ request_json TEXT NOT NULL,status TEXT NOT NULL,result_json TEXT,
++ created_ts REAL NOT NULL,updated_ts REAL NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
++CREATE TABLE IF NOT EXISTS outbox_audit(
++ id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,request_id TEXT,
++ idempotency_key TEXT,action TEXT NOT NULL,detail TEXT);
++"""
++class DurableOutbox:
++    def __init__(self,path,version):
++        self.path=Path(path); self.version=version
++        self.path.parent.mkdir(parents=True,exist_ok=True)
++        self.db=sqlite3.connect(self.path,isolation_level=None)
++        self.db.row_factory=sqlite3.Row
++        self.db.execute("PRAGMA journal_mode=WAL")
++        self.db.execute("PRAGMA synchronous=FULL")
++        self.db.executescript(SCHEMA)
++        try: os.chmod(self.path,0o600)
++        except Exception: pass
++    def close(self): self.db.close()
++    def _audit(self,msg,action,detail=""):
++        self.db.execute("INSERT INTO outbox_audit(ts,request_id,idempotency_key,action,detail) VALUES(?,?,?,?,?)",
++                        (time.time(),msg.get("request_id"),msg.get("idempotency_key"),action,str(detail)[:500]))
++    def persist_before_send(self,msg):
++        if msg["version_id"]!=self.version: raise ValueError("outbox version mismatch")
++        h=payload_hash(msg); raw=json.dumps(msg,sort_keys=True)
++        self.db.execute("BEGIN IMMEDIATE")
++        try:
++            old=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
++            if old:
++                if old["request_json"]!=raw or old["payload_hash"]!=h:
++                    raise ValueError("same idempotency key with different original request")
++                self.db.execute("COMMIT"); return dict(old)
++            # No skipping an unconfirmed business event.
++            pending=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
++            if pending: raise RuntimeError(f"UNCONFIRMED_PENDING_BLOCKS_NEW seq={pending['event_sequence']} key={pending['idempotency_key']}")
++            self.db.execute("INSERT INTO pending_requests VALUES(?,?,?,?,?,'PENDING',NULL,?,?,0)",
++                            (msg["request_id"],msg["event_sequence"],msg["idempotency_key"],h,raw,time.time(),time.time()))
++            self._audit(msg,"PERSISTED_BEFORE_SEND",h)
++            self.db.execute("COMMIT")
++        except Exception:
++            try:self.db.execute("ROLLBACK")
++            except Exception:pass
++            raise
++        # fsync file + directory for crash durability beyond SQLite FULL.
++        fd=os.open(self.path,os.O_RDWR); os.fsync(fd); os.close(fd)
++        dfd=os.open(self.path.parent,os.O_RDONLY); os.fsync(dfd); os.close(dfd)
++        return self.get(msg["idempotency_key"])
++    def get(self,key):
++        r=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(key,)).fetchone()
++        return dict(r) if r else None
++    def unconfirmed(self):
++        r=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
++        return dict(r) if r else None
++    def mark_attempt(self,key):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET attempts=attempts+1,updated_ts=? WHERE idempotency_key=?",(time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"SEND_ATTEMPT",r["attempts"])
++        self.db.execute("COMMIT")
++    def mark_unknown(self,key,detail):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='UNKNOWN',updated_ts=? WHERE idempotency_key=? AND status!='ACKED'",(time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"UNKNOWN_PAUSED_MANUAL_REVIEW_IF_UNRESOLVED",detail)
++        self.db.execute("COMMIT")
++    def mark_acked(self,key,result):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='ACKED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                        (json.dumps(result,sort_keys=True),time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"ACKED_ORIGINAL_RESULT",result.get("status",""))
++        self.db.execute("COMMIT")
++    def mark_rejected(self,key,result):
++        self.db.execute("BEGIN IMMEDIATE")
++        self.db.execute("UPDATE pending_requests SET status='REJECTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
++                        (json.dumps(result,sort_keys=True),time.time(),key))
++        r=self.get(key); self._audit(json.loads(r["request_json"]),"REJECTED",result.get("code",""))
++        self.db.execute("COMMIT")
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker.py	2026-12-28 03:55:35.137571757 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py	2026-12-28 04:36:17.240891191 +0000
+@@ -1,11 +1,13 @@
+ """Four compute-only workers. No DB connection/open in this module.
+ Strategy parameters/logic preserved from formal engine.py; only write path changes to IPC."""
+-import json, os, socket, struct, sys, time, uuid
++import json, os, socket, struct, subprocess, sys, time, uuid
+ from datetime import datetime
+ from pathlib import Path
+ from zoneinfo import ZoneInfo
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+-from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config
++from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from outbox import DurableOutbox
+ ET=ZoneInfo("America/New_York")
+ def kdj(bars):
+     k=d=50.0; j=50.0
+@@ -30,20 +32,106 @@
+ def is_preclose(ts):
+     dt=datetime.fromtimestamp(ts,ET); return dt.weekday()<5 and (15,58)<=(dt.hour,dt.minute)<(16,0)
+ 
++def _socket_request(socket_path,msg,timeout=5):
++    data=json.dumps(msg).encode()
++    if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
++    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(timeout); s.connect(str(socket_path))
++    try:
++        s.sendall(struct.pack("!I",len(data))+data)
++        def exact(n):
++            buf=b""
++            while len(buf)<n:
++                c=s.recv(n-len(buf))
++                if not c: raise ConnectionError("writer closed / ACK lost")
++                buf+=c
++            return buf
++        hdr=exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(exact(n))
++    finally: s.close()
++
+ class WorkerClient:
+-    def __init__(self,socket_path,version,timeout=5):
++    """Launcher-side handle. Every IPC request executes in a forked child that
++    irreversibly drops to this version's UID/GID first (when launcher is root),
++    persists TICK to that worker-owned outbox before sending, and only then
++    connects to that version's socket. No DB fallback path exists."""
++    def __init__(self,root,version,timeout=5):
+         if version not in VERSIONS: raise ValueError(version)
+-        self.socket_path=str(socket_path); self.version=version; self.worker_id=f"worker-{version.lower()}"
+-        self.timeout=timeout; self.sock=None; self.sequence=None; self.faults=[]
++        self.root=Path(root); self.version=version; self.worker_id=f"worker-{version.lower()}"
++        self.socket_path=self.root/"runtime"/f"{version}.sock"
++        self.outbox_path=self.root/"outbox"/version/"outbox.sqlite"
++        self.timeout=timeout; self.sequence=None; self.snapshot=None; self.faults=[]; self.sock=None
++    def _as_worker(self,fn_name,arg=None):
++        if os.getuid()==WORKER_UID[self.version]:
++            return self._worker_op(fn_name,arg)
++        if os.getuid()!=0:
++            raise PermissionError(f"launcher uid={os.getuid()} cannot become worker uid={WORKER_UID[self.version]}")
++        # Spawn (not fork) a fresh interpreter that drops identity before touching
++        # outbox/socket. Safe from a multi-threaded launcher; production should
++        # use long-lived dropped worker processes instead of one-shot spawns.
++        helper=str(Path(__file__).resolve().parent/"worker_request.py")
++        req=json.dumps({"root":str(self.root),"version":self.version,"fn":fn_name,"arg":arg,"timeout":self.timeout})
++        try:
++            cp=subprocess.run([sys.executable,helper],input=req,capture_output=True,text=True,timeout=self.timeout+15)
++        except subprocess.TimeoutExpired as e:
++            raise ConnectionError(f"worker request helper timeout; pending retained if persisted: {e}")
++        if cp.returncode!=0 or not cp.stdout.strip():
++            raise ConnectionError(f"worker helper failed rc={cp.returncode} stderr={cp.stderr[-500:]}")
++        out=json.loads(cp.stdout.strip().splitlines()[-1])
++        if not out["ok"]:raise ConnectionError(out["error"])
++        return out["value"]
++    def _worker_op(self,fn_name,arg):
++        assert os.getuid()==WORKER_UID[self.version], f"worker uid mismatch {os.getuid()}"
++        if fn_name=="request":
++            msg=arg
++            if msg.get("message_type")=="TICK" and msg.get("version_id")!=self.version:
++                # Cannot persist another version in this worker outbox; endpoint must reject impersonation.
++                return _socket_request(self.socket_path,msg,self.timeout)
++            if msg.get("message_type")=="TICK":
++                box=DurableOutbox(self.outbox_path,self.version)
++                try:
++                    box.persist_before_send(msg); box.mark_attempt(msg["idempotency_key"])
++                    try: resp=_socket_request(self.socket_path,msg,self.timeout)
++                    except Exception as e:
++                        box.mark_unknown(msg["idempotency_key"],repr(e)); raise
++                    if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++                    else: box.mark_rejected(msg["idempotency_key"],resp)
++                    return resp
++                finally: box.close()
++            return _socket_request(self.socket_path,msg,self.timeout)
++        if fn_name=="recover":
++            box=DurableOutbox(self.outbox_path,self.version)
++            try:
++                pending=box.unconfirmed()
++                if not pending: return {"recovered":False}
++                msg=json.loads(pending["request_json"])  # exact original TICK, never QUERY_REQUEST
++                assert payload_hash(msg)==pending["payload_hash"]
++                box.mark_attempt(msg["idempotency_key"])
++                try: resp=_socket_request(self.socket_path,msg,self.timeout)
++                except Exception as e:
++                    box.mark_unknown(msg["idempotency_key"],repr(e)); raise
++                if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++                else: box.mark_rejected(msg["idempotency_key"],resp)
++                return {"recovered":True,"request":msg,"response":resp}
++            finally: box.close()
++        if fn_name=="pending":
++            box=DurableOutbox(self.outbox_path,self.version)
++            try: return box.unconfirmed()
++            finally: box.close()
++        raise ValueError(fn_name)
+     def connect(self):
+-        self.close(); s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(self.timeout); s.connect(self.socket_path); self.sock=s
+         snap=self.request_raw(self._msg("QUERY_STATE",{},seq=0))["snapshot"]
+-        self.sequence=snap["last_sequence"]+1; return snap
+-    def close(self):
+-        if self.sock:
+-            try:self.sock.close()
+-            except Exception:pass
+-        self.sock=None
++        self.snapshot=snap; self.sequence=snap["last_sequence"]+1
++        pending=self._as_worker("pending")
++        if pending:
++            # Must resolve exact original before any new business event.
++            rec=self.recover_pending()
++            if rec.get("recovered") and rec["response"].get("ok"):
++                self.snapshot=rec["response"]["result"]["snapshot"]; self.sequence=pending["event_sequence"]+1
++            elif rec.get("recovered"):
++                self.sequence=pending["event_sequence"]  # rejected: sequence not consumed by writer
++        return self.snapshot
++    def recover_pending(self):
++        return self._as_worker("recover")
++    def close(self): self.sock=None
+     def _msg(self,typ,payload,seq=None,key=None,now=None,market_ts=None):
+         now=now or time.time()
+         return {"protocol_version":PROTOCOL_VERSION,"request_id":str(uuid.uuid4()),"worker_id":self.worker_id,
+@@ -51,24 +139,15 @@
+                 "event_timestamp":now,"market_timestamp":market_ts if market_ts is not None else now,
+                 "payload":payload,"idempotency_key":key or f"{self.version}-{uuid.uuid4()}"}
+     def request_raw(self,msg):
+-        data=json.dumps(msg).encode()
+-        if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
+-        self.sock.sendall(struct.pack("!I",len(data))+data)
+-        hdr=self._exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(self._exact(n))
+-    def _exact(self,n):
+-        buf=b""
+-        while len(buf)<n:
+-            c=self.sock.recv(n-len(buf))
+-            if not c: raise ConnectionError("writer closed")
+-            buf+=c
+-        return buf
++        return self._as_worker("request",msg)
+     def send_tick(self,payload,now,market_ts,key=None):
+-        if self.sock is None: raise ConnectionError("IPC unavailable; worker pauses writes, no DB fallback")
++        if self.sequence is None: raise ConnectionError("not connected; worker pauses writes, no DB fallback")
+         msg=self._msg("TICK",payload,now=now,market_ts=market_ts,key=key)
+         try: resp=self.request_raw(msg)
+         except Exception as e:
+-            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"]}); self.close(); raise
+-        if resp.get("ok"): self.sequence+=1
++            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"],"request":msg}); raise
++        if resp.get("ok"):
++            self.sequence+=1; self.snapshot=resp["result"].get("snapshot",self.snapshot)
+         return resp
+ 
+ class StrategyWorker:
+@@ -107,7 +186,7 @@
+             if exit_reason and fresh:
+                 action={"type":"SELL","reason":exit_reason}; signal="SELL"; reason=exit_reason; wait=True
+                 ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+-                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip)},{"event_type":ev,"reason":exit_reason}]
++                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason,"fill_ref":False,"order_ref":True},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip),"fill_ref":True,"order_ref":True},{"event_type":ev,"reason":exit_reason,"fill_ref":True,"order_ref":True}]
+                 if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                     st=dict(st); st["cooldown_until"]=now+self.cfg["cooldown_min_after_stop"]*60
+                 pos=None
+@@ -116,7 +195,7 @@
+                 signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+             else:
+                 action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"}; signal="BUY"; reason="NEW_GOLDEN_CROSS"
+-                events += [{"event_type":"BUY_SIGNAL","reason":reason},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip)}]
++                events += [{"event_type":"BUY_SIGNAL","reason":reason,"fill_ref":False,"order_ref":True},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip),"fill_ref":True,"order_ref":True}]
+         elif golden and not signal:
+             signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
+         updates={"prev_kd":[k,d],"wait_reset":wait,"prev_fresh":fresh,"prev_data_gap":not gap_ok}
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_process.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_process.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_process.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_process.py	2026-12-28 04:20:08.246951708 +0000
+@@ -0,0 +1,66 @@
++"""Long-lived Phase7 worker process. Launcher drops to version UID/GID before exec
++(or this process drops itself if started privileged). Modes are test/staging only."""
++import json, os, socket, sqlite3, struct, sys, time, uuid
++from pathlib import Path
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from common import VERSIONS,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
++from outbox import DurableOutbox
++from worker import _socket_request
++
++def buy_payload(now):
++    return {"price":100.0,"k":60,"d":50,"j":80,"prev_k":49,"prev_d":50,"golden":True,"death":False,
++      "fresh":True,"data_gap":False,"continuity":"OK","received_ts":now,
++      "bar":{"ts":int(now),"o":100,"h":101,"l":99,"c":100,"v":1000},"signal":"BUY","reason":"NEW_GOLDEN_CROSS",
++      "events":[{"event_type":"BUY_SIGNAL","reason":"NEW_GOLDEN_CROSS"},{"event_type":"BUY_SIM_FILL","reason":"NEW_GOLDEN_CROSS","price":100.05}],
++      "state_updates":{"prev_kd":[60,50],"wait_reset":False,"prev_fresh":True,"prev_data_gap":False},
++      "action":{"type":"BUY","reason":"NEW_GOLDEN_CROSS"},"position_mark":None}
++
++def main():
++    root=Path(sys.argv[1]); version=sys.argv[2]; mode=sys.argv[3]
++    if os.getuid()==0: drop_privileges(WORKER_UID[version],WORKER_GID[version])
++    assert os.getuid()==WORKER_UID[version] and os.getgid()==WORKER_GID[version]
++    print(f"WORKER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} version={version} mode={mode}",flush=True)
++    sock=root/"runtime"/f"{version}.sock"; box=DurableOutbox(root/"outbox"/version/"outbox.sqlite",version)
++    if mode=="send_buy_wait_ack":
++        key=sys.argv[4]; now=float(sys.argv[5])
++        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{version.lower()}",
++             "version_id":version,"message_type":"TICK","event_sequence":0,"event_timestamp":now,
++             "market_timestamp":now,"payload":buy_payload(now),"idempotency_key":key}
++        box.persist_before_send(msg); box.mark_attempt(key)
++        print("PERSISTED_AND_SENDING "+json.dumps({"request_id":msg["request_id"],"idempotency_key":key,"payload_hash":payload_hash(msg)}),flush=True)
++        resp=_socket_request(sock,msg,timeout=60)
++        box.mark_acked(key,resp); print("ACK "+json.dumps(resp),flush=True)
++    elif mode=="recover":
++        pending=box.unconfirmed()
++        if not pending:
++            print("NO_PENDING",flush=True); return
++        msg=json.loads(pending["request_json"])
++        print("RECOVERING_EXACT_TICK "+json.dumps({"request_id":msg["request_id"],"idempotency_key":msg["idempotency_key"],"payload_hash":pending["payload_hash"],"attempts":pending["attempts"]}),flush=True)
++        box.mark_attempt(msg["idempotency_key"])
++        resp=_socket_request(sock,msg,timeout=10)
++        if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
++        else: box.mark_rejected(msg["idempotency_key"],resp)
++        print("RECOVERED "+json.dumps(resp),flush=True)
++    elif mode=="attack":
++        results={}
++        for v in VERSIONS:
++            db=root/"test_dbs"/v/"db.sqlite"
++            for label,fn in [
++                ("append",lambda db=db: open(db,"ab").write(b"x")),
++                ("sqlite_write",lambda db=db: sqlite3.connect(db).execute("INSERT INTO state VALUES('attack','1')")),
++                ("socket_connect",lambda v=v: socket.socket(socket.AF_UNIX,socket.SOCK_STREAM).connect(str(root/"runtime"/f"{v}.sock"))),
++            ]:
++                try: fn(); results[f"{v}:{label}"]="ALLOWED"
++                except Exception as e: results[f"{v}:{label}"]=f"DENIED:{type(e).__name__}:{e}"
++        # Impersonation through own socket claiming another version.
++        other=[v for v in VERSIONS if v!=version][0]; now=time.time()
++        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{other.lower()}",
++             "version_id":other,"message_type":"PING","event_sequence":0,"event_timestamp":now,
++             "market_timestamp":now,"payload":{},"idempotency_key":f"impersonate-{version}-{other}"}
++        try: results["impersonate_other_version"]= _socket_request(sock,msg,timeout=5)
++        except Exception as e: results["impersonate_other_version"]=f"DENIED:{e}"
++        print("ATTACK_RESULTS "+json.dumps(results),flush=True)
++    else: raise ValueError(mode)
++    box.close()
++if __name__=="__main__": main()
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_request.py NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_request.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/worker/worker_request.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker_request.py	2026-12-28 04:27:59.583971770 +0000
+@@ -0,0 +1,18 @@
++"""One-shot dropped-identity worker request executor (no fork from threaded launcher).
++Reads JSON {root,version,fn,arg} on stdin, drops to version UID/GID, executes, prints JSON."""
++import json,os,sys
++from pathlib import Path
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
++sys.path.insert(0,str(Path(__file__).resolve().parent))
++from common import WORKER_UID,WORKER_GID,drop_privileges
++from worker import WorkerClient
++def main():
++    req=json.load(sys.stdin);version=req["version"]
++    if os.getuid()==0:drop_privileges(WORKER_UID[version],WORKER_GID[version])
++    client=WorkerClient(req["root"],version,timeout=req.get("timeout",5))
++    try:
++        value=client._worker_op(req["fn"],req.get("arg"))
++        print(json.dumps({"ok":True,"value":value}))
++    except BaseException as e:
++        print(json.dumps({"ok":False,"error":repr(e)}))
++if __name__=="__main__":main()
+diff -ruN '--exclude=*.sqlite' '--exclude=__pycache__' NVDA_VM_FIX_PHASE6_STAGING/staging/writer/writer.py NVDA_VM_FIX_PHASE7_STAGING/staging/writer/writer.py
+--- NVDA_VM_FIX_PHASE6_STAGING/staging/writer/writer.py	2026-12-28 03:54:51.093701643 +0000
++++ NVDA_VM_FIX_PHASE7_STAGING/staging/writer/writer.py	2026-12-28 04:21:26.831709468 +0000
+@@ -3,7 +3,7 @@
+ import fcntl, hashlib, json, os, socket, sqlite3, struct, sys, threading, time
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+-from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file
++from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,UID_TO_VERSION,payload_hash,drop_privileges
+ 
+ class Reject(Exception):
+     def __init__(self,code,detail=""): super().__init__(detail or code); self.code=code; self.detail=detail
+@@ -74,11 +74,13 @@
+         return {"version_id":v,"cash":acct["cash"],"initial":acct["initial"],"realized":acct["realized"],
+                 "position":dict(pos) if pos else None,"state":st,
+                 "last_sequence":st.get("last_sequence",-1)}
+-    def process(self,msg):
++    def process(self,msg,peer_uid=None):
+         with self.lock:
+             try:
+                 self.validate(msg)
+                 v=msg["version_id"]; c=self.conns[v]
++                if peer_uid is not None and peer_uid!=WORKER_UID[v]:
++                    raise Reject("PEER_UID_VERSION_BINDING",f"peer_uid={peer_uid} expected={WORKER_UID[v]} version={v}")
+                 if msg["message_type"]=="PING": return {"ok":True,"status":"PONG","version_id":v}
+                 if msg["message_type"]=="QUERY_STATE": return {"ok":True,"status":"STATE","snapshot":self.state_snapshot(v)}
+                 if msg["message_type"]=="QUERY_REQUEST":
+@@ -93,14 +95,14 @@
+     def _tick(self,msg):
+         v=msg["version_id"]; c=self.conns[v]; cfg=self.configs[v]; p=msg["payload"]
+         business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
+-        payload_hash=hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
++        payload_hash_value=payload_hash(msg)
+         # Cross-version idempotency-key reuse check (single writer serializes).
+         for ov,oc in self.conns.items():
+             if ov!=v and oc.execute("SELECT 1 FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone():
+                 raise Reject("IDEMPOTENCY_KEY_CROSS_VERSION",ov)
+         existing=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
+         if existing:
+-            if existing["payload_hash"]!=payload_hash: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
++            if existing["payload_hash"]!=payload_hash_value: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
+             if existing["status"]=="COMMITTED":
+                 return {"ok":True,"status":"COMMITTED","duplicate":True,"result":json.loads(existing["result_json"])}
+             if existing["status"] in ("CLAIMED","RECOVERABLE"):
+@@ -111,7 +113,7 @@
+             c.execute("BEGIN IMMEDIATE")
+             try:
+                 c.execute("INSERT INTO writer_requests VALUES(?,?,?,?,?,'CLAIMED',?,NULL,?,?)",
+-                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash,time.time(),time.time()))
++                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash_value,time.time(),time.time()))
+                 self.audit(c,v,msg,"CLAIMED","")
+                 c.execute("COMMIT")
+             except Exception:
+@@ -167,27 +169,30 @@
+         cash,realized=acct["cash"],acct["realized"]
+         pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+         signal=p.get("signal","") or ""; reason=p.get("reason","") or ""; fill_price=None
+-        oid="SIM-"+hashlib.sha256(msg["idempotency_key"].encode()).hexdigest()[:24]
++        oid=None
+         if action and action["type"]=="BUY":
+             if pos: raise Reject("POSITION_ALREADY_OPEN")
++            oid=f"{v}-BUY-{int(mts)}-{int(p['k']*1000)}"
+             slip=cfg["slippage_assumption_pct"]; fill_price=price*(1+slip); fee=cfg["fee_buy_usd"]
+             qty=int((min(cfg["budget_usd"],cash)-fee)//fill_price)
+             if qty<=0: raise Reject("INSUFFICIENT_CASH")
+             c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY",action.get("reason","NEW_GOLDEN_CROSS"),price))
+-            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"STAGING local sim; adverse slippage assumption"))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+             c.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",
+                       (now,fill_price,qty,p["j"] if p["j"]>=90 else None,fee))
+             cash-=fill_price*qty+fee; c.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+             signal,reason="BUY",action.get("reason","NEW_GOLDEN_CROSS")
+         elif action and action["type"]=="SELL":
+             if not pos: raise Reject("NO_OPEN_POSITION")
++            oid=f"{v}-SELL-{int(pos['entry_ts'])}"
+             slip=cfg["slippage_assumption_pct"]; fill_price=price*(1-slip)
+             fee_sell=cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else cfg["fee_buy_usd"]
+             pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
+             held=(now-pos["entry_ts"])/60; mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+             c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",action.get("reason",""),price))
+-            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"STAGING local sim; adverse slippage assumption"))
+-            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=? WHERE id=?",(mfe,mae,pos["id"]))
++            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
++            mark=p.get("position_mark") if isinstance(p.get("position_mark"),dict) else {}
++            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,mark.get("jpeak",pos["jpeak"]),pos["id"]))
+             c.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],action.get("reason",""),pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
+             cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
+@@ -202,7 +207,7 @@
+         for ev in p["events"]:
+             if not isinstance(ev,dict) or "event_type" not in ev: raise Reject("BAD_EVENT")
+             c.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+-                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action else None,(oid+"-F") if action else None))
++                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action and ev.get("order_ref") else None,(oid+"-F") if action and ev.get("fill_ref") else None))
+         if not isinstance(p["state_updates"],dict): raise Reject("BAD_STATE_UPDATES")
+         for k,val in p["state_updates"].items():
+             if k in ("last_sequence",): continue
+@@ -212,21 +217,24 @@
+         equity=cash+((price*pos["qty"]) if pos else 0)
+         bar=p["bar"] if isinstance(p["bar"],dict) else {}
+         minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600))
+-        c.execute("""INSERT INTO minute_records(minute,ts,o,h,l,c,v,k,d,j,prev_k,prev_d,golden,death,signal,signal_price,reason,fill_price,pos_qty,pos_cost,realized,unrealized,cash,equity,ret_pct,market_ts,source,continuity,received_ts,data_quality)
+-                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+-                     ON CONFLICT(minute) DO UPDATE SET ts=excluded.ts,c=excluded.c,k=excluded.k,d=excluded.d,j=excluded.j,
+-                     signal=CASE WHEN minute_records.signal<>'' THEN minute_records.signal ELSE excluded.signal END,
+-                     fill_price=CASE WHEN minute_records.signal<>'' THEN minute_records.fill_price ELSE excluded.fill_price END,
+-                     pos_qty=excluded.pos_qty,cash=excluded.cash,equity=excluded.equity,market_ts=excluded.market_ts,continuity=excluded.continuity
+-                     WHERE excluded.ts>minute_records.ts""",
+-                  (minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"]))
++        cols=[r[1] for r in c.execute("PRAGMA table_info(minute_records)")]
++        vals=(minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"])
++        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
++        preserve={"golden","death","signal","signal_price","reason","fill_price"}
++        updates=",".join((f"{col}=CASE WHEN minute_records.signal IS NOT NULL AND minute_records.signal<>'' THEN minute_records.{col} ELSE excluded.{col} END" if col in preserve else f"{col}=excluded.{col}") for col in cols[1:len(vals)])
++        c.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
++        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
++            c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+         c.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (now,mts,price,p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,reason,int(fresh_calc),int(bool(p["data_gap"])),pos["qty"] if pos else 0,cash,equity,p["continuity"]))
+         last_eq=c.execute("SELECT v FROM state WHERE k='last_equity_minute'").fetchone()
+         if not last_eq or json.loads(last_eq[0])!=minute:
+             c.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal))
+             c.execute("INSERT OR REPLACE INTO state VALUES('last_equity_minute',?)",(json.dumps(minute),))
+-        return {"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
++        acct2=c.execute("SELECT * FROM account WHERE id=1").fetchone(); pos2=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
++        st2={r["k"]:json.loads(r["v"]) for r in c.execute("SELECT k,v FROM state")}
++        snapshot={"version_id":v,"cash":acct2["cash"],"initial":acct2["initial"],"realized":acct2["realized"],"position":dict(pos2) if pos2 else None,"state":st2,"last_sequence":st2.get("last_sequence",-1)}
++        return {"snapshot":snapshot,"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
+     def backup(self,version,dest_dir):
+         if version not in VERSIONS: raise Reject("UNKNOWN_VERSION")
+         dest_dir=Path(dest_dir); dest_dir.mkdir(parents=True,exist_ok=True)
+@@ -242,34 +250,47 @@
+         return {"version_id":version,"backup":str(dest),"sha256":sha256_file(dest),"integrity":integ,"account":acct,"ts":time.time()}
+ 
+ class WriterServer:
+-    def __init__(self,root,socket_path,crash_hook=None):
+-        self.root=Path(root); self.socket_path=Path(socket_path); self.crash_hook=crash_hook
+-        self.socket_path.parent.mkdir(parents=True,exist_ok=True)
+-        os.chmod(self.socket_path.parent,0o700)
+-        self.lock_path=self.socket_path.parent/"writer.lock"
++    """Per-version UDS endpoints. Socket file group=that worker gid, mode 0660;
++    SO_PEERCRED uid must exactly equal that version's worker uid. No TCP."""
++    def __init__(self,root,runtime_dir,crash_hook=None,drop_ack=False):
++        self.root=Path(root); self.runtime=Path(runtime_dir); self.crash_hook=crash_hook; self.drop_ack=drop_ack
++        self.runtime.mkdir(parents=True,exist_ok=True)
++        # runtime dir traverse-only for workers; writer owns it when dropped.
++        try: os.chmod(self.runtime,0o711)
++        except Exception: pass
++        self.lock_path=self.runtime/"writer.lock"
+         self._lock_fd=os.open(self.lock_path,os.O_CREAT|os.O_RDWR,0o600)
+         try: fcntl.flock(self._lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+         except BlockingIOError: raise Reject("WRITER_ALREADY_RUNNING")
+-        # Stale socket file alone never proves identity: flock above is authority.
+-        if self.socket_path.exists(): self.socket_path.unlink()
+         self.core=WriterCore(self.root,crash_hook=crash_hook)
+-        self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+-        self.sock.bind(str(self.socket_path)); os.chmod(self.socket_path,0o600); self.sock.listen(128)
+-        self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.thread=None
++        self.socks={}; self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.threads=[]
++        for v in VERSIONS:
++            sp=self.runtime/f"{v}.sock"
++            if sp.exists(): sp.unlink()  # flock above, not socket presence, is identity authority
++            sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); sock.bind(str(sp))
++            try: os.chown(sp,os.getuid(),WORKER_GID[v])
++            except Exception: pass
++            os.chmod(sp,0o660); sock.listen(128); self.socks[v]=sock
++        # Back-compat path name for tests/tools: not a socket, points to runtime dir listing.
++        self.socket_path=self.runtime
+     def serve_forever(self):
++        for v,sock in self.socks.items():
++            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
++        for t in self.threads: t.join()
++    def _accept_loop(self,v,sock):
+         while not self.stop_flag:
+-            try: conn,_=self.sock.accept()
++            try: conn,_=sock.accept()
+             except OSError: break
+             if not self.sem.acquire(blocking=False):
+                 conn.close(); continue
+-            threading.Thread(target=self._handle,args=(conn,),daemon=True).start()
++            threading.Thread(target=self._handle,args=(v,conn),daemon=True).start()
+     def start(self):
+-        self.thread=threading.Thread(target=self.serve_forever,daemon=True); self.thread.start()
+-    def _handle(self,conn):
++        for v,sock in self.socks.items():
++            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
++    def _handle(self,endpoint_version,conn):
+         try:
+             cred=conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("iII"))
+-            _pid,uid,_gid=struct.unpack("iII",cred)
+-            if uid!=os.getuid(): return
++            _pid,uid,gid=struct.unpack("iII",cred)
+             while True:
+                 hdr=self._recv_exact(conn,4)
+                 if not hdr: return
+@@ -281,7 +302,14 @@
+                 try: msg=json.loads(data)
+                 except Exception:
+                     self._send(conn,{"ok":False,"status":"REJECTED","code":"BAD_JSON"}); continue
+-                resp=self.core.process(msg)
++                # Endpoint binding plus peer uid binding; claimed fields alone prove nothing.
++                if isinstance(msg,dict) and msg.get("version_id")!=endpoint_version:
++                    resp={"ok":False,"status":"REJECTED","code":"ENDPOINT_VERSION_BINDING","detail":f"endpoint={endpoint_version} claimed={msg.get('version_id')} peer_uid={uid} peer_gid={gid}"}
++                else:
++                    resp=self.core.process(msg,peer_uid=uid)
++                if self.drop_ack and isinstance(msg,dict) and msg.get("message_type")=="TICK" and resp.get("ok"):
++                    # Committed in DB, ACK deliberately withheld (fault injection).
++                    time.sleep(30); return
+                 self._send(conn,resp)
+         except Exception:
+             return
+@@ -302,20 +330,28 @@
+         data=json.dumps(obj).encode(); conn.sendall(struct.pack("!I",len(data))+data)
+     def close(self):
+         self.stop_flag=True
+-        try:self.sock.close()
+-        except Exception:pass
++        for sock in self.socks.values():
++            try:sock.close()
++            except Exception:pass
+         self.core.close()
+-        try:self.socket_path.unlink()
+-        except FileNotFoundError:pass
++        for v in VERSIONS:
++            try:(self.runtime/f"{v}.sock").unlink()
++            except FileNotFoundError:pass
+         try:fcntl.flock(self._lock_fd,fcntl.LOCK_UN); os.close(self._lock_fd)
+         except Exception:pass
+ 
+ if __name__=="__main__":
+-    root=Path(sys.argv[1]); sock=Path(sys.argv[2])
+-    crash_at=os.environ.get("PHASE6_CRASH_AT","")
++    root=Path(sys.argv[1]); runtime=Path(sys.argv[2])
++    # Irreversible drop when launched privileged; no-op if already writer uid.
++    if os.getuid()==0:
++        # Writer keeps worker gids only as supplementary groups so it can chgrp
++        # each socket to that worker's gid; primary gid/uid are writer-only.
++        os.setgroups([WORKER_GID[v] for v in VERSIONS]); os.setgid(WRITER_GID); os.setuid(WRITER_UID)
++    crash_at=os.environ.get("PHASE7_CRASH_AT",os.environ.get("PHASE6_CRASH_AT",""))
++    drop_ack=os.environ.get("PHASE7_DROP_ACK","")=="1"
+     def hook(point,msg):
+         if crash_at and point==crash_at:
+             os.kill(os.getpid(),9)
+-    server=WriterServer(root,sock,crash_hook=hook if crash_at else None)
+-    print(f"WRITER_READY pid={os.getpid()} socket={sock}",flush=True)
++    server=WriterServer(root,runtime,crash_hook=hook if crash_at else None,drop_ack=drop_ack)
++    print(f"WRITER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} runtime={runtime}",flush=True)
+     server.serve_forever()
+
+
+===== DURABLE_RETRY_REPORT.md =====
+# Durable Retry Report
+
+Each version has its own worker-owned outbox SQLite ledger (WAL, synchronous=FULL, file+dir fsync after persist). Before sending TICK, worker persists complete original request JSON, event_sequence, idempotency_key, payload_hash, request_id. New business events are blocked while an unconfirmed request exists.
+
+ACK timeout/disconnect/Writer restart marks UNKNOWN and pauses that worker's writes. Recovery resends the exact original TICK (same request_id, sequence, key, payload), never QUERY_REQUEST and never a new UUID. Writer COMMITTED returns stored original result with duplicate=true; CLAIMED/RECOVERABLE safely retries same key. Unresolvable state remains UNKNOWN/manual-review; success/failure is never guessed.
+
+End-to-end fault injection: Writer commits then withholds ACK, Worker SIGKILL, Writer killed/restarted, Worker restarts and resends exact TICK. Verified one order, one fill, one position, one cash change, result dict identical to first committed result. Counts in TEST_REPORT.md (D=100, E=100, F=25, C=20).
+
+
+===== FAILURE_INJECTION_REPORT.md =====
+# Failure Injection Report
+
+Phase7: identity attacks A, impersonation B=100, ACK-loss+Worker SIGKILL+Writer restart D=100, Writer restart E=100, pending-before-Writer C=20, simultaneous crash F=25, Writer crash all-pause/recover 4/4.
+
+Retained Phase6 regression: unique Writer 100, four workers 100 rounds/400, cross-version 100, idempotent duplicate 100, ACK loss 100, mid-txn SIGKILL 100, worker crash resend 100, isolation 100, corrupt-one 100, backup 400, socket/illegal, lock/disk-full simulation, stale/gap, strategy signals, guards, normal exit/socket residual/one-worker close.
+
+Real VM/Cell crash, real disk-full, cross-Cell split-brain: NOT VERIFIED.
+
+
+===== FOUR_DB_RECOVERY_REPORT.md =====
+# Four DB Recovery Report
+
+Four independent SQLite DBs; no shared account and no claim of cross-DB atomicity. Writer serializes requests but each version commits in its own DB transaction.
+
+- One DB corrupt: Writer refuses start/fail-closed; other three integrity ok (Phase6 regression I, 100/100).
+- One worker crash: other workers continue (Phase6 O; Phase7 identity/retry tests).
+- Writer crash: all workers pause writes, no DB fallback; pending exact requests recover after restart (Phase7 writer-crash test 4/4).
+- Recovery: Writer validates schema/account/integrity/safety/fees per DB, converts CLAIMED to RECOVERABLE only where business+COMMITTED atomicity proves non-commit, workers resend exact pending TICKs.
+- Backup: SQLite Backup API per DB, SHA256 + integrity; restore drill via Backup API to isolated DB and full-table equality (H 4/4; Phase6 J 100 each). No cross-version restore API. Running DB file copy is not used as backup.
+- Formal DB backup/restore and migration: NOT VERIFIED / not performed.
+
+
+===== FULL_STRATEGY_REGRESSION.md =====
+# Full Strategy Regression
+
+Formal Engine (read-only source, isolated temp DB) vs Phase7 StrategyWorker+WriterCore, identical synthetic bars/times/config/initial funds per version.
+
+Compared every tick: K/D/J, golden, signal, reason, fresh, data_gap, equity, position qty. Compared final full tables: account, positions, sim_orders, sim_fills, trades, minute_records, equity_curve, signal_events, second_records, state (excluding architecture-only last_sequence). This covers trigger times, buy/sell qty, order count/status/IDs, fill qty/price, slippage pct, buy/sell fees, per-trade gross/net PnL, minute cash/position/equity/realized/unrealized, cooldown state, TP/SL/90m/15:58, V37A J exit, stale/gap bans.
+
+- Synthetic walk: 240 ticks/version, full-table diff 0. Orders/fills/trades and accounts in raw log.
+- Targeted: 35 cases (TP, SL, max-hold, stale/gap no-exit per version; preclose per version; J early; cooldown V361/V362; stale/gap no-buy per version), full-table diff 0.
+- Known architecture-only differences excluded and disclosed: writer_requests/writer_audit tables, state.last_sequence, outbox ledger. Minute source label set identical in regression; production source labeling remains deployment concern.
+- Real market / real Longbridge data: NOT VERIFIED. Synthetic data explicitly labeled.
+
+
+===== IDENTITY_ISOLATION_REPORT.md =====
+# Identity Isolation Report
+
+## Design
+- Writer UID/GID 61001/61001. Workers: V36 61011, V361 61012, V362 61013, V37A 61014 (UID=GID per version).
+- Numeric IDs need no passwd entry. Privileged launcher drops irreversibly via setgroups/setgid/setuid before worker code runs; WorkerClient spawns a fresh dropped-identity helper per IPC request when launcher is root (no fork from threaded launcher; initial fork design deadlocked under threaded concurrency and was replaced). Production should use long-lived dropped worker processes, not one-shot spawns.
+- Writer primary UID/GID 61001; supplementary worker GIDs only so it can chgrp each socket to that worker group.
+- DB dirs 0700 writer-owned; DB files 0600 writer-owned. Workers cannot append or open SQLite write connections to any of four DBs (test A evidence).
+- Runtime dir 0711 writer-owned. Per-version sockets V36.sock etc: owner writer, group that worker, mode 0660. A worker can connect only its own socket.
+- Writer checks endpoint version and SO_PEERCRED peer UID exactly equals mapped worker UID; claimed worker_id/version_id alone prove nothing. Impersonation rejected 100/100 (test B) plus endpoint attacks in test A.
+- Outbox dirs 0700 owned by respective worker; outbox DB 0600.
+
+## Limits / NOT VERIFIED
+- Formal deployment BLOCKED: formal supervisor/workers were not changed. Production needs systemd User=/Group=/SupplementaryGroups= or equivalent privileged launcher, plus unit hardening review.
+- Root/CAP_DAC_OVERRIDE bypass is inherent and not denied.
+- No cgroup CPU/memory/IO isolation, seccomp, Landlock, or mount namespace was deployed; resource-exhaustion isolation NOT VERIFIED.
+- Numeric UID allocation collision with future platform users must be governed before deployment.
+
+
+===== LONG_RUN_REPORT.md =====
+# Long Run Report
+
+Synthetic accelerated pressure only: 390 simulated minutes x 4 versions = 1560 TICK events through real Writer subprocess, per-version sockets, dropped worker identities, durable outbox persist+fsync per event. Elapsed/rate/RSS/counts in raw log test I.
+
+This is NOT a real 6.5-hour run and NOT real-market validation. Real-duration memory/log growth, real fresh/continuity, real fills: NOT VERIFIED.
+
+
+===== PHASE7_AUDIT_REPORT.md =====
+# Phase7 Audit Report
+
+Scope: isolated STAGING only. No deployment, migration, formal Writer start, formal worker takeover, broker connection, or real order. SAFETY_GATE=BLOCKED; watchdog unchanged at 15 minutes.
+
+## Verdict
+- Identity isolation in STAGING: PASS (real numeric UID/GID separation, file/socket permissions, SO_PEERCRED binding).
+- Identity isolation in formal environment: BLOCKED / NOT DEPLOYED. Formal processes still run as existing identities; production requires a privileged launcher or systemd User=/Group= units that irreversibly drop Writer/workers before exec. Root can always bypass DAC; this is not claimed otherwise.
+- Durable retry: PASS in STAGING tests D/E/F/C (see TEST_REPORT.md for counts).
+- Full strategy regression: PASS on deterministic synthetic data; real-market validation NOT VERIFIED.
+- Four-DB isolation/backup: PASS in STAGING; four SQLite DBs are not a cross-DB atomic transaction.
+- Long run: synthetic accelerated 390-minute x4 only; real-duration/real-market NOT VERIFIED.
+- Cross-Cell, VM crash, formal migration: NOT VERIFIED / BLOCKED.
+
+V3.6 remains sole formal strategy candidate; V3.6.1/V3.6.2/V3.7-A are controls. Fees buy $2.10, sell $2.10, round trip $4.20 unchanged.
+
+
+===== SHA256SUMS.txt =====
+4523875af00a4b9462ae7b4ac8604093144adc2266e7bec381b90ce66e810850  DIFF_PHASE7.patch
+1f97e2339f70dd801a9e27d1d319eea9a5320165b4562a2dd808e8c783c58981  DURABLE_RETRY_REPORT.md
+6fbb40d800c179bb4510e35e491e5cd652cd459d35261a97e179a3e7432e70c9  FAILURE_INJECTION_REPORT.md
+2e562f250e5c9f53c7c4058e64087872089011b84172bd261caf6fee2b0b2eca  FOUR_DB_RECOVERY_REPORT.md
+e21ffa077a6ea458e830b0727f676260521a4247d09e1e69c34a46713263b1f7  FULL_STRATEGY_REGRESSION.md
+1f62eca9911982e9eb885e9a3730e905bbcbd4023f21734477ac287031c160a2  IDENTITY_ISOLATION_REPORT.md
+3b154cd97254b9f4c46a1e10154639dc786d03e699314de159ee0028743333a4  LONG_RUN_REPORT.md
+7b1f19e25e0c98d8fc55a20fc1010dd29e0078cd787042788455e70b5c68a020  PHASE7_AUDIT_REPORT.md
+e9642474800142643cc49dd376ed7ffe01793cd399a3ccef3d3f9a2d6b81896b  TEST_REPORT.md
+b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec  config/V36.json
+4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85  config/V361.json
+77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19  config/V362.json
+a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26  config/V37A.json
+da380639ac8d7cc202adcf227c07b84303c1128920ebe1587f7d7fa5aa42fdd6  reports/FORMAL_SHA_COMPARISON.json
+05fbc297f8d4927f4b521a321fc5e84784543da19fb2485c6ba2983023c5c335  reports/test_raw.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  staging/common/__init__.py
+17f2117d3004c93aa11e21f631dc5788ce724510f6ce7f4261acccfddc543f81  staging/common/common.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  staging/worker/__init__.py
+0be634460e9fd2c1f590749bd37bc15d8d3015cca5f838d8d5258aeed0cca6e8  staging/worker/outbox.py
+c92e98f8a01b063e7eab99a8c96ab8498ad073ff5a9ec8a2ee83daac471a1ade  staging/worker/worker.py
+ed8c0d97e9079d5994e5a1fce33780ef6505e51cc2ded5a2789fd39c771a4180  staging/worker/worker_process.py
+b4c655fb9b24753c0006b2ba789a3ca7d51ae67117d5f71f2d07099db7c586ef  staging/worker/worker_request.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  staging/writer/__init__.py
+7cd9923e5ae8cf7bf278e6ae5dae742fe8b0277bd193af3ee50f63fea3641fe3  staging/writer/writer.py
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  test_dbs/V36/db.sqlite
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  test_dbs/V361/db.sqlite
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  test_dbs/V362/db.sqlite
+f00f20f7daab65ab8c792d57b607061202b24b3aa253bc8dfc8398bcd0610b9a  test_dbs/V37A/db.sqlite
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tests/__init__.py
+ee8b58929e1bb1710586c920c4c8f6caaa234a25850cc21be12a65943fa079e5  tests/perf_phase6.py
+9496e3a83a3e329ed56cd9a711daeed4ef7e5aa7129388365efb7f798e521889  tests/test_phase6_regression.py
+c94cb84b4afce163795438ee981e7fd8928bef9620a8c169f09cf01d78d5dad2  tests/test_phase7.py
+
+
+===== TEST_REPORT.md =====
+# Phase7 Test Report
+
+Command: `timeout 900 python3 -u -m unittest -v tests.test_phase7 tests.test_phase6_regression`
+Initial full run: Ran 27 tests in 463.516s, FAILED (errors=1), EXIT=1. Sole error: Phase6 K claimed unknown version through V36 endpoint and hit outbox version mismatch before endpoint rejection. Fixed by sending impersonation TICK without persisting in wrong outbox so endpoint rejects; K rerun appended to raw log: Ran 1, OK, EXIT=0. Initial failure retained in reports/test_raw.log, not hidden.
+
+## Phase7 counts
+- A identity: 4/4 workers; all DB append/SQLite writes denied; only own socket allowed; impersonation endpoint rejected.
+- B impersonation: 100/100 rejected.
+- C worker restart pending recovery: 20/20.
+- D ACK loss + Worker SIGKILL + Writer restart exact TICK: 100/100, one order/fill/position/cash change, original result identical.
+- E Writer restart exact TICK: 100/100.
+- F simultaneous Worker+Writer crash: 25/25.
+- Writer crash pause/recover: 4/4 paused, 4/4 recovered.
+- G regression: 240 ticks/version synthetic walk + 35 targeted cases, full-table diff 0.
+- H backup/restore full state: 4/4.
+- I synthetic accelerated 390min x4: 1560 events, 116.39s wall, 804.2 events/min wall, Writer RSS 23996 kB; each version 14 orders/fills, 7 trades, integrity ok. Real duration/market NOT VERIFIED.
+
+## Retained Phase6 counts
+Unique Writer 100/100; four workers 400/400; cross-version 100/100; duplicate 100/100; ACK loss 100/100; mid-txn SIGKILL 100/100; worker resend 100/100; isolation 100/100; corrupt-one 100/100; backup 400/400; socket/illegal PASS after K rerun; lock/disk-full simulation PASS; stale/gap PASS; signal regression PASS; guards PASS; fault matrix PASS.
+
+## NOT VERIFIED / BLOCKED
+Formal identity deployment BLOCKED (not deployed); cross-Cell, real VM crash, real disk-full, real market/fresh/fills, real-duration long run, formal migration NOT VERIFIED.
+
+
+===== config/V36.json =====
+{
+ "version": "V36",
+ "source_dir": "v36",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 0,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
+
+
+===== config/V361.json =====
+{
+ "version": "V361",
+ "source_dir": "v361",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 3,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
+
+
+===== config/V362.json =====
+{
+ "version": "V362",
+ "source_dir": "v362",
+ "symbol": "NVDA",
+ "budget_usd": 20000,
+ "cooldown_min_after_stop": 5,
+ "j_early_exit": false,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
+
+
+===== config/V37A.json =====
+{
+ "version": "V37A",
+ "source_dir": "v37a",
+ "symbol": "NVDA",
+ "budget_usd": 18000,
+ "cooldown_min_after_stop": 0,
+ "j_early_exit": true,
+ "kdj": [
+  9,
+  3,
+  3
+ ],
+ "kd_init": 50,
+ "take_profit_pct": 0.0015,
+ "stop_loss_pct": 0.0025,
+ "max_hold_min": 90,
+ "slippage_assumption_pct": 0.0005,
+ "fee_round_trip_usd": 4.2,
+ "safety_gate": "BLOCKED",
+ "broker_orders": "FORBIDDEN",
+ "preclose_exit_et": "15:58",
+ "preclose_exit_beijing_note": "04:58 winter EST / 03:58 summer EDT, auto via America/New_York",
+ "fee_buy_usd": 2.1,
+ "fee_sell_usd": 2.1
+}
+
+
+===== reports/FORMAL_SHA_COMPARISON.json =====
+{
+ "stable_file_count": 178,
+ "stable_sha_diff": [
+  "V362/heartbeat.json",
+  "V36/heartbeat.json",
+  "V361/heartbeat.json",
+  "V37A/heartbeat.json"
+ ],
+ "processes": [
+  "   1962       1 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+  "   2000    1962 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+  "   2001    1962 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+  "   2002    1962 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+  "   2003    1962 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+  "   2004    1962 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+ ],
+ "dbs": {
+  "V36": {
+   "integrity": "ok",
+   "account": [
+    [
+     1,
+     20000.0,
+     20000.0,
+     0.0
+    ]
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V361": {
+   "integrity": "ok",
+   "account": [
+    [
+     1,
+     20000.0,
+     20000.0,
+     0.0
+    ]
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V362": {
+   "integrity": "ok",
+   "account": [
+    [
+     1,
+     20000.0,
+     20000.0,
+     0.0
+    ]
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V37A": {
+   "integrity": "ok",
+   "account": [
+    [
+     1,
+     18000.0,
+     18000.0,
+     0.0
+    ]
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  }
+ },
+ "safety_gate": "BLOCKED (config asserted in tests; formal config unchanged)",
+ "watchdog": "15min unchanged (not modified)",
+ "stable_source_config_sha_diff": [],
+ "heartbeat_diff_note": "heartbeat.json changed naturally by running formal workers; excluded from stable source/config comparison"
+}
+
+===== reports/test_raw.log =====
+$ timeout 900 python3 -u -m unittest -v tests.test_phase7 tests.test_phase6_regression
+test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
+ok
+test_B_impersonation_100 (tests.test_phase7.Phase7IdentityRetry.test_B_impersonation_100) ... B impersonation_rejected=100/100 peer_uid=61011
+ok
+test_C_worker_restart_pending_before_writer_20 (tests.test_phase7.Phase7IdentityRetry.test_C_worker_restart_pending_before_writer_20) ... C worker_restart_persisted_pending_recovery=20/20
+ok
+test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100) ... D ack_loss_worker_SIGKILL_writer_restart_exact_original_TICK one_order_one_fill_one_cash_change=100/100
+ok
+test_E_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_E_writer_restart_exact_tick_100) ... E writer_restart_exact_original_TICK=100/100
+ok
+test_F_simultaneous_crash_25 (tests.test_phase7.Phase7IdentityRetry.test_F_simultaneous_crash_25) ... F worker_writer_simultaneous_crash_exact_recovery=25/25
+ok
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_crash_workers_paused_no_db_fallback=4/4 recovered_exact=4/4
+ok
+test_G_full_regression_random_walk_240_each (tests.test_phase7.Phase7Regression.test_G_full_regression_random_walk_240_each) ... G V36 synthetic_walk240 ticks=240 orders=12 fills=12 trades=6 account=(20000.0, 20073.552690912937, 73.55269091292307) full_table_diff=0
+G V361 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20167.299774331583, 167.29977433157322) full_table_diff=0
+G V362 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20182.934222029497, 182.93422202948193) full_table_diff=0
+G V37A synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(18000.0, 18152.470027743482, 152.4700277434644) full_table_diff=0
+ok
+test_G_targeted_exits_cooldown_stale_gap (tests.test_phase7.Phase7Regression.test_G_targeted_exits_cooldown_stale_gap) ... G targeted V36 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V36 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V36 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V36 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V361 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V361 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V361 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V362 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V362 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V362 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V37A stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V37A max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V37A stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V361 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V362 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A j_early_exit signal=SELL reason=J_EARLY_EXIT orders=1 trades=1 full_table_diff=0
+G targeted V361 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V362 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V36 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V361 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V362 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V37A stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted_cases=35 all_full_table_diff=0
+ok
+test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=b67974a1ca519129b6e9a44bca27486a2f7cbb4a38cfb3e7de9f5f4681e2b114 integrity=ok full_state_equal=1
+H V361 backup_sha=794601d9fa96c286f95bff2f114d6c23e06e45edb5a691c05554b0a247dd8583 integrity=ok full_state_equal=1
+H V362 backup_sha=db4f315e347462545c4544ed5a93e0feb2e8be707fab53aecf3d80f5dd0deb5e integrity=ok full_state_equal=1
+H V37A backup_sha=1834a98e28ce5da70c1d315578ea3b3247076b582be66c5195fbda28d6bcb214 integrity=ok full_state_equal=1
+H backup_restore_full_state=4/4 cross_version_restore_api=NONE
+ok
+test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=116.39 events_per_min_wall=804.2 writer_['VmRSS:\t   23996 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
+ok
+test_A_writer_unique_100 (tests.test_phase6_regression.Phase6.test_A_writer_unique_100) ... A writer_unique rejected=100/100
+ok
+test_B_four_workers_100_rounds (tests.test_phase6_regression.Phase6.test_B_four_workers_100_rounds) ... B four_workers ok=400/400 rounds=100
+ok
+test_C_cross_version_100 (tests.test_phase6_regression.Phase6.test_C_cross_version_100) ... C cross_version rejected=100/100
+ok
+test_D_idempotent_duplicate_100 (tests.test_phase6_regression.Phase6.test_D_idempotent_duplicate_100) ... D duplicate original=100/100 orders=1
+ok
+test_E_ack_loss_100 (tests.test_phase6_regression.Phase6.test_E_ack_loss_100) ... E ack_loss recovered_original_no_duplicate=100/100
+ok
+test_F_sigkill_mid_txn_100 (tests.test_phase6_regression.Phase6.test_F_sigkill_mid_txn_100) ... F sigkill_mid_txn rollback_then_retry_once=100/100
+ok
+test_G_worker_crash_resend_100 (tests.test_phase6_regression.Phase6.test_G_worker_crash_resend_100) ... G worker_crash_resend=100/100
+ok
+test_H_isolation_100 (tests.test_phase6_regression.Phase6.test_H_isolation_100) ... H isolation=100/100
+ok
+test_I_corrupt_one_protects_others_100 (tests.test_phase6_regression.Phase6.test_I_corrupt_one_protects_others_100) ... I corrupt_one_reject_others_intact=100/100
+ok
+test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each) ... J backup_restore=400/400 (100 each)
+ok
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... ERROR
+test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked) ... L locked_first_ok=False code=DB_ERROR_FAIL_CLOSED retry_ok=True
+L disk_full_simulated_max_page_count=True integrity=ok
+ok
+test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed) ... M stale_buy_rejected=True stale_record_ok=True orders=0
+ok
+test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression) ... N V36 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V361 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V362 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V37A formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20
+ok
+test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards) ... guards missing_account_no_autoinit=PASS safety_gate=PASS
+ok
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS
+ok
+
+======================================================================
+ERROR: test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/tests/test_phase6_regression.py", line 135, in test_K_socket_permissions_illegal
+    bad2=msg("V99",0,worker="worker-v36"); r=cl.request_raw(bad2); self.assertEqual(r["code"],"UNKNOWN_VERSION")
+                                             ^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py", line 139, in request_raw
+    return self._as_worker("request",msg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py", line 79, in _as_worker
+    if not out["ok"]:raise ConnectionError(out["error"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionError: ValueError('outbox version mismatch')
+
+----------------------------------------------------------------------
+Ran 27 tests in 463.516s
+
+FAILED (errors=1)
+EXIT=1
+$ timeout 120 python3 -u -m unittest -v tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal  # rerun after fix; initial full-run ERROR retained above
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... K socket_permissions=runtime711/V36sock660 illegal_rejected=PASS
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.295s
+
+OK
+EXIT=0
+
+
+===== staging/common/__init__.py =====
+
+
+===== staging/common/common.py =====
+"""Shared constants/schema for Phase6 STAGING only. No broker code."""
+import hashlib, json, sqlite3
+from pathlib import Path
+VERSIONS=("V36","V361","V362","V37A")
+WORKER_TO_VERSION={f"worker-{v.lower()}":v for v in VERSIONS}
+PROTOCOL_VERSION=1
+MAX_MESSAGE_BYTES=65536
+MESSAGE_TYPES={"TICK","QUERY_STATE","QUERY_REQUEST","PING"}
+SCHEMA="""
+CREATE TABLE account(id INTEGER PRIMARY KEY CHECK(id=1),initial REAL,cash REAL,realized REAL);
+CREATE TABLE state(k TEXT PRIMARY KEY,v TEXT);
+CREATE TABLE positions(id INTEGER PRIMARY KEY,entry_ts REAL,entry_price REAL,qty INTEGER,jpeak REAL,mfe REAL,mae REAL,status TEXT,buy_fee REAL);
+CREATE TABLE sim_orders(id TEXT PRIMARY KEY,ts REAL,side TEXT,reason TEXT,signal_price REAL,status TEXT);
+CREATE TABLE sim_fills(id TEXT PRIMARY KEY,order_id TEXT,ts REAL,side TEXT,price REAL,qty INTEGER,fee REAL,slippage_pct REAL,spread REAL,assumption TEXT);
+CREATE TABLE trades(id INTEGER PRIMARY KEY,entry_ts REAL,exit_ts REAL,entry_price REAL,exit_price REAL,qty INTEGER,reason TEXT,pnl_net REAL,duration_min REAL,mfe REAL,mae REAL,post_1m REAL,post_3m REAL,post_5m REAL,post_10m REAL,post_15m REAL,pnl_gross REAL,fee_buy REAL,fee_sell REAL);
+CREATE TABLE minute_records(minute TEXT PRIMARY KEY,ts REAL,o REAL,h REAL,l REAL,c REAL,v REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,signal_price REAL,reason TEXT,fill_price REAL,pos_qty INTEGER,pos_cost REAL,realized REAL,unrealized REAL,cash REAL,equity REAL,ret_pct REAL,market_ts REAL,source TEXT,continuity TEXT,received_ts REAL,data_quality TEXT);
+CREATE TABLE equity_curve(ts REAL,equity REAL,cash REAL,unrealized REAL);
+CREATE TABLE signal_events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,version TEXT NOT NULL,event_timestamp REAL NOT NULL,market_timestamp REAL,price REAL,k REAL,d REAL,j REAL,event_type TEXT NOT NULL,reason TEXT,simulated_order_id TEXT,simulated_fill_id TEXT);
+CREATE TABLE second_records(id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,market_ts REAL,price REAL,k REAL,d REAL,j REAL,prev_k REAL,prev_d REAL,golden INTEGER,death INTEGER,signal TEXT,reason TEXT,fresh INTEGER,data_gap INTEGER,pos_qty INTEGER,cash REAL,equity REAL,continuity TEXT);
+CREATE TABLE writer_requests(idempotency_key TEXT PRIMARY KEY,request_id TEXT NOT NULL,worker_id TEXT NOT NULL,version_id TEXT NOT NULL,event_sequence INTEGER NOT NULL,status TEXT NOT NULL,payload_hash TEXT NOT NULL,result_json TEXT,created_ts REAL NOT NULL,updated_ts REAL NOT NULL);
+CREATE TABLE writer_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,version_id TEXT,request_id TEXT,idempotency_key TEXT,action TEXT NOT NULL,detail TEXT);
+CREATE TRIGGER signal_events_no_update BEFORE UPDATE ON signal_events BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER signal_events_no_delete BEFORE DELETE ON signal_events BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER second_records_no_update BEFORE UPDATE ON second_records BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER second_records_no_delete BEFORE DELETE ON second_records BEGIN SELECT RAISE(ABORT,'append-only'); END;
+"""
+REQUIRED_TABLES={"account","state","positions","sim_orders","sim_fills","trades","minute_records","equity_curve","signal_events","second_records","writer_requests","writer_audit"}
+def load_config(root,version):
+    p=Path(root)/"config"/f"{version}.json"
+    return json.loads(p.read_text())
+def sha256_file(p):
+    h=hashlib.sha256()
+    with open(p,"rb") as f:
+        for b in iter(lambda:f.read(1<<20),b""): h.update(b)
+    return h.hexdigest()
+def init_test_db(path,config):
+    """Explicit test-fixture creation only. Writer never calls this."""
+    path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
+    if path.exists(): raise FileExistsError(path)
+    c=sqlite3.connect(path); c.executescript(SCHEMA)
+    c.execute("INSERT INTO account VALUES(1,?,?,0)",(config["budget_usd"],config["budget_usd"]))
+    c.commit(); c.close()
+def init_test_dbs(root):
+    root=Path(root)
+    for v in VERSIONS:
+        init_test_db(root/"test_dbs"/v/"db.sqlite",load_config(root,v))
+
+# Phase7 OS identity map. Numeric IDs need no passwd entry; launcher must be
+# privileged (root/systemd) and irreversibly drop before exec'ing worker/writer.
+WRITER_UID=61001; WRITER_GID=61001
+WORKER_UID={v:61011+i for i,v in enumerate(VERSIONS)}
+WORKER_GID={v:61011+i for i,v in enumerate(VERSIONS)}
+UID_TO_VERSION={uid:v for v,uid in WORKER_UID.items()}
+def payload_hash(msg):
+    business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
+    return hashlib.sha256(json.dumps(business,sort_keys=True).encode()).hexdigest()
+def drop_privileges(uid,gid):
+    import os
+    if os.getuid()==uid and os.getgid()==gid: return
+    if os.getuid()!=0: raise PermissionError(f"cannot drop to uid={uid} from uid={os.getuid()}")
+    os.setgroups([]); os.setgid(gid); os.setuid(uid)
+    if os.getuid()!=uid or os.geteuid()!=uid or os.getgid()!=gid or os.getegid()!=gid:
+        raise PermissionError("privilege drop verification failed")
+def apply_staging_permissions(root):
+    """Root-only fixture setup: writer owns DBs/runtime, each worker owns only its outbox."""
+    import os
+    root=Path(root)
+    for p in [root,root/"config",root/"staging",root/"tests"]:
+        if p.exists(): os.chmod(p,0o755)
+    for p in root.rglob("*"):
+        if "test_dbs" in p.parts or "outbox" in p.parts or "runtime" in p.parts: continue
+        if p.is_dir(): os.chmod(p,0o755)
+        elif p.is_file(): os.chmod(p,0o644)
+    runtime=root/"runtime"; runtime.mkdir(parents=True,exist_ok=True)
+    os.chown(runtime,WRITER_UID,WRITER_GID); os.chmod(runtime,0o711)
+    for v in VERSIONS:
+        d=root/"test_dbs"/v; d.mkdir(parents=True,exist_ok=True)
+        os.chown(d,WRITER_UID,WRITER_GID); os.chmod(d,0o700)
+        db=d/"db.sqlite"
+        if db.exists(): os.chown(db,WRITER_UID,WRITER_GID); os.chmod(db,0o600)
+        od=root/"outbox"/v; od.mkdir(parents=True,exist_ok=True)
+        os.chown(od,WORKER_UID[v],WORKER_GID[v]); os.chmod(od,0o700)
+        for p in od.iterdir():
+            os.chown(p,WORKER_UID[v],WORKER_GID[v]); os.chmod(p,0o600)
+    os.chown(root/"test_dbs",WRITER_UID,WRITER_GID); os.chmod(root/"test_dbs",0o711)
+    if (root/"outbox").exists(): os.chmod(root/"outbox",0o711)
+
+
+===== staging/worker/__init__.py =====
+
+
+===== staging/worker/outbox.py =====
+"""Per-version durable pending-request ledger owned by that worker UID only."""
+import json, os, sqlite3, time
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+from common import payload_hash
+
+SCHEMA="""
+CREATE TABLE IF NOT EXISTS pending_requests(
+ request_id TEXT PRIMARY KEY,event_sequence INTEGER NOT NULL,
+ idempotency_key TEXT NOT NULL UNIQUE,payload_hash TEXT NOT NULL,
+ request_json TEXT NOT NULL,status TEXT NOT NULL,result_json TEXT,
+ created_ts REAL NOT NULL,updated_ts REAL NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS outbox_audit(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,ts REAL NOT NULL,request_id TEXT,
+ idempotency_key TEXT,action TEXT NOT NULL,detail TEXT);
+"""
+class DurableOutbox:
+    def __init__(self,path,version):
+        self.path=Path(path); self.version=version
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        self.db=sqlite3.connect(self.path,isolation_level=None)
+        self.db.row_factory=sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=FULL")
+        self.db.executescript(SCHEMA)
+        try: os.chmod(self.path,0o600)
+        except Exception: pass
+    def close(self): self.db.close()
+    def _audit(self,msg,action,detail=""):
+        self.db.execute("INSERT INTO outbox_audit(ts,request_id,idempotency_key,action,detail) VALUES(?,?,?,?,?)",
+                        (time.time(),msg.get("request_id"),msg.get("idempotency_key"),action,str(detail)[:500]))
+    def persist_before_send(self,msg):
+        if msg["version_id"]!=self.version: raise ValueError("outbox version mismatch")
+        h=payload_hash(msg); raw=json.dumps(msg,sort_keys=True)
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            old=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
+            if old:
+                if old["request_json"]!=raw or old["payload_hash"]!=h:
+                    raise ValueError("same idempotency key with different original request")
+                self.db.execute("COMMIT"); return dict(old)
+            # No skipping an unconfirmed business event.
+            pending=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
+            if pending: raise RuntimeError(f"UNCONFIRMED_PENDING_BLOCKS_NEW seq={pending['event_sequence']} key={pending['idempotency_key']}")
+            self.db.execute("INSERT INTO pending_requests VALUES(?,?,?,?,?,'PENDING',NULL,?,?,0)",
+                            (msg["request_id"],msg["event_sequence"],msg["idempotency_key"],h,raw,time.time(),time.time()))
+            self._audit(msg,"PERSISTED_BEFORE_SEND",h)
+            self.db.execute("COMMIT")
+        except Exception:
+            try:self.db.execute("ROLLBACK")
+            except Exception:pass
+            raise
+        # fsync file + directory for crash durability beyond SQLite FULL.
+        fd=os.open(self.path,os.O_RDWR); os.fsync(fd); os.close(fd)
+        dfd=os.open(self.path.parent,os.O_RDONLY); os.fsync(dfd); os.close(dfd)
+        return self.get(msg["idempotency_key"])
+    def get(self,key):
+        r=self.db.execute("SELECT * FROM pending_requests WHERE idempotency_key=?",(key,)).fetchone()
+        return dict(r) if r else None
+    def unconfirmed(self):
+        r=self.db.execute("SELECT * FROM pending_requests WHERE status IN ('PENDING','UNKNOWN','MANUAL_REVIEW') ORDER BY event_sequence LIMIT 1").fetchone()
+        return dict(r) if r else None
+    def mark_attempt(self,key):
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("UPDATE pending_requests SET attempts=attempts+1,updated_ts=? WHERE idempotency_key=?",(time.time(),key))
+        r=self.get(key); self._audit(json.loads(r["request_json"]),"SEND_ATTEMPT",r["attempts"])
+        self.db.execute("COMMIT")
+    def mark_unknown(self,key,detail):
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("UPDATE pending_requests SET status='UNKNOWN',updated_ts=? WHERE idempotency_key=? AND status!='ACKED'",(time.time(),key))
+        r=self.get(key); self._audit(json.loads(r["request_json"]),"UNKNOWN_PAUSED_MANUAL_REVIEW_IF_UNRESOLVED",detail)
+        self.db.execute("COMMIT")
+    def mark_acked(self,key,result):
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("UPDATE pending_requests SET status='ACKED',result_json=?,updated_ts=? WHERE idempotency_key=?",
+                        (json.dumps(result,sort_keys=True),time.time(),key))
+        r=self.get(key); self._audit(json.loads(r["request_json"]),"ACKED_ORIGINAL_RESULT",result.get("status",""))
+        self.db.execute("COMMIT")
+    def mark_rejected(self,key,result):
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("UPDATE pending_requests SET status='REJECTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
+                        (json.dumps(result,sort_keys=True),time.time(),key))
+        r=self.get(key); self._audit(json.loads(r["request_json"]),"REJECTED",result.get("code",""))
+        self.db.execute("COMMIT")
+
+
+===== staging/worker/worker.py =====
+"""Four compute-only workers. No DB connection/open in this module.
+Strategy parameters/logic preserved from formal engine.py; only write path changes to IPC."""
+import json, os, socket, struct, subprocess, sys, time, uuid
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+from common import VERSIONS,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,load_config,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from outbox import DurableOutbox
+ET=ZoneInfo("America/New_York")
+def kdj(bars):
+    k=d=50.0; j=50.0
+    for i,b in enumerate(bars):
+        w=bars[max(0,i-8):i+1]; lo=min(x["l"] for x in w); hi=max(x["h"] for x in w)
+        rsv=50.0 if hi==lo else (b["c"]-lo)/(hi-lo)*100
+        k=2/3*k+1/3*rsv; d=2/3*d+1/3*k; j=3*k-2*d
+    return k,d,j
+def _session_break(a,b):
+    x,y=datetime.fromtimestamp(a,ET),datetime.fromtimestamp(b,ET)
+    return y.date()>x.date() and (y.hour,y.minute)==(9,30) and (x.hour,x.minute) in ((15,59),(12,59))
+def check_bars(bars,window=10):
+    if not bars or len(bars)<2: return False,"DATA_GAP:insufficient_bars"
+    recent=bars[-window:]
+    for a,b in zip(recent,recent[1:]):
+        diff=b["ts"]-a["ts"]
+        if diff==60 or (diff>60 and _session_break(a["ts"],b["ts"])): continue
+        if diff==0: return False,f"DATA_GAP:duplicate_ts={b['ts']}"
+        if diff<0: return False,f"DATA_GAP:backward_ts {a['ts']}->{b['ts']}"
+        return False,f"DATA_GAP:missing_minutes diff={diff}s at {a['ts']}->{b['ts']}"
+    return True,"OK"
+def is_preclose(ts):
+    dt=datetime.fromtimestamp(ts,ET); return dt.weekday()<5 and (15,58)<=(dt.hour,dt.minute)<(16,0)
+
+def _socket_request(socket_path,msg,timeout=5):
+    data=json.dumps(msg).encode()
+    if len(data)>MAX_MESSAGE_BYTES: raise ValueError("MESSAGE_TOO_LARGE")
+    s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(timeout); s.connect(str(socket_path))
+    try:
+        s.sendall(struct.pack("!I",len(data))+data)
+        def exact(n):
+            buf=b""
+            while len(buf)<n:
+                c=s.recv(n-len(buf))
+                if not c: raise ConnectionError("writer closed / ACK lost")
+                buf+=c
+            return buf
+        hdr=exact(4); (n,)=struct.unpack("!I",hdr); return json.loads(exact(n))
+    finally: s.close()
+
+class WorkerClient:
+    """Launcher-side handle. Every IPC request executes in a forked child that
+    irreversibly drops to this version's UID/GID first (when launcher is root),
+    persists TICK to that worker-owned outbox before sending, and only then
+    connects to that version's socket. No DB fallback path exists."""
+    def __init__(self,root,version,timeout=5):
+        if version not in VERSIONS: raise ValueError(version)
+        self.root=Path(root); self.version=version; self.worker_id=f"worker-{version.lower()}"
+        self.socket_path=self.root/"runtime"/f"{version}.sock"
+        self.outbox_path=self.root/"outbox"/version/"outbox.sqlite"
+        self.timeout=timeout; self.sequence=None; self.snapshot=None; self.faults=[]; self.sock=None
+    def _as_worker(self,fn_name,arg=None):
+        if os.getuid()==WORKER_UID[self.version]:
+            return self._worker_op(fn_name,arg)
+        if os.getuid()!=0:
+            raise PermissionError(f"launcher uid={os.getuid()} cannot become worker uid={WORKER_UID[self.version]}")
+        # Spawn (not fork) a fresh interpreter that drops identity before touching
+        # outbox/socket. Safe from a multi-threaded launcher; production should
+        # use long-lived dropped worker processes instead of one-shot spawns.
+        helper=str(Path(__file__).resolve().parent/"worker_request.py")
+        req=json.dumps({"root":str(self.root),"version":self.version,"fn":fn_name,"arg":arg,"timeout":self.timeout})
+        try:
+            cp=subprocess.run([sys.executable,helper],input=req,capture_output=True,text=True,timeout=self.timeout+15)
+        except subprocess.TimeoutExpired as e:
+            raise ConnectionError(f"worker request helper timeout; pending retained if persisted: {e}")
+        if cp.returncode!=0 or not cp.stdout.strip():
+            raise ConnectionError(f"worker helper failed rc={cp.returncode} stderr={cp.stderr[-500:]}")
+        out=json.loads(cp.stdout.strip().splitlines()[-1])
+        if not out["ok"]:raise ConnectionError(out["error"])
+        return out["value"]
+    def _worker_op(self,fn_name,arg):
+        assert os.getuid()==WORKER_UID[self.version], f"worker uid mismatch {os.getuid()}"
+        if fn_name=="request":
+            msg=arg
+            if msg.get("message_type")=="TICK" and msg.get("version_id")!=self.version:
+                # Cannot persist another version in this worker outbox; endpoint must reject impersonation.
+                return _socket_request(self.socket_path,msg,self.timeout)
+            if msg.get("message_type")=="TICK":
+                box=DurableOutbox(self.outbox_path,self.version)
+                try:
+                    box.persist_before_send(msg); box.mark_attempt(msg["idempotency_key"])
+                    try: resp=_socket_request(self.socket_path,msg,self.timeout)
+                    except Exception as e:
+                        box.mark_unknown(msg["idempotency_key"],repr(e)); raise
+                    if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
+                    else: box.mark_rejected(msg["idempotency_key"],resp)
+                    return resp
+                finally: box.close()
+            return _socket_request(self.socket_path,msg,self.timeout)
+        if fn_name=="recover":
+            box=DurableOutbox(self.outbox_path,self.version)
+            try:
+                pending=box.unconfirmed()
+                if not pending: return {"recovered":False}
+                msg=json.loads(pending["request_json"])  # exact original TICK, never QUERY_REQUEST
+                assert payload_hash(msg)==pending["payload_hash"]
+                box.mark_attempt(msg["idempotency_key"])
+                try: resp=_socket_request(self.socket_path,msg,self.timeout)
+                except Exception as e:
+                    box.mark_unknown(msg["idempotency_key"],repr(e)); raise
+                if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
+                else: box.mark_rejected(msg["idempotency_key"],resp)
+                return {"recovered":True,"request":msg,"response":resp}
+            finally: box.close()
+        if fn_name=="pending":
+            box=DurableOutbox(self.outbox_path,self.version)
+            try: return box.unconfirmed()
+            finally: box.close()
+        raise ValueError(fn_name)
+    def connect(self):
+        snap=self.request_raw(self._msg("QUERY_STATE",{},seq=0))["snapshot"]
+        self.snapshot=snap; self.sequence=snap["last_sequence"]+1
+        pending=self._as_worker("pending")
+        if pending:
+            # Must resolve exact original before any new business event.
+            rec=self.recover_pending()
+            if rec.get("recovered") and rec["response"].get("ok"):
+                self.snapshot=rec["response"]["result"]["snapshot"]; self.sequence=pending["event_sequence"]+1
+            elif rec.get("recovered"):
+                self.sequence=pending["event_sequence"]  # rejected: sequence not consumed by writer
+        return self.snapshot
+    def recover_pending(self):
+        return self._as_worker("recover")
+    def close(self): self.sock=None
+    def _msg(self,typ,payload,seq=None,key=None,now=None,market_ts=None):
+        now=now or time.time()
+        return {"protocol_version":PROTOCOL_VERSION,"request_id":str(uuid.uuid4()),"worker_id":self.worker_id,
+                "version_id":self.version,"message_type":typ,"event_sequence":self.sequence if seq is None else seq,
+                "event_timestamp":now,"market_timestamp":market_ts if market_ts is not None else now,
+                "payload":payload,"idempotency_key":key or f"{self.version}-{uuid.uuid4()}"}
+    def request_raw(self,msg):
+        return self._as_worker("request",msg)
+    def send_tick(self,payload,now,market_ts,key=None):
+        if self.sequence is None: raise ConnectionError("not connected; worker pauses writes, no DB fallback")
+        msg=self._msg("TICK",payload,now=now,market_ts=market_ts,key=key)
+        try: resp=self.request_raw(msg)
+        except Exception as e:
+            self.faults.append({"ts":time.time(),"error":repr(e),"idempotency_key":msg["idempotency_key"],"request":msg}); raise
+        if resp.get("ok"):
+            self.sequence+=1; self.snapshot=resp["result"].get("snapshot",self.snapshot)
+        return resp
+
+class StrategyWorker:
+    """Pure compute: snapshot in, IPC payload out. No DB/file writes."""
+    def __init__(self,root,version):
+        self.version=version; self.cfg=load_config(root,version)
+        assert self.cfg["safety_gate"]=="BLOCKED" and self.cfg["broker_orders"]=="FORBIDDEN"
+    def compute(self,market,snapshot,now=None):
+        now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+        if len(bars)<9 or price<=0: return None
+        k,d,j=kdj(bars); st=snapshot.get("state",{}); prev=st.get("prev_kd"); wait=st.get("wait_reset",False)
+        if k<=d: wait=False
+        golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+        received=float(market.get("received_ts") or market.get("market_ts") or 0)
+        gap_ok,gap_reason=check_bars(bars)
+        fresh=gap_ok and market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
+        events=[]; prev_fresh=st.get("prev_fresh")
+        if prev_fresh is not False and not fresh: events.append({"event_type":"MARKET_STALE","reason":str(market.get("continuity"))+" "+gap_reason})
+        elif prev_fresh is False and fresh: events.append({"event_type":"MARKET_RECOVERED","reason":"continuity OK and timestamps fresh"})
+        prev_gap=st.get("prev_data_gap")
+        if not gap_ok and prev_gap is not True: events.append({"event_type":"DATA_GAP","reason":gap_reason+" sim buy/sell banned"})
+        elif gap_ok and prev_gap is True: events.append({"event_type":"DATA_RECOVERED","reason":"recent 1m bars continuous"})
+        if golden: events.append({"event_type":"GOLDEN_CROSS","reason":"prev K<=D, current K>D"})
+        if death: events.append({"event_type":"DEATH_CROSS","reason":"prev K>=D, current K<D"})
+        pos=snapshot.get("position"); signal=""; reason=""; action=None; mark=None; slip=self.cfg["slippage_assumption_pct"]
+        if pos:
+            mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+            jpeak=pos["jpeak"]
+            if self.cfg["j_early_exit"] and j>=90: jpeak=max(jpeak or j,j)
+            mark={"mfe":mfe,"mae":mae,"jpeak":jpeak}; held=(now-pos["entry_ts"])/60; exit_reason=None
+            if price>=pos["entry_price"]*1.0015: exit_reason="TAKE_PROFIT_+0.15%"
+            elif price<=pos["entry_price"]*0.9975: exit_reason="STOP_LOSS_-0.25%"
+            elif self.cfg["j_early_exit"] and jpeak and j<=jpeak-3 and (price*(1-slip)-pos["entry_price"])*pos["qty"]-self.cfg["fee_round_trip_usd"]>0: exit_reason="J_EARLY_EXIT"
+            elif held>=90: exit_reason="MAX_HOLD_90M"
+            elif is_preclose(now): exit_reason="PRECLOSE_15:58_ET"
+            if exit_reason and fresh:
+                action={"type":"SELL","reason":exit_reason}; signal="SELL"; reason=exit_reason; wait=True
+                ev={"TAKE_PROFIT_+0.15%":"TAKE_PROFIT","STOP_LOSS_-0.25%":"STOP_LOSS","J_EARLY_EXIT":"J_EARLY_EXIT","MAX_HOLD_90M":"MAX_HOLD_EXIT","PRECLOSE_15:58_ET":"PRECLOSE_EXIT"}[exit_reason]
+                events += [{"event_type":"SELL_SIGNAL","reason":exit_reason,"fill_ref":False,"order_ref":True},{"event_type":"SELL_SIM_FILL","reason":exit_reason,"price":price*(1-slip),"fill_ref":True,"order_ref":True},{"event_type":ev,"reason":exit_reason,"fill_ref":True,"order_ref":True}]
+                if exit_reason.startswith("STOP_LOSS") and self.cfg["cooldown_min_after_stop"]:
+                    st=dict(st); st["cooldown_until"]=now+self.cfg["cooldown_min_after_stop"]*60
+                pos=None
+        if not pos and golden and not wait and fresh:
+            if now < (st.get("cooldown_until",0) or 0):
+                signal="GOLDEN_IN_COOLDOWN_VOID"; reason="cooldown signal void, no catch-up"
+            else:
+                action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"}; signal="BUY"; reason="NEW_GOLDEN_CROSS"
+                events += [{"event_type":"BUY_SIGNAL","reason":reason,"fill_ref":False,"order_ref":True},{"event_type":"BUY_SIM_FILL","reason":reason,"price":price*(1+slip),"fill_ref":True,"order_ref":True}]
+        elif golden and not signal:
+            signal="GOLDEN_NO_FILL"; reason="wait_reset" if wait else (gap_reason if not gap_ok else ("stale_or_discontinuous_market" if not fresh else "position_open"))
+        updates={"prev_kd":[k,d],"wait_reset":wait,"prev_fresh":fresh,"prev_data_gap":not gap_ok}
+        if "cooldown_until" in st: updates["cooldown_until"]=st["cooldown_until"]
+        return {"price":price,"k":k,"d":d,"j":j,"prev_k":prev[0] if prev else None,"prev_d":prev[1] if prev else None,
+                "golden":golden,"death":death,"fresh":fresh,"data_gap":not gap_ok,"gap_reason":gap_reason,
+                "continuity":market.get("continuity"),"received_ts":received,"bar":bars[-1],"signal":signal,"reason":reason,
+                "events":events,"state_updates":updates,"action":action,"position_mark":mark}
+
+
+===== staging/worker/worker_process.py =====
+"""Long-lived Phase7 worker process. Launcher drops to version UID/GID before exec
+(or this process drops itself if started privileged). Modes are test/staging only."""
+import json, os, socket, sqlite3, struct, sys, time, uuid
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from common import VERSIONS,WORKER_UID,WORKER_GID,drop_privileges,payload_hash
+from outbox import DurableOutbox
+from worker import _socket_request
+
+def buy_payload(now):
+    return {"price":100.0,"k":60,"d":50,"j":80,"prev_k":49,"prev_d":50,"golden":True,"death":False,
+      "fresh":True,"data_gap":False,"continuity":"OK","received_ts":now,
+      "bar":{"ts":int(now),"o":100,"h":101,"l":99,"c":100,"v":1000},"signal":"BUY","reason":"NEW_GOLDEN_CROSS",
+      "events":[{"event_type":"BUY_SIGNAL","reason":"NEW_GOLDEN_CROSS"},{"event_type":"BUY_SIM_FILL","reason":"NEW_GOLDEN_CROSS","price":100.05}],
+      "state_updates":{"prev_kd":[60,50],"wait_reset":False,"prev_fresh":True,"prev_data_gap":False},
+      "action":{"type":"BUY","reason":"NEW_GOLDEN_CROSS"},"position_mark":None}
+
+def main():
+    root=Path(sys.argv[1]); version=sys.argv[2]; mode=sys.argv[3]
+    if os.getuid()==0: drop_privileges(WORKER_UID[version],WORKER_GID[version])
+    assert os.getuid()==WORKER_UID[version] and os.getgid()==WORKER_GID[version]
+    print(f"WORKER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} version={version} mode={mode}",flush=True)
+    sock=root/"runtime"/f"{version}.sock"; box=DurableOutbox(root/"outbox"/version/"outbox.sqlite",version)
+    if mode=="send_buy_wait_ack":
+        key=sys.argv[4]; now=float(sys.argv[5])
+        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{version.lower()}",
+             "version_id":version,"message_type":"TICK","event_sequence":0,"event_timestamp":now,
+             "market_timestamp":now,"payload":buy_payload(now),"idempotency_key":key}
+        box.persist_before_send(msg); box.mark_attempt(key)
+        print("PERSISTED_AND_SENDING "+json.dumps({"request_id":msg["request_id"],"idempotency_key":key,"payload_hash":payload_hash(msg)}),flush=True)
+        resp=_socket_request(sock,msg,timeout=60)
+        box.mark_acked(key,resp); print("ACK "+json.dumps(resp),flush=True)
+    elif mode=="recover":
+        pending=box.unconfirmed()
+        if not pending:
+            print("NO_PENDING",flush=True); return
+        msg=json.loads(pending["request_json"])
+        print("RECOVERING_EXACT_TICK "+json.dumps({"request_id":msg["request_id"],"idempotency_key":msg["idempotency_key"],"payload_hash":pending["payload_hash"],"attempts":pending["attempts"]}),flush=True)
+        box.mark_attempt(msg["idempotency_key"])
+        resp=_socket_request(sock,msg,timeout=10)
+        if resp.get("ok"): box.mark_acked(msg["idempotency_key"],resp)
+        else: box.mark_rejected(msg["idempotency_key"],resp)
+        print("RECOVERED "+json.dumps(resp),flush=True)
+    elif mode=="attack":
+        results={}
+        for v in VERSIONS:
+            db=root/"test_dbs"/v/"db.sqlite"
+            for label,fn in [
+                ("append",lambda db=db: open(db,"ab").write(b"x")),
+                ("sqlite_write",lambda db=db: sqlite3.connect(db).execute("INSERT INTO state VALUES('attack','1')")),
+                ("socket_connect",lambda v=v: socket.socket(socket.AF_UNIX,socket.SOCK_STREAM).connect(str(root/"runtime"/f"{v}.sock"))),
+            ]:
+                try: fn(); results[f"{v}:{label}"]="ALLOWED"
+                except Exception as e: results[f"{v}:{label}"]=f"DENIED:{type(e).__name__}:{e}"
+        # Impersonation through own socket claiming another version.
+        other=[v for v in VERSIONS if v!=version][0]; now=time.time()
+        msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{other.lower()}",
+             "version_id":other,"message_type":"PING","event_sequence":0,"event_timestamp":now,
+             "market_timestamp":now,"payload":{},"idempotency_key":f"impersonate-{version}-{other}"}
+        try: results["impersonate_other_version"]= _socket_request(sock,msg,timeout=5)
+        except Exception as e: results["impersonate_other_version"]=f"DENIED:{e}"
+        print("ATTACK_RESULTS "+json.dumps(results),flush=True)
+    else: raise ValueError(mode)
+    box.close()
+if __name__=="__main__": main()
+
+
+===== staging/worker/worker_request.py =====
+"""One-shot dropped-identity worker request executor (no fork from threaded launcher).
+Reads JSON {root,version,fn,arg} on stdin, drops to version UID/GID, executes, prints JSON."""
+import json,os,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from common import WORKER_UID,WORKER_GID,drop_privileges
+from worker import WorkerClient
+def main():
+    req=json.load(sys.stdin);version=req["version"]
+    if os.getuid()==0:drop_privileges(WORKER_UID[version],WORKER_GID[version])
+    client=WorkerClient(req["root"],version,timeout=req.get("timeout",5))
+    try:
+        value=client._worker_op(req["fn"],req.get("arg"))
+        print(json.dumps({"ok":True,"value":value}))
+    except BaseException as e:
+        print(json.dumps({"ok":False,"error":repr(e)}))
+if __name__=="__main__":main()
+
+
+===== staging/writer/__init__.py =====
+
+
+===== staging/writer/writer.py =====
+"""Single Writer: sole DB writer for four Phase6 STAGING databases.
+Local simulation only. SAFETY_GATE must be BLOCKED; no broker code/path."""
+import fcntl, hashlib, json, os, socket, sqlite3, struct, sys, threading, time
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"common"))
+from common import VERSIONS,WORKER_TO_VERSION,PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MESSAGE_TYPES,REQUIRED_TABLES,load_config,sha256_file,WRITER_UID,WRITER_GID,WORKER_UID,WORKER_GID,UID_TO_VERSION,payload_hash,drop_privileges
+
+class Reject(Exception):
+    def __init__(self,code,detail=""): super().__init__(detail or code); self.code=code; self.detail=detail
+
+def _num(x):
+    return isinstance(x,(int,float)) and not isinstance(x,bool) and x==x and abs(x)!=float("inf")
+
+class WriterCore:
+    def __init__(self,root,crash_hook=None):
+        self.root=Path(root); self.crash_hook=crash_hook; self.lock=threading.RLock(); self.conns={}; self.configs={}
+        for v in VERSIONS:
+            cfg=load_config(self.root,v); self.configs[v]=cfg
+            if cfg.get("safety_gate")!="BLOCKED" or cfg.get("broker_orders")!="FORBIDDEN":
+                raise Reject("SAFETY_GATE_NOT_BLOCKED",v)
+            if abs(cfg.get("fee_buy_usd",0)-2.1)>1e-9 or abs(cfg.get("fee_sell_usd",0)-2.1)>1e-9 or abs(cfg.get("fee_round_trip_usd",0)-4.2)>1e-9:
+                raise Reject("FEE_CONFIG_MISMATCH",v)
+            p=self.root/"test_dbs"/v/"db.sqlite"
+            if not p.is_file(): raise Reject("DB_MISSING",str(p))
+            c=sqlite3.connect(p,timeout=2,isolation_level=None,check_same_thread=False)
+            c.row_factory=sqlite3.Row; c.execute("PRAGMA busy_timeout=2000"); c.execute("PRAGMA foreign_keys=ON")
+            try:
+                if c.execute("PRAGMA integrity_check").fetchone()[0]!="ok": raise Reject("DB_CORRUPT",v)
+                tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if not REQUIRED_TABLES.issubset(tables): raise Reject("DB_SCHEMA_MISMATCH",f"{v} missing {sorted(REQUIRED_TABLES-tables)}")
+                acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
+                if acct is None: raise Reject("ACCOUNT_MISSING_NO_AUTOINIT",v)
+                if abs(acct["initial"]-cfg["budget_usd"])>1e-9: raise Reject("ACCOUNT_INITIAL_MISMATCH",v)
+            except sqlite3.DatabaseError as e:
+                c.close(); raise Reject("DB_CORRUPT",f"{v}:{e}")
+            self.conns[v]=c
+        self.recover_claimed()
+    def close(self):
+        for c in self.conns.values():
+            try:c.close()
+            except Exception:pass
+    def audit(self,c,v,req,action,detail=""):
+        c.execute("INSERT INTO writer_audit(ts,version_id,request_id,idempotency_key,action,detail) VALUES(?,?,?,?,?,?)",
+                  (time.time(),v,req.get("request_id") if req else None,req.get("idempotency_key") if req else None,action,str(detail)[:500]))
+    def recover_claimed(self):
+        # CLAIMED and business+COMMITTED are separate txns; business and COMMITTED
+        # are one txn. Therefore CLAIMED after restart proves business did not commit.
+        for v,c in self.conns.items():
+            rows=c.execute("SELECT * FROM writer_requests WHERE status='CLAIMED'").fetchall()
+            if rows:
+                c.execute("BEGIN IMMEDIATE")
+                for r in rows:
+                    c.execute("UPDATE writer_requests SET status='RECOVERABLE',updated_ts=? WHERE idempotency_key=?",(time.time(),r["idempotency_key"]))
+                    self.audit(c,v,dict(r),"RECOVER_CLAIMED_TO_RECOVERABLE","business txn had not committed; retry with same key required")
+                c.execute("COMMIT")
+    def validate(self,msg):
+        if not isinstance(msg,dict): raise Reject("BAD_MESSAGE")
+        req=["protocol_version","request_id","worker_id","version_id","message_type","event_sequence","event_timestamp","market_timestamp","payload","idempotency_key"]
+        if any(k not in msg for k in req): raise Reject("MISSING_FIELD",str([k for k in req if k not in msg]))
+        if msg["protocol_version"]!=PROTOCOL_VERSION: raise Reject("BAD_PROTOCOL_VERSION")
+        if msg["version_id"] not in VERSIONS: raise Reject("UNKNOWN_VERSION")
+        if WORKER_TO_VERSION.get(msg["worker_id"])!=msg["version_id"]: raise Reject("WORKER_VERSION_BINDING")
+        if msg["message_type"] not in MESSAGE_TYPES: raise Reject("UNKNOWN_MESSAGE_TYPE")
+        if not isinstance(msg["request_id"],str) or not msg["request_id"]: raise Reject("BAD_REQUEST_ID")
+        if not isinstance(msg["idempotency_key"],str) or not msg["idempotency_key"] or len(msg["idempotency_key"])>200: raise Reject("BAD_IDEMPOTENCY_KEY")
+        if not isinstance(msg["event_sequence"],int) or isinstance(msg["event_sequence"],bool) or msg["event_sequence"]<0: raise Reject("BAD_SEQUENCE")
+        if not _num(msg["event_timestamp"]) or not _num(msg["market_timestamp"]): raise Reject("BAD_TIMESTAMP")
+        if not isinstance(msg["payload"],dict): raise Reject("BAD_PAYLOAD")
+        if len(json.dumps(msg).encode())>MAX_MESSAGE_BYTES: raise Reject("MESSAGE_TOO_LARGE")
+    def state_snapshot(self,v):
+        c=self.conns[v]; acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
+        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        st={r["k"]:json.loads(r["v"]) for r in c.execute("SELECT k,v FROM state")}
+        return {"version_id":v,"cash":acct["cash"],"initial":acct["initial"],"realized":acct["realized"],
+                "position":dict(pos) if pos else None,"state":st,
+                "last_sequence":st.get("last_sequence",-1)}
+    def process(self,msg,peer_uid=None):
+        with self.lock:
+            try:
+                self.validate(msg)
+                v=msg["version_id"]; c=self.conns[v]
+                if peer_uid is not None and peer_uid!=WORKER_UID[v]:
+                    raise Reject("PEER_UID_VERSION_BINDING",f"peer_uid={peer_uid} expected={WORKER_UID[v]} version={v}")
+                if msg["message_type"]=="PING": return {"ok":True,"status":"PONG","version_id":v}
+                if msg["message_type"]=="QUERY_STATE": return {"ok":True,"status":"STATE","snapshot":self.state_snapshot(v)}
+                if msg["message_type"]=="QUERY_REQUEST":
+                    r=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
+                    if not r: return {"ok":False,"status":"NOT_FOUND"}
+                    return {"ok":True,"status":r["status"],"result":json.loads(r["result_json"]) if r["result_json"] else None}
+                return self._tick(msg)
+            except Reject as e:
+                return {"ok":False,"status":"REJECTED","code":e.code,"detail":e.detail}
+            except sqlite3.DatabaseError as e:
+                return {"ok":False,"status":"REJECTED","code":"DB_ERROR_FAIL_CLOSED","detail":str(e)}
+    def _tick(self,msg):
+        v=msg["version_id"]; c=self.conns[v]; cfg=self.configs[v]; p=msg["payload"]
+        business={k:msg[k] for k in ("protocol_version","worker_id","version_id","message_type","event_sequence","market_timestamp","payload","idempotency_key")}
+        payload_hash_value=payload_hash(msg)
+        # Cross-version idempotency-key reuse check (single writer serializes).
+        for ov,oc in self.conns.items():
+            if ov!=v and oc.execute("SELECT 1 FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone():
+                raise Reject("IDEMPOTENCY_KEY_CROSS_VERSION",ov)
+        existing=c.execute("SELECT * FROM writer_requests WHERE idempotency_key=?",(msg["idempotency_key"],)).fetchone()
+        if existing:
+            if existing["payload_hash"]!=payload_hash_value: raise Reject("IDEMPOTENCY_KEY_PAYLOAD_MISMATCH")
+            if existing["status"]=="COMMITTED":
+                return {"ok":True,"status":"COMMITTED","duplicate":True,"result":json.loads(existing["result_json"])}
+            if existing["status"] in ("CLAIMED","RECOVERABLE"):
+                pass # safe retry below; CLAIMED proves prior business txn did not commit
+            else:
+                return {"ok":False,"status":existing["status"],"duplicate":True,"result":json.loads(existing["result_json"]) if existing["result_json"] else None}
+        else:
+            c.execute("BEGIN IMMEDIATE")
+            try:
+                c.execute("INSERT INTO writer_requests VALUES(?,?,?,?,?,'CLAIMED',?,NULL,?,?)",
+                          (msg["idempotency_key"],msg["request_id"],msg["worker_id"],v,msg["event_sequence"],payload_hash_value,time.time(),time.time()))
+                self.audit(c,v,msg,"CLAIMED","")
+                c.execute("COMMIT")
+            except Exception:
+                c.execute("ROLLBACK"); raise
+        if self.crash_hook: self.crash_hook("after_claim",msg)
+        # Business transaction: all DB effects + COMMITTED ledger atomically.
+        try:
+            c.execute("BEGIN IMMEDIATE")
+            result=self._apply_tick(c,cfg,msg)
+            c.execute("UPDATE writer_requests SET status='COMMITTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
+                      (json.dumps(result),time.time(),msg["idempotency_key"]))
+            self.audit(c,v,msg,"COMMITTED",result.get("signal",""))
+            if self.crash_hook: self.crash_hook("before_business_commit",msg)
+            c.execute("COMMIT")
+        except Reject as e:
+            try:c.execute("ROLLBACK")
+            except Exception:pass
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("UPDATE writer_requests SET status='REJECTED',result_json=?,updated_ts=? WHERE idempotency_key=?",
+                      (json.dumps({"code":e.code,"detail":e.detail}),time.time(),msg["idempotency_key"]))
+            self.audit(c,v,msg,"REJECTED_ROLLBACK",e.code); c.execute("COMMIT")
+            return {"ok":False,"status":"REJECTED","code":e.code,"detail":e.detail}
+        except Exception as e:
+            try:c.execute("ROLLBACK")
+            except Exception:pass
+            # Leave CLAIMED/RECOVERABLE for safe retry; audit best-effort.
+            try:
+                c.execute("BEGIN IMMEDIATE"); self.audit(c,v,msg,"BUSINESS_ERROR_ROLLBACK",repr(e)); c.execute("COMMIT")
+            except Exception:pass
+            raise
+        if self.crash_hook: self.crash_hook("after_business_commit_before_ack",msg)
+        return {"ok":True,"status":"COMMITTED","duplicate":False,"result":result}
+    def _apply_tick(self,c,cfg,msg):
+        v=msg["version_id"]; p=msg["payload"]; now=float(msg["event_timestamp"]); mts=float(msg["market_timestamp"])
+        for k in ("price","k","d","j","fresh","data_gap","continuity","bar","state_updates","events","action"):
+            if k not in p: raise Reject("MISSING_PAYLOAD_FIELD",k)
+        price=p["price"]
+        if not _num(price) or price<=0: raise Reject("BAD_PRICE")
+        for k in ("k","d","j"):
+            if not _num(p[k]): raise Reject("BAD_INDICATOR",k)
+        last=c.execute("SELECT v FROM state WHERE k='last_sequence'").fetchone()
+        last_seq=json.loads(last[0]) if last else -1
+        if msg["event_sequence"]<=last_seq: raise Reject("DUPLICATE_OR_STALE_SEQUENCE",f"seq={msg['event_sequence']} last={last_seq}")
+        received=p.get("received_ts",mts)
+        fresh_calc=(p["continuity"]=="OK" and not p["data_gap"] and abs(now-mts)<=120 and _num(received) and abs(now-received)<=10)
+        if bool(p["fresh"])!=bool(fresh_calc): raise Reject("FRESHNESS_MISMATCH",f"claimed={p['fresh']} calc={fresh_calc}")
+        action=p["action"]
+        if action is not None:
+            if not isinstance(action,dict) or action.get("type") not in ("BUY","SELL"): raise Reject("BAD_ACTION")
+            if not fresh_calc: raise Reject("STALE_OR_GAP_TRADE_BANNED")
+        acct=c.execute("SELECT * FROM account WHERE id=1").fetchone()
+        if acct is None: raise Reject("ACCOUNT_MISSING_NO_AUTOINIT")
+        cash,realized=acct["cash"],acct["realized"]
+        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        signal=p.get("signal","") or ""; reason=p.get("reason","") or ""; fill_price=None
+        oid=None
+        if action and action["type"]=="BUY":
+            if pos: raise Reject("POSITION_ALREADY_OPEN")
+            oid=f"{v}-BUY-{int(mts)}-{int(p['k']*1000)}"
+            slip=cfg["slippage_assumption_pct"]; fill_price=price*(1+slip); fee=cfg["fee_buy_usd"]
+            qty=int((min(cfg["budget_usd"],cash)-fee)//fill_price)
+            if qty<=0: raise Reject("INSUFFICIENT_CASH")
+            c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"BUY",action.get("reason","NEW_GOLDEN_CROSS"),price))
+            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"BUY",fill_price,qty,fee,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+            c.execute("INSERT INTO positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) VALUES(?,?,?,?,0,0,'OPEN',?)",
+                      (now,fill_price,qty,p["j"] if p["j"]>=90 else None,fee))
+            cash-=fill_price*qty+fee; c.execute("UPDATE account SET cash=? WHERE id=1",(cash,))
+            signal,reason="BUY",action.get("reason","NEW_GOLDEN_CROSS")
+        elif action and action["type"]=="SELL":
+            if not pos: raise Reject("NO_OPEN_POSITION")
+            oid=f"{v}-SELL-{int(pos['entry_ts'])}"
+            slip=cfg["slippage_assumption_pct"]; fill_price=price*(1-slip)
+            fee_sell=cfg["fee_sell_usd"]; fee_buy=pos["buy_fee"] if pos["buy_fee"] is not None else cfg["fee_buy_usd"]
+            pnl_gross=(fill_price-pos["entry_price"])*pos["qty"]; pnl=pnl_gross-fee_buy-fee_sell
+            held=(now-pos["entry_ts"])/60; mfe=max(pos["mfe"] or 0,price/pos["entry_price"]-1); mae=min(pos["mae"] or 0,price/pos["entry_price"]-1)
+            c.execute("INSERT INTO sim_orders VALUES(?,?,?,?,?,'FILLED_SIM')",(oid,now,"SELL",action.get("reason",""),price))
+            c.execute("INSERT INTO sim_fills VALUES(?,?,?,?,?,?,?,?,NULL,?)",(oid+"-F",oid,now,"SELL",fill_price,pos["qty"],fee_sell,slip,"last_done adverse slippage assumption; spread UNVERIFIED no bid/ask"))
+            mark=p.get("position_mark") if isinstance(p.get("position_mark"),dict) else {}
+            c.execute("UPDATE positions SET status='CLOSED',mfe=?,mae=?,jpeak=? WHERE id=?",(mfe,mae,mark.get("jpeak",pos["jpeak"]),pos["id"]))
+            c.execute("INSERT INTO trades(entry_ts,exit_ts,entry_price,exit_price,qty,reason,pnl_net,duration_min,mfe,mae,pnl_gross,fee_buy,fee_sell) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (pos["entry_ts"],now,pos["entry_price"],fill_price,pos["qty"],action.get("reason",""),pnl,held,mfe,mae,pnl_gross,fee_buy,fee_sell))
+            cash+=fill_price*pos["qty"]-fee_sell; realized+=pnl
+            c.execute("UPDATE account SET cash=?,realized=? WHERE id=1",(cash,realized))
+            signal,reason="SELL",action.get("reason","")
+        # Position marks / jpeak from worker-computed state (validated numeric).
+        pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        if pos and isinstance(p.get("position_mark"),dict):
+            m=p["position_mark"]
+            c.execute("UPDATE positions SET mfe=?,mae=?,jpeak=? WHERE id=?",(m.get("mfe",pos["mfe"]),m.get("mae",pos["mae"]),m.get("jpeak",pos["jpeak"]),pos["id"]))
+            pos=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        for ev in p["events"]:
+            if not isinstance(ev,dict) or "event_type" not in ev: raise Reject("BAD_EVENT")
+            c.execute("INSERT INTO signal_events(version,event_timestamp,market_timestamp,price,k,d,j,event_type,reason,simulated_order_id,simulated_fill_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                      (v,now,mts,ev.get("price",price),p["k"],p["d"],p["j"],str(ev["event_type"])[:80],str(ev.get("reason",""))[:300],oid if action and ev.get("order_ref") else None,(oid+"-F") if action and ev.get("fill_ref") else None))
+        if not isinstance(p["state_updates"],dict): raise Reject("BAD_STATE_UPDATES")
+        for k,val in p["state_updates"].items():
+            if k in ("last_sequence",): continue
+            c.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(str(k),json.dumps(val)))
+        c.execute("INSERT OR REPLACE INTO state VALUES('last_sequence',?)",(json.dumps(msg["event_sequence"]),))
+        unreal=((price-pos["entry_price"])*pos["qty"]) if pos else 0.0
+        equity=cash+((price*pos["qty"]) if pos else 0)
+        bar=p["bar"] if isinstance(p["bar"],dict) else {}
+        minute=time.strftime("%Y-%m-%dT%H:%M",time.gmtime(now+8*3600))
+        cols=[r[1] for r in c.execute("PRAGMA table_info(minute_records)")]
+        vals=(minute,now,bar.get("o",price),bar.get("h",price),bar.get("l",price),bar.get("c",price),bar.get("v",0),p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,price if signal else None,reason,fill_price,pos["qty"] if pos else 0,pos["entry_price"] if pos else None,realized,unreal,cash,equity,(equity/cfg["budget_usd"]-1)*100,mts,"STAGING_LOCAL_SIM",p["continuity"],received,p["continuity"])
+        ph=",".join("?"*len(vals)); names=",".join(cols[:len(vals)])
+        preserve={"golden","death","signal","signal_price","reason","fill_price"}
+        updates=",".join((f"{col}=CASE WHEN minute_records.signal IS NOT NULL AND minute_records.signal<>'' THEN minute_records.{col} ELSE excluded.{col} END" if col in preserve else f"{col}=excluded.{col}") for col in cols[1:len(vals)])
+        c.execute(f"INSERT INTO minute_records({names}) VALUES({ph}) ON CONFLICT(minute) DO UPDATE SET {updates} WHERE excluded.ts>minute_records.ts",vals)
+        for mins,col in [(1,"post_1m"),(3,"post_3m"),(5,"post_5m"),(10,"post_10m"),(15,"post_15m")]:
+            c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+        c.execute("INSERT INTO second_records(ts,market_ts,price,k,d,j,prev_k,prev_d,golden,death,signal,reason,fresh,data_gap,pos_qty,cash,equity,continuity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (now,mts,price,p["k"],p["d"],p["j"],p.get("prev_k"),p.get("prev_d"),int(bool(p.get("golden"))),int(bool(p.get("death"))),signal,reason,int(fresh_calc),int(bool(p["data_gap"])),pos["qty"] if pos else 0,cash,equity,p["continuity"]))
+        last_eq=c.execute("SELECT v FROM state WHERE k='last_equity_minute'").fetchone()
+        if not last_eq or json.loads(last_eq[0])!=minute:
+            c.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal))
+            c.execute("INSERT OR REPLACE INTO state VALUES('last_equity_minute',?)",(json.dumps(minute),))
+        acct2=c.execute("SELECT * FROM account WHERE id=1").fetchone(); pos2=c.execute("SELECT * FROM positions WHERE status='OPEN'").fetchone()
+        st2={r["k"]:json.loads(r["v"]) for r in c.execute("SELECT k,v FROM state")}
+        snapshot={"version_id":v,"cash":acct2["cash"],"initial":acct2["initial"],"realized":acct2["realized"],"position":dict(pos2) if pos2 else None,"state":st2,"last_sequence":st2.get("last_sequence",-1)}
+        return {"snapshot":snapshot,"version_id":v,"signal":signal,"reason":reason,"fill_price":fill_price,"cash":cash,"realized":realized,"equity":equity,"pos_qty":pos["qty"] if pos else 0,"order_id":oid if action else None}
+    def backup(self,version,dest_dir):
+        if version not in VERSIONS: raise Reject("UNKNOWN_VERSION")
+        dest_dir=Path(dest_dir); dest_dir.mkdir(parents=True,exist_ok=True)
+        dest=dest_dir/f"{version}-{int(time.time()*1000)}.sqlite"
+        with self.lock:
+            src=self.conns[version]; dst=sqlite3.connect(dest)
+            try:
+                src.backup(dst)  # SQLite Backup API, transaction-consistent
+                dst.commit()
+                integ=dst.execute("PRAGMA integrity_check").fetchone()[0]
+                acct=dst.execute("SELECT * FROM account").fetchall()
+            finally: dst.close()
+        return {"version_id":version,"backup":str(dest),"sha256":sha256_file(dest),"integrity":integ,"account":acct,"ts":time.time()}
+
+class WriterServer:
+    """Per-version UDS endpoints. Socket file group=that worker gid, mode 0660;
+    SO_PEERCRED uid must exactly equal that version's worker uid. No TCP."""
+    def __init__(self,root,runtime_dir,crash_hook=None,drop_ack=False):
+        self.root=Path(root); self.runtime=Path(runtime_dir); self.crash_hook=crash_hook; self.drop_ack=drop_ack
+        self.runtime.mkdir(parents=True,exist_ok=True)
+        # runtime dir traverse-only for workers; writer owns it when dropped.
+        try: os.chmod(self.runtime,0o711)
+        except Exception: pass
+        self.lock_path=self.runtime/"writer.lock"
+        self._lock_fd=os.open(self.lock_path,os.O_CREAT|os.O_RDWR,0o600)
+        try: fcntl.flock(self._lock_fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: raise Reject("WRITER_ALREADY_RUNNING")
+        self.core=WriterCore(self.root,crash_hook=crash_hook)
+        self.socks={}; self.sem=threading.BoundedSemaphore(128); self.stop_flag=False; self.threads=[]
+        for v in VERSIONS:
+            sp=self.runtime/f"{v}.sock"
+            if sp.exists(): sp.unlink()  # flock above, not socket presence, is identity authority
+            sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); sock.bind(str(sp))
+            try: os.chown(sp,os.getuid(),WORKER_GID[v])
+            except Exception: pass
+            os.chmod(sp,0o660); sock.listen(128); self.socks[v]=sock
+        # Back-compat path name for tests/tools: not a socket, points to runtime dir listing.
+        self.socket_path=self.runtime
+    def serve_forever(self):
+        for v,sock in self.socks.items():
+            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
+        for t in self.threads: t.join()
+    def _accept_loop(self,v,sock):
+        while not self.stop_flag:
+            try: conn,_=sock.accept()
+            except OSError: break
+            if not self.sem.acquire(blocking=False):
+                conn.close(); continue
+            threading.Thread(target=self._handle,args=(v,conn),daemon=True).start()
+    def start(self):
+        for v,sock in self.socks.items():
+            t=threading.Thread(target=self._accept_loop,args=(v,sock),daemon=True); t.start(); self.threads.append(t)
+    def _handle(self,endpoint_version,conn):
+        try:
+            cred=conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("iII"))
+            _pid,uid,gid=struct.unpack("iII",cred)
+            while True:
+                hdr=self._recv_exact(conn,4)
+                if not hdr: return
+                (n,)=struct.unpack("!I",hdr)
+                if n>MAX_MESSAGE_BYTES:
+                    self._send(conn,{"ok":False,"status":"REJECTED","code":"MESSAGE_TOO_LARGE"}); return
+                data=self._recv_exact(conn,n)
+                if data is None: return
+                try: msg=json.loads(data)
+                except Exception:
+                    self._send(conn,{"ok":False,"status":"REJECTED","code":"BAD_JSON"}); continue
+                # Endpoint binding plus peer uid binding; claimed fields alone prove nothing.
+                if isinstance(msg,dict) and msg.get("version_id")!=endpoint_version:
+                    resp={"ok":False,"status":"REJECTED","code":"ENDPOINT_VERSION_BINDING","detail":f"endpoint={endpoint_version} claimed={msg.get('version_id')} peer_uid={uid} peer_gid={gid}"}
+                else:
+                    resp=self.core.process(msg,peer_uid=uid)
+                if self.drop_ack and isinstance(msg,dict) and msg.get("message_type")=="TICK" and resp.get("ok"):
+                    # Committed in DB, ACK deliberately withheld (fault injection).
+                    time.sleep(30); return
+                self._send(conn,resp)
+        except Exception:
+            return
+        finally:
+            self.sem.release()
+            try:conn.close()
+            except Exception:pass
+    @staticmethod
+    def _recv_exact(conn,n):
+        buf=b""
+        while len(buf)<n:
+            chunk=conn.recv(n-len(buf))
+            if not chunk: return None
+            buf+=chunk
+        return buf
+    @staticmethod
+    def _send(conn,obj):
+        data=json.dumps(obj).encode(); conn.sendall(struct.pack("!I",len(data))+data)
+    def close(self):
+        self.stop_flag=True
+        for sock in self.socks.values():
+            try:sock.close()
+            except Exception:pass
+        self.core.close()
+        for v in VERSIONS:
+            try:(self.runtime/f"{v}.sock").unlink()
+            except FileNotFoundError:pass
+        try:fcntl.flock(self._lock_fd,fcntl.LOCK_UN); os.close(self._lock_fd)
+        except Exception:pass
+
+if __name__=="__main__":
+    root=Path(sys.argv[1]); runtime=Path(sys.argv[2])
+    # Irreversible drop when launched privileged; no-op if already writer uid.
+    if os.getuid()==0:
+        # Writer keeps worker gids only as supplementary groups so it can chgrp
+        # each socket to that worker's gid; primary gid/uid are writer-only.
+        os.setgroups([WORKER_GID[v] for v in VERSIONS]); os.setgid(WRITER_GID); os.setuid(WRITER_UID)
+    crash_at=os.environ.get("PHASE7_CRASH_AT",os.environ.get("PHASE6_CRASH_AT",""))
+    drop_ack=os.environ.get("PHASE7_DROP_ACK","")=="1"
+    def hook(point,msg):
+        if crash_at and point==crash_at:
+            os.kill(os.getpid(),9)
+    server=WriterServer(root,runtime,crash_hook=hook if crash_at else None,drop_ack=drop_ack)
+    print(f"WRITER_READY pid={os.getpid()} uid={os.getuid()} gid={os.getgid()} runtime={runtime}",flush=True)
+    server.serve_forever()
+
+
+===== tests/__init__.py =====
+
+
+===== tests/perf_phase6.py =====
+import json,os,resource,statistics,sys,threading,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tests")); sys.path.insert(0,str(ROOT/"staging/common"));sys.path.insert(0,str(ROOT/"staging/writer"));sys.path.insert(0,str(ROOT/"staging/worker"))
+from test_phase6 import make_root,payload,msg
+from writer import WriterServer,WriterCore
+from worker import WorkerClient
+from common import VERSIONS
+root=make_root(); srv=WriterServer(root,root/"runtime/writer.sock"); srv.start()
+clients={v:WorkerClient(root/"runtime/writer.sock",v) for v in VERSIONS}
+for c in clients.values(): c.connect()
+lat=[]; start=time.time(); rss0=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+def run(v):
+ for i in range(250):
+  now=time.time(); t=time.perf_counter(); r=clients[v].send_tick(payload(now),now,now,key=f"PERF-{v}-{i}"); lat.append((time.perf_counter()-t)*1000)
+  assert r["ok"],r
+ts=[threading.Thread(target=run,args=(v,)) for v in VERSIONS]; [t.start() for t in ts]; [t.join() for t in ts]
+elapsed=time.time()-start; lat.sort()
+def pct(p): return lat[min(len(lat)-1,int(len(lat)*p))]
+# core single DB write latency
+core_lat=[]
+for i in range(100):
+ now=time.time(); t=time.perf_counter(); srv.core.process(msg("V36",1000+i,now=now)); core_lat.append((time.perf_counter()-t)*1000)
+core_lat.sort()
+out={"events":len(lat),"elapsed_s":elapsed,"events_per_min":len(lat)/elapsed*60,"ipc_ms":{"avg":statistics.mean(lat),"p95":pct(.95),"p99":pct(.99),"max":lat[-1]},
+"db_write_ms":{"avg":statistics.mean(core_lat),"p95":core_lat[94],"p99":core_lat[98]},
+"rss_kb_start":rss0,"rss_kb_end":resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+"cpu_s":resource.getrusage(resource.RUSAGE_SELF).ru_utime+resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+"db_bytes":{v:(root/"test_dbs"/v/"db.sqlite").stat().st_size for v in VERSIONS},
+"note":"short isolated perf run; long-run memory growth NOT VERIFIED"}
+print(json.dumps(out,indent=2)); (ROOT/"reports/PERFORMANCE_RAW.json").write_text(json.dumps(out,indent=2))
+for c in clients.values(): c.close()
+srv.close()
+
+
+===== tests/test_phase6_regression.py =====
+import copy, json, os, shutil, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time, unittest, uuid
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"staging/common")); sys.path.insert(0,str(ROOT/"staging/writer")); sys.path.insert(0,str(ROOT/"staging/worker"))
+from common import VERSIONS,init_test_dbs,load_config,apply_staging_permissions
+from writer import WriterCore,WriterServer,Reject
+from worker import WorkerClient,StrategyWorker,kdj
+
+def make_root():
+    d=Path(tempfile.mkdtemp(prefix="phase7-p6-")); shutil.copytree(ROOT/"config",d/"config"); init_test_dbs(d); apply_staging_permissions(d); return d
+def payload(now,action=None,signal="",fresh=True):
+    return {"price":100.0,"k":60,"d":50,"j":80,"prev_k":49,"prev_d":50,"golden":bool(action and action["type"]=="BUY"),"death":False,
+      "fresh":fresh,"data_gap":False,"continuity":"OK" if fresh else "STALE_OR_MARKET_CLOSED","received_ts":now,
+      "bar":{"ts":int(now),"o":100,"h":101,"l":99,"c":100,"v":1000},"signal":signal,"reason":action.get("reason","") if action else "",
+      "events":[],"state_updates":{"prev_kd":[60,50],"wait_reset":False},"action":action,"position_mark":None}
+def msg(v,seq,now=None,action=None,key=None,worker=None):
+    now=now or time.time()
+    return {"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":worker or f"worker-{v.lower()}","version_id":v,
+      "message_type":"TICK","event_sequence":seq,"event_timestamp":now,"market_timestamp":now,
+      "payload":payload(now,action),"idempotency_key":key or f"{v}-{seq}-{uuid.uuid4()}"}
+def counts(root,v):
+    c=sqlite3.connect(f"file:{root}/test_dbs/{v}/db.sqlite?mode=ro",uri=True)
+    r={t:c.execute(f"select count(*) from {t}").fetchone()[0] for t in ["positions","sim_orders","sim_fills","trades","second_records"]}
+    r["account"]=c.execute("select initial,cash,realized from account").fetchone(); r["integrity"]=c.execute("pragma integrity_check").fetchone()[0]; c.close(); return r
+
+class Phase6(unittest.TestCase):
+    def test_A_writer_unique_100(self):
+        root=make_root(); srv=WriterServer(root,root/"runtime"); srv.start(); rejected=0
+        try:
+            for _ in range(100):
+                try: WriterServer(root,root/"runtime")
+                except Reject as e:
+                    self.assertEqual(e.code,"WRITER_ALREADY_RUNNING"); rejected+=1
+        finally: srv.close()
+        print(f"A writer_unique rejected={rejected}/100"); self.assertEqual(rejected,100)
+    def test_B_four_workers_100_rounds(self):
+        root=make_root(); srv=WriterServer(root,root/"runtime"); srv.start(); clients={}
+        try:
+            for v in VERSIONS:
+                cl=WorkerClient(root,v); cl.connect(); clients[v]=cl
+            ok=0
+            for rnd in range(100):
+                results={}
+                def send(v):
+                    now=time.time(); results[v]=clients[v].send_tick(payload(now),now,now,key=f"B-{v}-{rnd}")
+                ts=[threading.Thread(target=send,args=(v,)) for v in VERSIONS]
+                [t.start() for t in ts]; [t.join() for t in ts]
+                ok+=sum(1 for r in results.values() if r.get("ok"))
+            print(f"B four_workers ok={ok}/400 rounds=100"); self.assertEqual(ok,400)
+        finally:
+            [c.close() for c in clients.values()]; srv.close()
+    def test_C_cross_version_100(self):
+        root=make_root(); core=WriterCore(root); rejected=0
+        for i in range(100):
+            r=core.process(msg("V361",i,worker="worker-v36"))
+            rejected+= (not r["ok"] and r["code"]=="WORKER_VERSION_BINDING")
+        core.close(); print(f"C cross_version rejected={rejected}/100"); self.assertEqual(rejected,100)
+    def test_D_idempotent_duplicate_100(self):
+        root=make_root(); core=WriterCore(root); m=msg("V36",0,action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"},key="D-KEY")
+        first=core.process(copy.deepcopy(m)); dup=0
+        for _ in range(100):
+            r=core.process(copy.deepcopy(m)); dup+=(r["ok"] and r["duplicate"] and r["result"]==first["result"])
+        c=counts(root,"V36"); core.close(); print(f"D duplicate original={dup}/100 orders={c['sim_orders']}")
+        self.assertEqual((dup,c["sim_orders"],c["positions"]),(100,1,1))
+    def _subprocess_writer(self,root,crash=""):
+        env=dict(os.environ); env["PHASE7_CRASH_AT"]=crash
+        p=subprocess.Popen([sys.executable,str(ROOT/"staging/writer/writer.py"),str(root),str(root/"runtime")],
+                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+        line=p.stdout.readline(); self.assertIn("WRITER_READY",line); return p
+    def test_E_ack_loss_100(self):
+        ok=0
+        for i in range(100):
+            root=make_root(); p=self._subprocess_writer(root,"after_business_commit_before_ack")
+            cl=WorkerClient(root,"V36"); cl.connect(); now=time.time()
+            try: cl.send_tick(payload(now,{"type":"BUY","reason":"NEW_GOLDEN_CROSS"}),now,now,key=f"E-{i}")
+            except Exception: pass
+            cl.close(); p.wait(timeout=5); p.stdout.close()
+            p2=self._subprocess_writer(root); cl2=WorkerClient(root,"V36"); snap=cl2.connect()  # auto exact-TICK durable recovery
+            c=counts(root,"V36"); ok+=(snap["last_sequence"]==0 and c["sim_orders"]==1 and c["positions"]==1)
+            cl2.close(); p2.terminate(); p2.wait(timeout=5); p2.stdout.close(); shutil.rmtree(root)
+        print(f"E ack_loss recovered_original_no_duplicate={ok}/100"); self.assertEqual(ok,100)
+    def test_F_sigkill_mid_txn_100(self):
+        ok=0
+        for i in range(100):
+            root=make_root(); p=self._subprocess_writer(root,"before_business_commit")
+            cl=WorkerClient(root,"V36"); cl.connect(); now=time.time()
+            try: cl.send_tick(payload(now,{"type":"BUY","reason":"NEW_GOLDEN_CROSS"}),now,now,key=f"F-{i}")
+            except Exception: pass
+            cl.close(); p.wait(timeout=5); p.stdout.close(); c0=counts(root,"V36")
+            p2=self._subprocess_writer(root); cl2=WorkerClient(root,"V36"); snap=cl2.connect()  # exact original resend
+            c=counts(root,"V36"); ok+=(c0["sim_orders"]==0 and c0["integrity"]=="ok" and snap["last_sequence"]==0 and c["sim_orders"]==1)
+            cl2.close(); p2.terminate(); p2.wait(timeout=5); p2.stdout.close(); shutil.rmtree(root)
+        print(f"F sigkill_mid_txn rollback_then_retry_once={ok}/100"); self.assertEqual(ok,100)
+    def test_G_worker_crash_resend_100(self):
+        root=make_root(); core=WriterCore(root); ok=0
+        for i in range(100):
+            v=VERSIONS[i%4]; seq=i//4; m=msg(v,seq,action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"} if seq==0 else None,key=f"G-{v}-{seq}")
+            r1=core.process(copy.deepcopy(m)); del r1  # worker dies before using ACK
+            q=core.process({**copy.deepcopy(m),"message_type":"QUERY_REQUEST","payload":{}})
+            r2=core.process(copy.deepcopy(m)); ok+=(q["status"]=="COMMITTED" and r2["duplicate"])
+        core.close(); print(f"G worker_crash_resend={ok}/100"); self.assertEqual(ok,100)
+    def test_H_isolation_100(self):
+        root=make_root(); core=WriterCore(root); ok=0
+        for i in range(100):
+            v=VERSIONS[i%4]; seq=i//4; before={x:counts(root,x) for x in VERSIONS}
+            r=core.process(msg(v,seq,action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"} if seq==0 else None))
+            after={x:counts(root,x) for x in VERSIONS}
+            ok+=(r["ok"] and all(after[x]["account"]==before[x]["account"] and after[x]["sim_orders"]==before[x]["sim_orders"] for x in VERSIONS if x!=v))
+        core.close(); print(f"H isolation={ok}/100"); self.assertEqual(ok,100)
+    def test_I_corrupt_one_protects_others_100(self):
+        ok=0
+        for i in range(100):
+            root=make_root(); p=root/"test_dbs/V361/db.sqlite"; data=bytearray(p.read_bytes()); data[100:200]=b"X"*100; p.write_bytes(data)
+            try: WriterCore(root); rejected=False
+            except Exception: rejected=True
+            others=[counts(root,v) for v in ("V36","V362","V37A")]
+            ok+=(rejected and all(x["integrity"]=="ok" for x in others)); shutil.rmtree(root)
+        print(f"I corrupt_one_reject_others_intact={ok}/100"); self.assertEqual(ok,100)
+    def test_J_backup_restore_100_each(self):
+        root=make_root(); core=WriterCore(root); core.process(msg("V36",0,action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"})); ok=0
+        for v in VERSIONS:
+            for i in range(100):
+                b=core.backup(v,root/"backups"); dest=root/"restore"/v/f"{i}.sqlite"; dest.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(b["backup"],dest)
+                c=sqlite3.connect(f"file:{dest}?mode=ro",uri=True)
+                good=c.execute("pragma integrity_check").fetchone()[0]=="ok" and c.execute("select initial from account").fetchone()[0]==load_config(root,v)["budget_usd"]
+                c.close(); ok+=good
+        core.close(); print(f"J backup_restore={ok}/400 (100 each)"); self.assertEqual(ok,400)
+    def test_K_socket_permissions_illegal(self):
+        root=make_root(); srv=WriterServer(root,root/"runtime"); srv.start()
+        try:
+            self.assertEqual(oct((root/"runtime").stat().st_mode)[-3:],"711")
+            self.assertEqual(oct((root/"runtime/V36.sock").stat().st_mode)[-3:],"660")
+            cl=WorkerClient(root,"V36"); cl.connect()
+            bad=msg("V36",0); bad["message_type"]="DROP_TABLE"; r=cl.request_raw(bad); self.assertEqual(r["code"],"UNKNOWN_MESSAGE_TYPE")
+            bad2=msg("V99",0,worker="worker-v36"); r=cl.request_raw(bad2); self.assertEqual(r["code"],"ENDPOINT_VERSION_BINDING")
+            # oversize header
+            s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.connect(str(root/"runtime/V36.sock")); s.sendall((70000).to_bytes(4,"big")); resp=s.recv(4096); self.assertIn(b"MESSAGE_TOO_LARGE",resp); s.close(); cl.close()
+            print("K socket_permissions=runtime711/V36sock660 illegal_rejected=PASS")
+        finally: srv.close()
+    def test_L_disk_full_and_locked(self):
+        root=make_root(); core=WriterCore(root)
+        ext=sqlite3.connect(root/"test_dbs/V36/db.sqlite",isolation_level=None); ext.execute("BEGIN EXCLUSIVE")
+        r=core.process(msg("V36",0)); ext.execute("ROLLBACK"); ext.close()
+        r2=core.process(msg("V36",0,key="L-RETRY"))
+        print(f"L locked_first_ok={r['ok']} code={r.get('code')} retry_ok={r2['ok']}")
+        self.assertFalse(r["ok"]); self.assertTrue(r2["ok"])
+        # SQLITE_FULL via max_page_count on isolated DB connection used by writer
+        pc=core.conns["V361"].execute("PRAGMA page_count").fetchone()[0]; core.conns["V361"].execute(f"PRAGMA max_page_count={pc}")
+        full=False
+        for i in range(200):
+            m=msg("V361",i); m["payload"]["state_updates"]["blob"]="x"*50000; rr=core.process(m)
+            if not rr["ok"] and "full" in str(rr).lower(): full=True; break
+        integ=core.conns["V361"].execute("PRAGMA integrity_check").fetchone()[0]; core.close()
+        print(f"L disk_full_simulated_max_page_count={full} integrity={integ}")
+        self.assertTrue(full); self.assertEqual(integ,"ok")
+    def test_M_stale_gap_closed(self):
+        root=make_root(); core=WriterCore(root); now=time.time()
+        stale=msg("V36",0,now=now,action={"type":"BUY","reason":"NEW_GOLDEN_CROSS"})
+        stale["market_timestamp"]=now-3600; stale["payload"]["fresh"]=False; stale["payload"]["continuity"]="STALE_OR_MARKET_CLOSED"; stale["payload"]["received_ts"]=now
+        r=core.process(stale); self.assertFalse(r["ok"])
+        rec=msg("V36",0,now=now); rec["market_timestamp"]=now-3600; rec["payload"]["fresh"]=False; rec["payload"]["continuity"]="STALE_OR_MARKET_CLOSED"
+        r2=core.process(rec); c=counts(root,"V36"); core.close()
+        print(f"M stale_buy_rejected={not r['ok']} stale_record_ok={r2['ok']} orders={c['sim_orders']}")
+        self.assertTrue(r2["ok"]); self.assertEqual(c["sim_orders"],0)
+    def test_N_strategy_regression(self):
+        # Formal Engine on isolated temp root vs new StrategyWorker+WriterCore, same bars/times.
+        sys.path.insert(0,"/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor")
+        from engine import Engine
+        base=int(time.time())//60*60-3600; prices=[100]*12+[99,98,97,96,95,94,93,92,91,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110]
+        results={}
+        for v in VERSIONS:
+            troot=Path(tempfile.mkdtemp(prefix="phase6-formal-")); (troot/v).mkdir(); shutil.copyfile(ROOT/"config"/f"{v}.json",troot/v/"config.json"); eng=Engine(troot,v)  # creates account in isolated DB only; schema lacks writer tables, formal behavior
+            nroot=make_root(); core=WriterCore(nroot); worker=StrategyWorker(nroot,v); seq=0; signals=[]
+            for i,price in enumerate(prices):
+                bars=[{"ts":base+(i-8+j)*60,"o":prices[max(0,i-8+j)],"h":prices[max(0,i-8+j)]+0.5,"l":prices[max(0,i-8+j)]-0.5,"c":prices[max(0,i-8+j)],"v":1000} for j in range(9)]
+                now=base+i*60+30; market={"bars":bars,"price":price,"market_ts":now,"received_ts":now,"continuity":"OK","source":"TEST"}
+                fr=eng.tick(market,now=now)
+                snap=core.state_snapshot(v); payload=worker.compute(market,snap,now=now)
+                m=msg(v,seq,now=now); m["payload"]=payload; nr=core.process(m); seq+=1
+                self.assertTrue(nr["ok"],nr)
+                signals.append((fr.get("signal"),payload.get("signal") if payload else None))
+            results[v]=signals; eng.db.close(); core.close()
+            print(f"N {v} formal_vs_worker_signals={signals}")
+        for v,sigs in results.items():
+            for f,n in sigs: self.assertEqual(f,n,f"{v} {f}!={n}")
+        print("N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20")
+    def test_writer_guards(self):
+        root=make_root(); c=sqlite3.connect(root/"test_dbs/V36/db.sqlite"); c.execute("delete from account"); c.commit(); c.close()
+        with self.assertRaises(Reject): WriterCore(root)
+        root2=make_root(); cfg=json.loads((root2/"config/V36.json").read_text()); cfg["safety_gate"]="OPEN"; (root2/"config/V36.json").write_text(json.dumps(cfg))
+        with self.assertRaises(Reject): WriterCore(root2)
+        print("guards missing_account_no_autoinit=PASS safety_gate=PASS")
+
+if __name__=="__main__": unittest.main(verbosity=2)
+
+class Phase6Faults(unittest.TestCase):
+    def test_O_fault_recovery_matrix(self):
+        root=make_root(); srv=WriterServer(root,root/"runtime"); srv.start()
+        clients={v:WorkerClient(root,v) for v in VERSIONS}
+        for c in clients.values(): c.connect()
+        clients["V36"].close()  # one worker crash/close does not terminate others
+        now=time.time(); r=clients["V361"].send_tick(payload(now),now,now)
+        self.assertTrue(r["ok"])
+        for c in clients.values(): c.close()
+        srv.close()  # normal exit
+        # stale socket residual: create fake file, flock is authority, new writer replaces it
+        (root/"runtime/V36.sock").write_text("stale")
+        srv2=WriterServer(root,root/"runtime"); srv2.start(); srv2.close()
+        print("O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS")
+
+
+===== tests/test_phase7.py =====
+import copy,json,math,os,random,shutil,signal,sqlite3,subprocess,sys,tempfile,time,unittest,uuid
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"staging/common"));sys.path.insert(0,str(ROOT/"staging/writer"));sys.path.insert(0,str(ROOT/"staging/worker"))
+sys.path.append("/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor")
+from common import VERSIONS,WORKER_UID,WORKER_GID,WRITER_UID,init_test_dbs,load_config,apply_staging_permissions
+from writer import WriterCore,Reject
+from worker import WorkerClient,StrategyWorker,kdj
+import importlib.util
+_spec=importlib.util.spec_from_file_location("formal_engine","/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/engine.py")
+_mod=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(_mod);Engine=_mod.Engine
+
+def make_root():
+    d=Path(tempfile.mkdtemp(prefix="phase7-"));shutil.copytree(ROOT/"config",d/"config");init_test_dbs(d);apply_staging_permissions(d);return d
+def start_writer(root,env_extra=None):
+    env=dict(os.environ);env.update(env_extra or {})
+    p=subprocess.Popen([sys.executable,str(ROOT/"staging/writer/writer.py"),str(root),str(root/"runtime")],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
+    line=p.stdout.readline();assert "WRITER_READY" in line,line;assert f"uid={WRITER_UID}" in line,line;return p
+def stop(p,kill=False):
+    if p.poll() is None:
+        p.kill() if kill else p.terminate()
+    try:p.wait(timeout=5)
+    except Exception:p.kill();p.wait(timeout=5)
+    if p.stdout:p.stdout.close()
+def db(root,v): return sqlite3.connect(f"file:{root}/test_dbs/{v}/db.sqlite?mode=ro",uri=True)
+def counts(root,v):
+    c=db(root,v);r={t:c.execute(f"select count(*) from {t}").fetchone()[0] for t in ["positions","sim_orders","sim_fills","trades","second_records"]}
+    r["account"]=c.execute("select initial,cash,realized from account").fetchone();r["integrity"]=c.execute("pragma integrity_check").fetchone()[0];c.close();return r
+def payload(now,action=None):
+    return {"price":100.0,"k":60,"d":50,"j":80,"prev_k":49,"prev_d":50,"golden":True,"death":False,"fresh":True,"data_gap":False,"continuity":"OK","received_ts":now,"bar":{"ts":int(now),"o":100,"h":101,"l":99,"c":100,"v":1000},"signal":"BUY" if action else "","reason":action.get("reason","") if action else "","events":[],"state_updates":{"prev_kd":[60,50],"wait_reset":False},"action":action,"position_mark":None}
+
+class Phase7IdentityRetry(unittest.TestCase):
+    def test_A_identity_isolation(self):
+        root=make_root();w=start_writer(root);ok=0;details={}
+        try:
+            for v in VERSIONS:
+                st=(root/f"test_dbs/{v}/db.sqlite").stat();assert (st.st_uid,oct(st.st_mode)[-3:])==(WRITER_UID,"600")
+                st=(root/f"runtime/{v}.sock").stat();assert (st.st_uid,st.st_gid,oct(st.st_mode)[-3:])==(WRITER_UID,WORKER_GID[v],"660")
+                a=subprocess.run([sys.executable,str(ROOT/"staging/worker/worker_process.py"),str(root),v,"attack"],capture_output=True,text=True,timeout=20)
+                assert f"uid={WORKER_UID[v]}" in a.stdout,a.stdout+a.stderr
+                line=[x for x in a.stdout.splitlines() if x.startswith("ATTACK_RESULTS")][0]
+                res=json.loads(line.split(" ",1)[1]);details[v]=res
+                for target in VERSIONS:
+                    assert res[f"{target}:append"].startswith("DENIED"),res
+                    assert res[f"{target}:sqlite_write"].startswith("DENIED"),res
+                    assert (res[f"{target}:socket_connect"]=="ALLOWED")==(target==v),res
+                assert res["impersonate_other_version"]["code"]=="ENDPOINT_VERSION_BINDING",res
+                ok+=1
+            print(f"A identity workers={ok}/4 writer_uid={WRITER_UID} worker_uids={WORKER_UID} db=0600 writer-owned sockets=0660 per-version-group details={json.dumps(details)}")
+        finally:stop(w)
+    def test_B_impersonation_100(self):
+        root=make_root();w=start_writer(root);cl=WorkerClient(root,"V36");rejected=0
+        try:
+            cl.connect();now=time.time()
+            for i in range(100):
+                other=VERSIONS[1+i%3]
+                msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{other.lower()}","version_id":other,"message_type":"PING","event_sequence":0,"event_timestamp":now,"market_timestamp":now,"payload":{},"idempotency_key":f"B-{i}"}
+                r=cl.request_raw(msg);rejected+=(not r["ok"] and r["code"] in ("ENDPOINT_VERSION_BINDING","PEER_UID_VERSION_BINDING"))
+            print(f"B impersonation_rejected={rejected}/100 peer_uid={WORKER_UID['V36']}")
+            self.assertEqual(rejected,100)
+        finally:stop(w)
+    def _ack_round(self,i,mode):
+        root=make_root();key=f"{mode}-{i}";now=time.time()
+        w=start_writer(root,{"PHASE7_DROP_ACK":"1"})
+        worker=subprocess.Popen([sys.executable,str(ROOT/"staging/worker/worker_process.py"),str(root),"V36","send_buy_wait_ack",key,str(now)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        ready=worker.stdout.readline();assert f"uid={WORKER_UID['V36']}" in ready,ready
+        persisted=worker.stdout.readline();assert "PERSISTED_AND_SENDING" in persisted,persisted
+        # Wait until writer committed (root test harness read-only), ACK still withheld.
+        deadline=time.time()+10
+        while time.time()<deadline and counts(root,"V36")["sim_orders"]!=1:time.sleep(0.02)
+        c0=counts(root,"V36");assert c0["sim_orders"]==1 and c0["sim_fills"]==1,c0
+        conn=db(root,"V36");first=json.loads(conn.execute("select result_json from writer_requests where idempotency_key=?",(key,)).fetchone()[0]);conn.close()
+        worker.kill();worker.wait(timeout=5);worker.stdout.close()  # Worker SIGKILL before ACK
+        stop(w,kill=True)  # Writer restart boundary
+        w2=start_writer(root)
+        try:
+            rec=subprocess.run([sys.executable,str(ROOT/"staging/worker/worker_process.py"),str(root),"V36","recover"],capture_output=True,text=True,timeout=20)
+            assert "RECOVERING_EXACT_TICK" in rec.stdout,rec.stdout+rec.stderr
+            line=[x for x in rec.stdout.splitlines() if x.startswith("RECOVERED")][0]
+            resp=json.loads(line.split(" ",1)[1]);c=counts(root,"V36")
+            box=sqlite3.connect(f"file:{root}/outbox/V36/outbox.sqlite?mode=ro",uri=True)
+            status,attempts=box.execute("select status,attempts from pending_requests where idempotency_key=?",(key,)).fetchone();box.close()
+            good=(resp["ok"] and resp["duplicate"] and resp["result"]==first and c["sim_orders"]==1 and c["sim_fills"]==1 and c["positions"]==1 and status=="ACKED" and attempts>=2)
+            return good,c,resp
+        finally:stop(w2);shutil.rmtree(root,ignore_errors=True)
+    def test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100(self):
+        ok=0
+        for i in range(100):
+            good,c,resp=self._ack_round(i,"D");ok+=good
+        print(f"D ack_loss_worker_SIGKILL_writer_restart_exact_original_TICK one_order_one_fill_one_cash_change={ok}/100")
+        self.assertEqual(ok,100)
+    def test_E_writer_restart_exact_tick_100(self):
+        ok=0
+        for i in range(100):
+            root=make_root();w=start_writer(root,{"PHASE7_DROP_ACK":"1"});cl=WorkerClient(root,"V36",timeout=1);cl.connect();now=time.time()
+            try:cl.send_tick(payload(now,{"type":"BUY","reason":"NEW_GOLDEN_CROSS"}),now,now,key=f"E-{i}")
+            except Exception:pass
+            stop(w,kill=True);w2=start_writer(root)
+            try:
+                rec=cl.recover_pending();c=counts(root,"V36")
+                ok+=(rec["recovered"] and rec["response"]["ok"] and rec["response"]["duplicate"] and c["sim_orders"]==1 and c["sim_fills"]==1)
+            finally:stop(w2);shutil.rmtree(root,ignore_errors=True)
+        print(f"E writer_restart_exact_original_TICK={ok}/100");self.assertEqual(ok,100)
+    def test_C_worker_restart_pending_before_writer_20(self):
+        ok=0
+        for i in range(20):
+            root=make_root();now=time.time()
+            worker=subprocess.run([sys.executable,str(ROOT/"staging/worker/worker_process.py"),str(root),"V36","send_buy_wait_ack",f"C-{i}",str(now)],capture_output=True,text=True,timeout=20)
+            assert "PERSISTED_AND_SENDING" in worker.stdout,worker.stdout+worker.stderr
+            w=start_writer(root)
+            try:
+                rec=subprocess.run([sys.executable,str(ROOT/"staging/worker/worker_process.py"),str(root),"V36","recover"],capture_output=True,text=True,timeout=20)
+                c=counts(root,"V36");ok+=("RECOVERED" in rec.stdout and c["sim_orders"]==1 and c["sim_fills"]==1)
+            finally:stop(w);shutil.rmtree(root,ignore_errors=True)
+        print(f"C worker_restart_persisted_pending_recovery={ok}/20");self.assertEqual(ok,20)
+    def test_F_simultaneous_crash_25(self):
+        ok=0
+        for i in range(25):
+            good,c,resp=self._ack_round(i,"F");ok+=good
+        print(f"F worker_writer_simultaneous_crash_exact_recovery={ok}/25");self.assertEqual(ok,25)
+    def test_writer_crash_all_workers_pause_then_recover(self):
+        root=make_root();w=start_writer(root);clients={v:WorkerClient(root,v,timeout=1) for v in VERSIONS}
+        for cl in clients.values():cl.connect()
+        stop(w,kill=True);paused=0;now=time.time()
+        for v,cl in clients.items():
+            try:cl.send_tick(payload(now),now,now,key=f"pause-{v}")
+            except Exception:paused+=1
+        w2=start_writer(root);recovered=0
+        try:
+            for cl in clients.values():
+                rec=cl.recover_pending();recovered+=(rec["recovered"] and rec["response"]["ok"])
+            print(f"writer_crash_workers_paused_no_db_fallback={paused}/4 recovered_exact={recovered}/4")
+            self.assertEqual((paused,recovered),(4,4))
+        finally:stop(w2)
+
+def tables(conn):
+    names=["account","positions","sim_orders","sim_fills","trades","minute_records","equity_curve","signal_events","second_records"]
+    out={t:[tuple(r) for r in conn.execute(f"select * from {t} order by rowid").fetchall()] for t in names}
+    out["state"]=[tuple(r) for r in conn.execute("select * from state order by k").fetchall() if r[0]!="last_sequence"]
+    return out
+def compare_dbs(formal_conn,root,v,label):
+    fc=tables(formal_conn);nc=db(root,v);nt=tables(nc);nc.close();diffs=[]
+    for t in fc:
+        if fc[t]!=nt[t]:diffs.append((t,fc[t],nt[t]))
+    if diffs:
+        raise AssertionError(f"{label} {v} diffs={json.dumps(diffs,default=str)[:8000]}")
+    return diffs
+
+class Phase7Regression(unittest.TestCase):
+    def _run_pair(self,v,markets,setup=None,label=""):
+        troot=Path(tempfile.mkdtemp(prefix="phase7-formal-"));(troot/v).mkdir();shutil.copyfile(ROOT/"config"/f"{v}.json",troot/v/"config.json")
+        eng=Engine(troot,v);root=make_root();core=WriterCore(root);worker=StrategyWorker(root,v);seq=0;rows=[]
+        if setup:
+            setup(eng.db);setup(core.conns[v]);eng.db.commit();core.conns[v].commit()
+        for market,now in markets:
+            fr=eng.tick(copy.deepcopy(market),now=now)
+            snap=core.state_snapshot(v);pay=worker.compute(copy.deepcopy(market),snap,now=now)
+            assert pay is not None
+            msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{v.lower()}","version_id":v,"message_type":"TICK","event_sequence":seq,"event_timestamp":now,"market_timestamp":market["market_ts"],"payload":pay,"idempotency_key":f"REG-{label}-{v}-{seq}"}
+            nr=core.process(msg,peer_uid=WORKER_UID[v]);seq+=1
+            assert nr["ok"],nr
+            keys=["k","d","j","golden","signal","reason","fresh","data_gap","equity","pos_qty"]
+            frow=tuple(fr.get(k) for k in keys);nrow=(pay["k"],pay["d"],pay["j"],pay["golden"],nr["result"]["signal"],nr["result"]["reason"],pay["fresh"],pay["data_gap"],nr["result"]["equity"],nr["result"]["pos_qty"])
+            assert frow==nrow,f"{label} {v} tick return diff formal={frow} phase7={nrow}"
+            rows.append(frow)
+        compare_dbs(eng.db,root,v,label)
+        c=counts(root,v);eng.db.close();core.close();shutil.rmtree(troot,ignore_errors=True);shutil.rmtree(root,ignore_errors=True)
+        return rows,c
+    def test_G_full_regression_random_walk_240_each(self):
+        base=1798446600  # 2026-12-28 14:30 UTC = 09:30 EST (synthetic)
+        for v in VERSIONS:
+            rng=random.Random(7000+VERSIONS.index(v));price=180.0;prices=[]
+            for i in range(260):
+                price*=1+0.0018*math.sin(i/7)+rng.uniform(-0.0015,0.0015);prices.append(price)
+            markets=[]
+            for i in range(20,260):
+                now=base+(i-20)*60+30;bars=[]
+                for j in range(9):
+                    p=prices[i-8+j];bars.append({"ts":base+(i-28+j)*60,"o":p,"h":p*1.001,"l":p*0.999,"c":p,"v":1000+j})
+                markets.append(({"bars":bars,"price":prices[i],"market_ts":now,"received_ts":now,"continuity":"OK","source":"STAGING_LOCAL_SIM"},now))
+            rows,c=self._run_pair(v,markets,label="walk240")
+            print(f"G {v} synthetic_walk240 ticks={len(rows)} orders={c['sim_orders']} fills={c['sim_fills']} trades={c['trades']} account={c['account']} full_table_diff=0")
+    def test_G_targeted_exits_cooldown_stale_gap(self):
+        base=1798446600+3600
+        def bars(price,now,rising=True,gap=False):
+            out=[]
+            for j in range(9):
+                p=price*(0.99+0.00125*j) if rising else price*(1.01-0.00125*j)
+                ts=now-30-(8-j)*60-(60 if gap and j<4 else 0)
+                out.append({"ts":ts,"o":p,"h":p*1.001,"l":p*0.999,"c":p,"v":1000})
+            out[-1].update({"o":price,"h":price*1.001,"l":price*0.999,"c":price});return out
+        def pos_setup(entry,qty=100,entry_ts=None,jpeak=None):
+            def setup(c):
+                c.execute("update account set cash=cash-? where id=1",(entry*qty+2.1,))
+                c.execute("insert into positions(entry_ts,entry_price,qty,jpeak,mfe,mae,status,buy_fee) values(?,?,?,?,0,0,'OPEN',2.1)",(entry_ts or base-600,entry,qty,jpeak))
+                c.execute("insert or replace into state values('prev_kd',?)",(json.dumps([60,50]),))
+            return setup
+        cases=[]
+        for v in VERSIONS:
+            cases += [(v,"take_profit",100.2,base,pos_setup(100),{}),(v,"stop_loss",99.7,base,pos_setup(100),{}),
+                      (v,"max_hold",100.05,base,pos_setup(100,entry_ts=base-91*60),{}),
+                      (v,"stale_no_exit",100.2,base,pos_setup(100),{"continuity":"STALE_OR_MARKET_CLOSED"}),
+                      (v,"gap_no_exit",100.2,base,pos_setup(100),{"gap":True})]
+        # 15:58 ET = 20:58 UTC winter; base date 2026-12-28
+        preclose=1798491510  # 2026-12-28 15:58:30 America/New_York
+        for v in VERSIONS:cases.append((v,"preclose_1558",100.05,preclose,pos_setup(100,entry_ts=preclose-600),{}))
+        # J early exit V37A: compute j for rising bars, set peak j+4, profitable but below TP.
+        jb=bars(100.0,base,True);k,d,j=kdj(jb);cases.append(("V37A","j_early_exit",100.0,base,pos_setup(100/1.001,jpeak=j+4),{}))
+        for v in ("V361","V362"):
+            def cd(c,v=v):
+                c.execute("insert or replace into state values('prev_kd',?)",(json.dumps([40,50]),))
+                c.execute("insert or replace into state values('cooldown_until',?)",(json.dumps(base+180),))
+            cases.append((v,"cooldown_void",100.0,base,cd,{}))
+        for v in VERSIONS:
+            def golden_state(c):
+                c.execute("insert or replace into state values('prev_kd',?)",(json.dumps([40,50]),))
+            cases.append((v,"stale_no_buy",100.0,base,golden_state,{"continuity":"STALE_OR_MARKET_CLOSED"}))
+            cases.append((v,"gap_no_buy",100.0,base,golden_state,{"gap":True}))
+        for v,label,price,now,setup,opts in cases:
+            market={"bars":bars(price,now,True,opts.get("gap",False)),"price":price,"market_ts":now,"received_ts":now,"continuity":opts.get("continuity","OK"),"source":"STAGING_LOCAL_SIM"}
+            rows,c=self._run_pair(v,[(market,now)],setup=setup,label=label)
+            print(f"G targeted {v} {label} signal={rows[0][4]} reason={rows[0][5]} orders={c['sim_orders']} trades={c['trades']} full_table_diff=0")
+        print(f"G targeted_cases={len(cases)} all_full_table_diff=0")
+    def test_H_backup_restore_full_state(self):
+        root=make_root();core=WriterCore(root);now=time.time();ok=0
+        for i,v in enumerate(VERSIONS):
+            msg={"protocol_version":1,"request_id":str(uuid.uuid4()),"worker_id":f"worker-{v.lower()}","version_id":v,"message_type":"TICK","event_sequence":0,"event_timestamp":now,"market_timestamp":now,"payload":payload(now,{"type":"BUY","reason":"NEW_GOLDEN_CROSS"}),"idempotency_key":f"H-{v}"}
+            assert core.process(msg,peer_uid=WORKER_UID[v])["ok"]
+            b=core.backup(v,root/"backups");dest=root/"restore"/v/"db.sqlite";dest.parent.mkdir(parents=True,exist_ok=True)
+            # Restore drill uses Backup API from backup file to new isolated DB.
+            src=sqlite3.connect(f"file:{b['backup']}?mode=ro",uri=True);dst=sqlite3.connect(dest);src.backup(dst);dst.commit()
+            src_tables=tables(core.conns[v]);dst_tables=tables(dst)
+            assert src_tables==dst_tables,(v,src_tables,dst_tables)
+            assert dst.execute("pragma integrity_check").fetchone()[0]=="ok"
+            assert dst.execute("select initial from account").fetchone()[0]==load_config(root,v)["budget_usd"]
+            src.close();dst.close();ok+=1
+            print(f"H {v} backup_sha={b['sha256']} integrity=ok full_state_equal=1")
+        core.close();print(f"H backup_restore_full_state={ok}/4 cross_version_restore_api=NONE")
+        self.assertEqual(ok,4)
+    def test_I_long_run_synthetic_390min_x4(self):
+        root=make_root();w=start_writer(root);clients={v:WorkerClient(root,v,timeout=10) for v in VERSIONS}
+        for cl in clients.values():cl.connect()
+        base=1798446600;start=time.time();events=0
+        try:
+            for v in VERSIONS:
+                rng=random.Random(9000+VERSIONS.index(v));price=180.0;prices=[]
+                for i in range(410):
+                    price*=1+0.0016*math.sin(i/9)+rng.uniform(-0.0012,0.0012);prices.append(price)
+                worker=StrategyWorker(root,v);cl=clients[v]
+                for i in range(20,410):
+                    now=base+(i-20)*60+30;bars=[]
+                    for j in range(9):
+                        p=prices[i-8+j];bars.append({"ts":base+(i-28+j)*60,"o":p,"h":p*1.001,"l":p*0.999,"c":p,"v":1000})
+                    market={"bars":bars,"price":prices[i],"market_ts":now,"received_ts":now,"continuity":"OK","source":"SYNTHETIC"}
+                    pay=worker.compute(market,cl.snapshot,now=now);r=cl.send_tick(pay,now,now,key=f"I-{v}-{i}")
+                    assert r["ok"],r;events+=1
+            elapsed=time.time()-start
+            rss=[x for x in Path(f"/proc/{w.pid}/status").read_text().splitlines() if x.startswith("VmRSS")]
+            summary={v:counts(root,v) for v in VERSIONS}
+            print(f"I SYNTHETIC_ACCELERATED 390min_x4 events={events} elapsed_sec={elapsed:.2f} events_per_min_wall={events/elapsed*60:.1f} writer_{rss} summary={summary} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED")
+            self.assertEqual(events,1560)
+        finally:stop(w)
+
+if __name__=="__main__":unittest.main(verbosity=2)
+
