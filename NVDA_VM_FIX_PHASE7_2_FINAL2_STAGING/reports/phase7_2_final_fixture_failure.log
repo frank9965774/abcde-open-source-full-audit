@@ -1,0 +1,55 @@
+test_1_correct_identity_accepted (tests.test_phase7_2_final.IdentityUnit.test_1_correct_identity_accepted) ... 1 correct_identity reasons=[]
+ok
+test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected) ... 2 wrong_gid hb_reasons=['hb_gid_mismatch 99999!=61011'] proc_reasons=['proc_gid_mismatch 61011/99999!=61011']
+ok
+test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected) ... 3 wrong_ppid hb_reasons=['hb_ppid_mismatch 222!=111'] proc_reasons=['proc_ppid_mismatch 222!=111']
+ok
+test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected) ... 4 old_generation=['hb_generation_mismatch_stale_heartbeat'] pid_reuse_hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654'] pid_reuse_proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654'] stale_ts=['heartbeat_stale_age=60.0']
+ok
+test_5_no_heartbeat_in_grace_not_healthy (tests.test_phase7_2_final.IdentityUnit.test_5_no_heartbeat_in_grace_not_healthy) ... 5 grace_no_heartbeat reasons=['heartbeat_missing']
+5 grace_unconditional_healthy_code=ABSENT
+ok
+test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start) ... FAIL
+test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery) ... FAIL
+test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate) ... FAIL
+
+======================================================================
+FAIL: test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 96, in test_6_stale_heartbeat_quarantined_before_start
+    sup = start_supervisor(root)
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/supervisor_fixture.py", line 12, in start_supervisor
+    raise AssertionError(f"supervisor failed: {line}{rest}")
+AssertionError: supervisor failed: STALE_HEARTBEAT_QUARANTINED V36 -> heartbeat.stale.1798436841452
+
+
+======================================================================
+FAIL: test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 110, in test_7_tampered_gid_unhealthy_isolation_then_recovery
+    root = make_root(); sup = start_supervisor(root)
+                              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/supervisor_fixture.py", line 12, in start_supervisor
+    raise AssertionError(f"supervisor failed: {line}{rest}")
+AssertionError: supervisor failed: HEALTH writer UNHEALTHY->HEALTHY pid=47166 heartbeat_age=0.3174397945404053 reasons=[]
+
+
+======================================================================
+FAIL: test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 134, in test_8_supervisor_restart_outbox_exact_no_duplicate
+    root = make_root(); sup = start_supervisor(root, {"PHASE7_DROP_ACK": "1"})
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/supervisor_fixture.py", line 12, in start_supervisor
+    raise AssertionError(f"supervisor failed: {line}{rest}")
+AssertionError: supervisor failed: HEALTH writer UNHEALTHY->HEALTHY pid=47193 heartbeat_age=0.3058342933654785 reasons=[]
+
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.253s
+
+FAILED (failures=3)
