@@ -1,0 +1,549 @@
+FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+test_1_identity_evidence_writer_and_workers (tests.test_phase7_1.Phase71.test_1_identity_evidence_writer_and_workers) ... 1 writer identity={"pid": 36508, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\t61001\t61001\t61001", "Gid": "61001\t61001\t61001\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V36 daemon_pid=36513 identity={"pid": 36513, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\t61011\t61011\t61011", "Gid": "61011\t61011\t61011\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+/tmp/clean71/tests/test_phase7_1.py:40: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  cl=WorkerClient(root,v);cl.connect();ev=cl.daemon_identity()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+1 V361 daemon_pid=36516 identity={"pid": 36516, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\t61012\t61012\t61012", "Gid": "61012\t61012\t61012\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V362 daemon_pid=36519 identity={"pid": 36519, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\t61013\t61013\t61013", "Gid": "61013\t61013\t61013\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 V37A daemon_pid=36522 identity={"pid": 36522, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\t61014\t61014\t61014", "Gid": "61014\t61014\t61014\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+1 drop_privileges real/effective/saved uid+gid, supplementary, caps=0, NoNewPrivs, root-unregainable probe inside verify: PASS 5/5
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... 2 four long-lived daemons pids={'V36': 36528, 'V361': 36539, 'V362': 36548, 'V37A': 36557} stable_across_6_requests_each real_UDS_IPC=4/4 heartbeat_fresh=4/4
+2 worker_daemon_SIGKILL_restart old_pid=36528 new_pid=36566
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=14 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_3_supervisor_entry_and_recovery (tests.test_phase7_1.Phase71.test_3_supervisor_entry_and_recovery) ... 3 supervisor entry writer+4workers pids={k:v['pid'] for k,v in st.items()} uid/socket/db perms PASS
+3 supervisor recovery worker 36577->36583 writer 36570->36585 restarts={'writer': {'pid': 36585, 'alive': True, 'restarts': 1, 'ready': 'WRITER_READY pid=36585 uid=61001 gid=61001 runtime=/tmp/phase71-iocok_vb/runtime identity={"pid": 36585, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\\t61001\\t61001\\t61001", "Gid": "61001\\t61001\\t61001\\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V36': {'pid': 36572, 'alive': True, 'restarts': 0, 'ready': 'WORKER_READY pid=36572 uid=61011 gid=61011 version=V36 mode=daemon identity={"pid": 36572, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\\t61011\\t61011\\t61011", "Gid": "61011\\t61011\\t61011\\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V361': {'pid': 36583, 'alive': True, 'restarts': 1, 'ready': 'WORKER_READY pid=36583 uid=61012 gid=61012 version=V361 mode=daemon identity={"pid": 36583, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\\t61012\\t61012\\t61012", "Gid": "61012\\t61012\\t61012\\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V362': {'pid': 36579, 'alive': True, 'restarts': 0, 'ready': 'WORKER_READY pid=36579 uid=61013 gid=61013 version=V362 mode=daemon identity={"pid": 36579, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\\t61013\\t61013\\t61013", "Gid": "61013\\t61013\\t61013\\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V37A': {'pid': 36581, 'alive': True, 'restarts': 0, 'ready': 'WORKER_READY pid=36581 uid=61014 gid=61014 version=V37A mode=daemon identity={"pid": 36581, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\\t61014\\t61014\\t61014", "Gid": "61014\\t61014\\t61014\\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}}
+ok
+test_4_wrong_uid_gid_impersonation (tests.test_phase7_1.Phase71.test_4_wrong_uid_gid_impersonation) ... 4 wrong_uid=PEER_UID_VERSION_BINDING wrong_gid=PEER_GID_VERSION_BINDING root_peer=PEER_UID_VERSION_BINDING (SO_PEERCRED values enforced in writer _handle)
+ok
+test_5_portable_formal_source (tests.test_phase7_1.Phase71.test_5_portable_formal_source) ... 5 FORMAL_SOURCE_MANIFEST {"supervisor_dir": "/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor", "files": {"data_gap.py": "953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350", "engine.py": "8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6", "latest_io.py": "493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde", "market_time.py": "936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c", "readonly_api.py": "f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d", "supervisor.py": "71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074", "worker.py": "bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044"}}
+5 no_hardcoded_home_paths=PASS formal_engine_sha_recorded=PASS
+ok
+test_6_fees (tests.test_phase7_1.Phase71.test_6_fees) ... 6 fees buy=2.10 sell=2.10 round_trip=4.20 safety_gate=BLOCKED 4/4
+ok
+test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-zv1l181m/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
+ok
+test_B_impersonation_100 (tests.test_phase7.Phase7IdentityRetry.test_B_impersonation_100) ... B impersonation_rejected=100/100 peer_uid=61011
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 36610 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_C_worker_restart_pending_before_writer_20 (tests.test_phase7.Phase7IdentityRetry.test_C_worker_restart_pending_before_writer_20) ... /usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C worker_restart_persisted_pending_recovery=20/20
+ok
+test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100) ... D ack_loss_worker_SIGKILL_writer_restart_exact_original_TICK one_order_one_fill_one_cash_change=100/100
+ok
+test_E_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_E_writer_restart_exact_tick_100) ... /usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38331 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38346 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38368 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38383 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38398 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38413 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38434 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38449 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38464 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38477 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38497 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38515 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38530 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38545 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38565 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38578 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38594 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38609 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38629 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38647 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38659 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38676 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38690 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38712 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38725 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38740 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/clean71/tests/test_phase7.py:95: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  root=make_root();w=start_writer(root,{"PHASE7_DROP_ACK":"1"});cl=WorkerClient(root,"V36",timeout=1);cl.connect();now=time.time()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/clean71/tests/test_phase7.py:95: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  root=make_root();w=start_writer(root,{"PHASE7_DROP_ACK":"1"});cl=WorkerClient(root,"V36",timeout=1);cl.connect();now=time.time()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38764 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38779 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38793 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38810 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38832 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38847 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38862 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38877 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38896 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38913 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38928 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38943 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38961 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38978 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 38994 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39009 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39027 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39044 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39060 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39079 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39095 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39114 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39132 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39147 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39161 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39183 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39195 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39212 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39230 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39246 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39264 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39278 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39300 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39315 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39329 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39345 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39363 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39381 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39393 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39411 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39426 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39447 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39461 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39476 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39492 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39513 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39528 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39540 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39558 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39579 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39591 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39609 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39621 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39645 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39659 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39674 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39690 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39710 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39725 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39741 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39758 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39777 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39791 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39809 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39823 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39844 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39860 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39875 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39887 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39910 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39926 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39940 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39955 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+E writer_restart_exact_original_TICK=100/100
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 39978 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_F_simultaneous_crash_25 (tests.test_phase7.Phase7IdentityRetry.test_F_simultaneous_crash_25) ... F worker_writer_simultaneous_crash_exact_recovery=25/25
+ok
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_crash_workers_paused_no_db_fallback=4/4 recovered_exact=4/4
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40347 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40352 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40355 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40364 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_G_full_regression_random_walk_240_each (tests.test_phase7.Phase7Regression.test_G_full_regression_random_walk_240_each) ... G V36 synthetic_walk240 ticks=240 orders=12 fills=12 trades=6 account=(20000.0, 20073.552690912937, 73.55269091292307) full_table_diff=0
+G V361 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20167.299774331583, 167.29977433157322) full_table_diff=0
+G V362 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20182.934222029497, 182.93422202948193) full_table_diff=0
+G V37A synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(18000.0, 18152.470027743482, 152.4700277434644) full_table_diff=0
+ok
+test_G_targeted_exits_cooldown_stale_gap (tests.test_phase7.Phase7Regression.test_G_targeted_exits_cooldown_stale_gap) ... G targeted V36 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V36 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V36 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V36 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V361 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V361 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V361 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V362 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V362 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V362 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V37A stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V37A max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V37A stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V361 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V362 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A j_early_exit signal=SELL reason=J_EARLY_EXIT orders=1 trades=1 full_table_diff=0
+G targeted V361 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V362 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V36 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V361 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V362 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V37A stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted_cases=35 all_full_table_diff=0
+ok
+test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=3f1dfe5fb21aea230d6521656ec139d5445a6f84bc3032dfc5e2bf4aa2b31299 integrity=ok full_state_equal=1
+H V361 backup_sha=5fed7a89e1d1406d4c8dc7b47651ac4978b78d93a1d35c957544db3c0411426a integrity=ok full_state_equal=1
+H V362 backup_sha=55dd342d1ad5e9859b973596e3a41d72488d3b2002dae8952345392217a62abd integrity=ok full_state_equal=1
+H V37A backup_sha=56b0f3b141fe6aa699cd0f03277b67a340203f6be6fdbcc1e3613eb6d7fe7a23 integrity=ok full_state_equal=1
+H backup_restore_full_state=4/4 cross_version_restore_api=NONE
+ok
+test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... /usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:271: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  for inst in _active[:]:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=11 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:822: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='utf-8'>
+  _cleanup()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=6.31 events_per_min_wall=14831.4 writer_['VmRSS:\t   24424 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40381 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40384 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40387 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 40390 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_A_writer_unique_100 (tests.test_phase6_regression.Phase6.test_A_writer_unique_100) ... A writer_unique rejected=100/100
+ok
+test_B_four_workers_100_rounds (tests.test_phase6_regression.Phase6.test_B_four_workers_100_rounds) ... B four_workers ok=400/400 rounds=100
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=124 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=128 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_C_cross_version_100 (tests.test_phase6_regression.Phase6.test_C_cross_version_100) ... C cross_version rejected=100/100
+ok
+test_D_idempotent_duplicate_100 (tests.test_phase6_regression.Phase6.test_D_idempotent_duplicate_100) ... D duplicate original=100/100 orders=1
+ok
+test_E_ack_loss_100 (tests.test_phase6_regression.Phase6.test_E_ack_loss_100) ... /tmp/clean71/tests/test_phase6_regression.py:74: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  cl=WorkerClient(root,"V36"); cl.connect(); now=time.time()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/clean71/tests/test_phase6_regression.py:78: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  p2=self._subprocess_writer(root); cl2=WorkerClient(root,"V36"); snap=cl2.connect()  # auto exact-TICK durable recovery
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+E ack_loss recovered_original_no_duplicate=100/100
+ok
+test_F_sigkill_mid_txn_100 (tests.test_phase6_regression.Phase6.test_F_sigkill_mid_txn_100) ... /tmp/clean71/tests/test_phase6_regression.py:86: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='utf-8'>
+  cl=WorkerClient(root,"V36"); cl.connect(); now=time.time()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/clean71/tests/test_phase6_regression.py:90: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+  p2=self._subprocess_writer(root); cl2=WorkerClient(root,"V36"); snap=cl2.connect()  # exact original resend
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+F sigkill_mid_txn rollback_then_retry_once=100/100
+ok
+test_G_worker_crash_resend_100 (tests.test_phase6_regression.Phase6.test_G_worker_crash_resend_100) ... G worker_crash_resend=100/100
+ok
+test_H_isolation_100 (tests.test_phase6_regression.Phase6.test_H_isolation_100) ... H isolation=100/100
+ok
+test_I_corrupt_one_protects_others_100 (tests.test_phase6_regression.Phase6.test_I_corrupt_one_protects_others_100) ... I corrupt_one_reject_others_intact=100/100
+ok
+test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each) ... J backup_restore=400/400 (100 each)
+ok
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... K socket_permissions=runtime711/V36sock660 illegal_rejected=PASS
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=147 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked) ... L locked_first_ok=False code=DB_ERROR_FAIL_CLOSED retry_ok=True
+L disk_full_simulated_max_page_count=True integrity=ok
+ok
+test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed) ... M stale_buy_rejected=True stale_record_ok=True orders=0
+ok
+test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression) ... FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+N V36 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V361 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V362 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V37A formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20
+ok
+test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards) ... guards missing_account_no_autoinit=PASS safety_gate=PASS
+ok
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=131 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=133 encoding='utf-8'>
+  if method() is not None:
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 256.275s
+
+OK
+EXIT=0
