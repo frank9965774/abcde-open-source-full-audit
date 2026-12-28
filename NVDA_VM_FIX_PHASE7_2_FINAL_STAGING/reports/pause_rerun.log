@@ -1,0 +1,8 @@
+FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_stopped_workers_paused_no_db_fallback=4/4 writer_SIGKILL_supervisor_restart recovered_exact=4/4
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 4.161s
+
+OK
