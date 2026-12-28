@@ -1,0 +1,5 @@
+.venv/
+.uvbin/
+__pycache__/
+*.sqlite
+logs/*

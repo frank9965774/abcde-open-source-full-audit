@@ -1,0 +1,3 @@
+"""配置：安全门BLOCKED，手续费固定。"""
+SAFETY_GATE="BLOCKED"
+FEE_BUY=2.10; FEE_SELL=2.10
