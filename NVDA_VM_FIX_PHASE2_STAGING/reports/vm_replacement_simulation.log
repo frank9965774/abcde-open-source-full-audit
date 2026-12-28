@@ -1,0 +1,13 @@
+old_cell_acquired epoch=1
+new_cell_refused_while_old_live BLOCKED: lease_held_by_other_cell boot=boot-old-cell epoch=1 expires_at=1060 heartbeat_age=30s old_instance_isolation_not_confirmed stay_BLOCKED
+new_cell_takeover_after_expiry epoch=2
+old_writer_fenced=True
+V36 db_preserved initial=20000.0 integrity=ok
+V361 db_preserved initial=20000.0 integrity=ok
+V362 db_preserved initial=20000.0 integrity=ok
+V37A db_preserved initial=18000.0 integrity=ok
+post_interrupt_market continuity=DATA_GAP bars=12 reason=DATA_GAP:awaiting_real_bar quote_minute=1798422900 last_real_bar=1798422060 missing_minutes>=14 single_quote_not_used_to_fill_history
+concurrent_supervisor_1 exit=1 refused=True
+concurrent_supervisor_2 exit=1 refused=True
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN no_broker_connection
+RESULT PASS
