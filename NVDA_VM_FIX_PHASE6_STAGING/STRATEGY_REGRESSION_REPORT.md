@@ -1,0 +1,2 @@
+# Strategy Regression
+判定 PASS（合成行情隔离）。四版本 formal Engine vs StrategyWorker+Writer 信号序列一致，含 BUY/SELL；参数 KDJ9,3,3、TP0.15%、SL0.25%、90m、15:58、cooldown 0/3/5/0、J early V37A、资金 20000/20000/20000/18000、手续费 2.10/2.10/4.20。正式源码 SHA 见 manifest。真实盘中信号 NOT VERIFIED。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
