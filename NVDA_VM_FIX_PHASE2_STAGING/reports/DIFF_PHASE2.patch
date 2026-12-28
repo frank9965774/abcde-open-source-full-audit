@@ -1,0 +1,264 @@
+===== common_market_data/market_collector.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/common_market_data/market_collector.py	2026-12-28 02:32:25.991787629 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/common_market_data/market_collector.py	2026-12-28 02:40:33.670382131 +0000
+@@ -1,4 +1,10 @@
+-"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints."""
++"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints.
++STAGING Phase2 candidate: a single last_done quote NEVER fills missing
++historical minutes and NEVER creates a synthetic OHLC bar. Quote may only
++update the forming bar when its minute equals the last REAL candlestick bar
++minute. Quote minute ahead of last real bar => DATA_GAP awaiting_real_bar
++(sim fills banned) until real continuous candlesticks re-establish.
++SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN."""
+ import sys,time,json,os
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
+@@ -8,6 +14,36 @@
+ from data_gap import check_bars
+ root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+ bars=[]; last_ts=0; events=[]
++
++def evaluate_quote(bars_in, price, mts, now, last_ts=0):
++    """Pure, offline-testable. Returns (continuity, bars_out, gap_reason).
++    bars_out is a copy; input never mutated. No synthetic bars ever."""
++    bars=[dict(b) for b in (bars_in or [])]
++    if not bars:
++        return "DATA_GAP", bars, "DATA_GAP:no_real_bars"
++    if mts < last_ts:
++        return "TIMESTAMP_BACKWARD", bars, f"quote_ts_backward {mts}<{last_ts}"
++    if now - mts > 120:
++        return "STALE_OR_MARKET_CLOSED", bars, f"quote_stale age={now-mts:.0f}s"
++    gap_ok, gap_reason = check_bars(bars)
++    if not gap_ok:
++        return "DATA_GAP", bars, gap_reason
++    quote_minute = int(mts//60*60)
++    last_bar_ts = int(bars[-1]["ts"])
++    if quote_minute < last_bar_ts:
++        return "TIMESTAMP_BACKWARD", bars, f"quote_minute {quote_minute} < last_real_bar {last_bar_ts}"
++    if quote_minute > last_bar_ts:
++        missing = (quote_minute - last_bar_ts)//60
++        return "DATA_GAP", bars, (f"DATA_GAP:awaiting_real_bar quote_minute={quote_minute} "
++                                  f"last_real_bar={last_bar_ts} missing_minutes>={missing} "
++                                  f"single_quote_not_used_to_fill_history")
++    # same minute as last real (forming) bar: update close/high/low only
++    if price and price > 0:
++        b = bars[-1]
++        b["c"] = price; b["h"] = max(b["h"], price); b["l"] = min(b["l"], price)
++        b["source"] = "real_candlestick_forming_updated_by_quote"
++    return "OK", bars, "OK"
++
+ def _last_snapshot_minute():
+     try:
+         lines=(out/"minute_snapshots.jsonl").read_text().strip().splitlines()
+@@ -29,38 +65,32 @@
+     last_snapshot_minute=minute_key; return True
+ def log(m):
+     with open(out/"collector.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {m}\n")
+-log(f"START pid={os.getpid()}")
+-while True:
+-    now=time.time(); in_session=is_regular_session(now)
+-    try:
+-        r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
+-        price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
+-        if not bars or int(now)%15<2:
+-            cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
+-            nb=[]
+-            for c in (cr.get("data") or {}).get("candlesticks") or []:
+-                nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
+-            if nb: bars=nb[-400:]
+-        continuity="OK"
+-        if mts<last_ts: continuity="TIMESTAMP_BACKWARD"
+-        elif now-mts>120: continuity="STALE_OR_MARKET_CLOSED"
+-        gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
+-        if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+-        gap_ok,gap_reason=check_bars(bars)
+-        if continuity=="OK" and not gap_ok: continuity="DATA_GAP"
+-        if bars and price>0 and continuity=="OK":
+-            minute=int(mts//60*60)
+-            if bars[-1]["ts"]==minute:
+-                b=bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price)
+-            elif minute>bars[-1]["ts"]:
+-                bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":0})
+-        data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
+-        write_json_atomic(out/"latest.json",data)
+-        snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+-        last_ts=max(last_ts,mts)
+-    except Exception as e:
+-        log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
+-        events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
+-        # Disconnect minute: quality marker only; never fill old price as new market data.
+-        snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
+-    time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
++def main():
++    global bars,last_ts,events,last_snapshot_minute
++    log(f"START pid={os.getpid()}")
++    while True:
++        now=time.time(); in_session=is_regular_session(now)
++        try:
++            r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
++            price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
++            if not bars or int(now)%15<2:
++                cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
++                nb=[]
++                for c in (cr.get("data") or {}).get("candlesticks") or []:
++                    nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
++                if nb: bars=nb[-400:]
++            gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
++            if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
++            continuity,bars,gap_reason=evaluate_quote(bars,price,mts,now,last_ts)
++            data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
++            write_json_atomic(out/"latest.json",data)
++            snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
++            last_ts=max(last_ts,mts)
++        except Exception as e:
++            log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
++            events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
++            # Disconnect minute: quality marker only; never fill old price as new market data.
++            snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
++        time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
++
++if __name__=="__main__": main()
+
+===== launch/daily_preopen.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/launch/daily_preopen.py	2026-12-28 02:32:25.992155200 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/launch/daily_preopen.py	2026-12-28 02:40:44.351657169 +0000
+@@ -11,6 +11,34 @@
+ HOLIDAYS={"2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25","2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24"}
+ EARLY_CLOSE={"2026-11-27":"13:00","2026-12-24":"13:00","2027-11-26":"13:00"}
+ VERSIONS=["V36","V361","V362","V37A"]
++# STAGING Phase2 P1: stage execution ledger + idempotency + no blind catch-up.
++PHASE_ET={"health":(9,15),"warmup":(9,20),"e2e":(9,25),"ready":(9,29)}
++PHASE_WINDOW_MIN=10
++def ledger_path(root=None): return (root or ROOT)/"audit_logs"/"preopen_stage_ledger.jsonl"
++def ledger_seen(phase,day,root=None):
++    try:
++        for line in ledger_path(root).read_text().splitlines():
++            r=json.loads(line)
++            if r.get("phase")==phase and r.get("et_date")==day and r.get("result") in ("EXECUTED","EXPIRED_NOT_RUN"):
++                return r
++    except Exception: pass
++    return None
++def ledger_record(rec,root=None):
++    lp=ledger_path(root); lp.parent.mkdir(parents=True,exist_ok=True)
++    with open(lp,"a") as f: f.write(json.dumps(rec)+"\n"); f.flush(); os.fsync(f.fileno())
++def phase_decision(phase,now_et,root=None):
++    """Return (action, reason): EXECUTE / DUPLICATE_SKIP / EXPIRED_NOT_RUN / MANUAL."""
++    if phase not in PHASE_ET: return "EXECUTE","manual_or_unknown_phase"
++    day=now_et.date().isoformat()
++    seen=ledger_seen(phase,day,root)
++    if seen: return "DUPLICATE_SKIP",f"already_{seen.get('result')}_at_{seen.get('et_time')}"
++    h,m=PHASE_ET[phase]; sched=now_et.replace(hour=h,minute=m,second=0,microsecond=0)
++    late_min=(now_et-sched).total_seconds()/60
++    if late_min>PHASE_WINDOW_MIN:
++        return "EXPIRED_NOT_RUN",f"late_by_{late_min:.0f}min_window_{PHASE_WINDOW_MIN}min_no_blind_catchup"
++    if late_min<-PHASE_WINDOW_MIN:
++        return "EXPIRED_NOT_RUN",f"early_by_{-late_min:.0f}min_not_scheduled_window"
++    return "EXECUTE",f"within_window_late_{late_min:.1f}min"
+ def trading_day(d): return d.weekday()<5 and d.isoformat() not in HOLIDAYS
+ def pid_alive(pf):
+     try:
+@@ -41,6 +69,12 @@
+ def main():
+     phase=sys.argv[1] if len(sys.argv)>1 else "manual"
+     now=datetime.now(ET); today=now.date()
++    action,why=phase_decision(phase,now)
++    if action!="EXECUTE":
++        rec={"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
++             "result":action,"reason":why,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"}
++        if action=="EXPIRED_NOT_RUN": ledger_record(rec)
++        print(json.dumps(rec,indent=1)); return
+     latest={}
+     try: latest=json.loads((ROOT/"common_market_data"/"latest.json").read_text())
+     except Exception as e: latest={"error":str(e)}
+@@ -60,5 +94,8 @@
+     fn.write_text(json.dumps(out,indent=1,ensure_ascii=False))
+     with open(ROOT/"audit_logs"/"daily_preopen.log","a") as f:
+         f.write(json.dumps({"et":out["et_time"],"phase":phase,"status":{v["version"]:v["status"] for v in out["versions"]}})+"\n")
++    ledger_record({"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
++                   "result":"EXECUTED","status":{v["version"]:v["status"] for v in out["versions"]},
++                   "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"})
+     print(json.dumps(out,indent=1,ensure_ascii=False)); print("WROTE",fn)
+ if __name__=="__main__": main()
+
+===== supervisor/engine.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/supervisor/engine.py	2026-12-28 02:32:25.991168681 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/supervisor/engine.py	2026-12-28 02:40:44.350776600 +0000
+@@ -7,6 +7,7 @@
+ sys.path.insert(0,str(Path(__file__).parent))
+ from market_time import is_preclose
+ from data_gap import check_bars
++from db_guard import guard_existing_db, DbGuardError
+ def kdj(bars):
+     k=d=50.0; j=50.0
+     for i,b in enumerate(bars):
+@@ -35,17 +36,18 @@
+         self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+         assert self.cfg.get("safety_gate")=="BLOCKED" and self.cfg.get("broker_orders")=="FORBIDDEN", "safety config mismatch"
+         assert self.cfg.get("preclose_exit_et")=="15:58", "preclose config must be 15:58 ET (04:58 Beijing winter / 03:58 summer)"
+-        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+-        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+-        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+-            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+-        for tbl,col,typ in [("trades","pnl_gross","REAL"),("trades","fee_buy","REAL"),("trades","fee_sell","REAL"),("positions","buy_fee","REAL")]:
+-            cols2={r[1] for r in self.db.execute(f"PRAGMA table_info({tbl})")}
+-            if col not in cols2: self.db.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {typ}")
++        # STAGING Phase2 DB protection: normal startup NEVER auto-creates schema,
++        # NEVER auto-initializes account/funds, NEVER auto-migrates. Missing
++        # account/schema mismatch stops startup (DbGuardError, stay BLOCKED).
++        # Migrations only via db_guard.migrate_with_backup (backup+verify+report).
++        self.db_guard_info=guard_existing_db(self.dir/"db.sqlite", expected_initial=self.cfg["budget_usd"])
++        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row
++        # fencing epoch (optional; supervisor sets env). Checked before writes in tick.
++        self.fencing_epoch=int(os.environ["NVDA_FENCING_EPOCH"]) if os.environ.get("NVDA_FENCING_EPOCH") else None
+         assert abs(self.cfg.get("fee_buy_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_sell_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_round_trip_usd",0)-4.2)<1e-9, "fee config must be buy 2.10 + sell 2.10 = 4.20"
+-        if not self.db.execute("SELECT 1 FROM account").fetchone():
+-            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+-        self.db.commit()
++        # account existence/initial already verified by guard; never insert/reset here.
++        acct=self.db.execute("SELECT initial,cash,realized FROM account WHERE id=1").fetchone()
++        assert acct is not None, "account missing after guard (stay BLOCKED)"
+     def get(self,k,default=None):
+         r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+     def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+@@ -55,6 +57,10 @@
+     def log(self,msg):
+         with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+     def tick(self,market,now=None):
++        if self.fencing_epoch is not None:
++            from lease_fencing import WriteLease
++            if not WriteLease(self.root).check_fencing(self.fencing_epoch):
++                return {"ok":False,"reason":"fencing_epoch_stale_writer_refused_BLOCKED","fresh":False,"signal":""}
+         now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+         if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+         k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+
+===== supervisor/supervisor.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/supervisor/supervisor.py	2026-12-28 02:32:25.990688862 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/supervisor/supervisor.py	2026-12-28 02:40:44.351287606 +0000
+@@ -32,6 +32,16 @@
+         (root/"audit_logs").mkdir(parents=True,exist_ok=True)
+         with open(root/"audit_logs"/"supervisor_events.log","a") as f: f.write(line+"\n")
+     except Exception as e: print(f"EVENT_LOG_ERROR {e}",flush=True)
++# STAGING Phase2: cross-cell write lease + fencing. Refusal => exit 75, stay BLOCKED,
++# no components started. flock below is only same-filesystem duplicate guard.
++from lease_fencing import WriteLease, LeaseRefused
++lease=WriteLease(root)
++try:
++    FENCING_EPOCH=lease.acquire()
++    os.environ["NVDA_FENCING_EPOCH"]=str(FENCING_EPOCH)
++except LeaseRefused as e:
++    print(f"LEASE_REFUSED {e} no_components_started exit={75}",flush=True)
++    sys.exit(75)
+ lockf=open(root/"supervisor"/"supervisor.lock","a+")
+ try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ except OSError:
+@@ -220,6 +230,9 @@
+                 db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                 db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+             except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
++    try: lease.heartbeat()
++    except Exception as e:
++        alert(f"LEASE_HEARTBEAT_FAILED {e} stopping_components_fail_closed"); stopping=True
+     time.sleep(1)
+ print("STOPPING ordered workers then collector restart_disabled",flush=True)
+ for name in WORKERS+["collector"]:
