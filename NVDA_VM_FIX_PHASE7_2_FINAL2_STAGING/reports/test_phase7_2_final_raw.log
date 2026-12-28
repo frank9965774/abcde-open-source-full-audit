@@ -1,0 +1,23 @@
+test_1_correct_identity_accepted (tests.test_phase7_2_final.IdentityUnit.test_1_correct_identity_accepted) ... 1 correct_identity reasons=[]
+ok
+test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected) ... 2 wrong_gid hb_reasons=['hb_gid_mismatch 99999!=61011'] proc_reasons=['proc_gid_mismatch 61011/99999!=61011']
+ok
+test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected) ... 3 wrong_ppid hb_reasons=['hb_ppid_mismatch 222!=111'] proc_reasons=['proc_ppid_mismatch 222!=111']
+ok
+test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected) ... 4 old_generation=['hb_generation_mismatch_stale_heartbeat'] pid_reuse_hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654'] pid_reuse_proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654'] stale_ts=['heartbeat_stale_age=60.0']
+ok
+test_5_no_heartbeat_in_grace_not_healthy (tests.test_phase7_2_final.IdentityUnit.test_5_no_heartbeat_in_grace_not_healthy) ... 5 grace_no_heartbeat reasons=['heartbeat_missing']
+5 grace_unconditional_healthy_code=ABSENT
+ok
+test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start) ... 6 stale_quarantined=['outbox/V36/heartbeat.stale.1798436854828', 'outbox/V361/heartbeat.stale.1798436854917', 'outbox/V362/heartbeat.stale.1798436854983', 'outbox/V37A/heartbeat.stale.1798436855046'] generations=['08360bd5', 'f2c957b4', '2edc3f83', '78b74e50', 'c4bba7ac']
+ok
+test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery) ... 7 tampered_gid V36=UNHEALTHY reasons=['hb_gid_mismatch 99999!=61011'] others=['HEALTHY', 'HEALTHY', 'HEALTHY']
+7 correct_heartbeat_recovery=HEALTHY new_tick_ok=1 isolation=PASS
+ok
+test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate) ... 8 supervisor_restart recovered=True duplicate=True orders=1 fills=1 positions=1 cash=(20000.0, 87.95000000000073, 0.0)
+ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 4.843s
+
+OK
