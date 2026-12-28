@@ -1,0 +1,8 @@
+test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart) ... 5 supervisor_SIGKILL child_pids=[88872, 88876, 88882, 88885, 88888] orphans_alive=[]
+5 supervisor_restart snap_seq=0 orders=1 fills=1 procs=6
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.011s
+
+OK
