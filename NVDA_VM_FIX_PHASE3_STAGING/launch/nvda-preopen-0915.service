@@ -1,0 +1,12 @@
+[Unit]
+Description=NVDA daily preopen health (read-only, BLOCKED)
+After=network-online.target nvda-experiment.service
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/NVDA_EXPERIMENT_V1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/launch/daily_preopen.py health
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=SSL_CERT_FILE=/run/hatch/egress-tls/ca-bundle.pem
