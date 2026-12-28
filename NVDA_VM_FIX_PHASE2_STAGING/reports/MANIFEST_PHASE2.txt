@@ -1,0 +1,70 @@
+# NVDA VM FIX PHASE2 STAGING MANIFEST
+STAGING candidate only. NOT DEPLOYED. SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN.
+Formal dir ~/workspace/NVDA_EXPERIMENT_V1 not modified (verified separately).
+
+## Files: path | SHA256 before | SHA256 after | bytes
+V36/config.json | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | 551
+V361/config.json | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 553
+V362/config.json | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 553
+V37A/config.json | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | 552
+common_market_data/market_collector.py | 4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5 | 055b8f34d4fafbeb0a74d1508c31247299d718cca38d2a7040ce0be591982048 | 5822
+launch/daily_preopen.py | c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de | 2bd44903d17723984eb0c86658c3dcdd3970ea8b2dd7a4746a433a53e9332033 | 6446
+launch/desired_state.json | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | 272
+launch/nvda-experiment.service | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 1121
+launch/nvda-preopen-0915.service | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 578
+launch/nvda-preopen-0915.timer | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 204
+launch/nvda-preopen-0920.service | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | 578
+launch/nvda-preopen-0920.timer | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 204
+launch/nvda-preopen-0925.service | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | 572
+launch/nvda-preopen-0925.timer | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | 201
+launch/nvda-preopen-0929.service | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | 576
+launch/nvda-preopen-0929.timer | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 203
+launch/restart.sh | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | 83
+launch/restore_systemd.sh | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 7897
+launch/start.sh | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 521
+launch/status.sh | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | 226
+launch/stop.sh | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 1006
+launch/watchdog.sh | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 525
+reports/DIFF_PHASE2.patch | NEW | ffdbce8c48daebdd036a8f7b65769ef2b1e5d389ce86c9c9fe34178c8e29b320 | 17294
+reports/FIX_NOTES_PHASE2.md | NEW | e91d37253127a980bb6e165004d7207bdc420b3fa0eb429445f0df15fce9d928 | 3408
+reports/MANIFEST_PHASE2.txt | NEW | 9c6ae613b635a4121dfe7d475745186a93b7f1ceaa14f59b921b9444a5b542bb | 6082
+reports/REPORT_DB_PROTECTION.md | NEW | 32112c75b0729e15d0f65a5d2e29a37c60986793302b19927c5c8b0598e5d083 | 330
+reports/REPORT_DUPLICATE_CONCURRENT.md | NEW | dc9ce39a648bda1d8e4cf997bf821d17ce29ad1e7d802b453afaafd89b69ee06 | 441
+reports/REPORT_INDEPENDENCE_REGRESSION.md | NEW | ec339bf31e4f04aa24043188ae95494c786ac359f89b793c6999c17700f2c7c9 | 250
+reports/REPORT_MARKET_GAP.md | NEW | d2d52ba2f9e460c1bb93228ba163ef69caec3de5fecae44ba25412d3e2ec5342 | 360
+reports/REPORT_SAFETY_GATE.md | NEW | 39bf223809e904bdffdba150f406195cff4d617ec728af9266648feab0691e88 | 373
+reports/REPORT_VM_REPLACEMENT_SIMULATION.md | NEW | d7dfed219d40ad1b66182a02ccb52d7f27cab1ed9b84930735bb839ff2696f9a | 452
+reports/test_raw.log | NEW | 65fa3d5d510a827be324cce6eae8cae7ef213223eb199b222f89e3cd8707f106 | 2846
+reports/vm_replacement_simulation.log | NEW | 4f91556723df7d7ae3ae517b0124db00f20667b66d188b220e37c511f5600b51 | 808
+supervisor/data_gap.py | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 1379
+supervisor/db_guard.py | NEW | 2bfa38cc9cdfa73b482f3bc481fa217c69f7d4e887cd3a12481e822bb2f5f63c | 5765
+supervisor/engine.py | 8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6 | cef4bf9a68e1fd7485762ec46c00e2b1a767ec74afb6e584fdd8577eeba37e52 | 15511
+supervisor/latest_io.py | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 1018
+supervisor/lease_fencing.py | NEW | 250c154f244fad71969cc0c6887f7d85eb88b5378bc481fbd35bf406c83a8f12 | 5482
+supervisor/market_time.py | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 1116
+supervisor/readonly_api.py | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | 734
+supervisor/supervisor.py | 71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074 | 196fd540e7bc33234b2af3c136c9f66bf622e7e0240299b3758e9be01451e78e | 13213
+supervisor/worker.py | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | 1285
+tests/simulate_vm_replacement.py | NEW | 663de040ae13ed8fd52ac3f4d0eaf5e52ca1fd52540af0cc6b13bdfefa02c47a | 3498
+tests/test_phase2_staging.py | NEW | 27cebdd01c71517766212a5c6604f455d44e91b9426babd30cb452e07aded1d0 | 12222
+
+## Changed/new files
+common_market_data/market_collector.py (MODIFIED)
+launch/daily_preopen.py (MODIFIED)
+reports/DIFF_PHASE2.patch (NEW)
+reports/FIX_NOTES_PHASE2.md (NEW)
+reports/MANIFEST_PHASE2.txt (NEW)
+reports/REPORT_DB_PROTECTION.md (NEW)
+reports/REPORT_DUPLICATE_CONCURRENT.md (NEW)
+reports/REPORT_INDEPENDENCE_REGRESSION.md (NEW)
+reports/REPORT_MARKET_GAP.md (NEW)
+reports/REPORT_SAFETY_GATE.md (NEW)
+reports/REPORT_VM_REPLACEMENT_SIMULATION.md (NEW)
+reports/test_raw.log (NEW)
+reports/vm_replacement_simulation.log (NEW)
+supervisor/db_guard.py (NEW)
+supervisor/engine.py (MODIFIED)
+supervisor/lease_fencing.py (NEW)
+supervisor/supervisor.py (MODIFIED)
+tests/simulate_vm_replacement.py (NEW)
+tests/test_phase2_staging.py (NEW)
