@@ -1,0 +1,34 @@
+FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... 2 four long-lived daemons pids={'V36': 1722, 'V361': 1725, 'V362': 1729, 'V37A': 1737} stable_across_6_requests_each real_UDS_IPC=4/4 heartbeat_fresh=4/4
+2 worker_daemon_SIGKILL_restart old_pid=1722 new_pid=1800
+ok
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_stopped_workers_paused_no_db_fallback=4/4 writer_SIGKILL_supervisor_restart recovered_exact=3/4
+FAIL
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... K socket_permissions=runtime711/V36sock660 illegal_rejected=PASS
+ok
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS
+ok
+
+======================================================================
+FAIL: test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7.py", line 138, in test_writer_crash_all_workers_pause_then_recover
+    self.assertEqual((paused,recovered),(4,4))
+AssertionError: Tuples differ: (4, 3) != (4, 4)
+
+First differing element 1:
+3
+4
+
+- (4, 3)
+?     ^
+
++ (4, 4)
+?     ^
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 7.143s
+
+FAILED (failures=1)
