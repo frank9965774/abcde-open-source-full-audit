@@ -1,0 +1,29 @@
+CLEAN FULL SUITE FINAL2 2026-12-28T06:54:16+00:00
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/usr/lib/python3.12/unittest/__main__.py", line 18, in <module>
+    main(module=None)
+  File "/usr/lib/python3.12/unittest/main.py", line 104, in __init__
+    self.parseArgs(argv)
+  File "/usr/lib/python3.12/unittest/main.py", line 153, in parseArgs
+    self.createTests()
+  File "/usr/lib/python3.12/unittest/main.py", line 164, in createTests
+    self.test = self.testLoader.loadTestsFromNames(self.testNames,
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/loader.py", line 207, in loadTestsFromNames
+    suites = [self.loadTestsFromName(name, module) for name in names]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean_final2/tests/test_phase7.py", line 11, in <module>
+    print("FORMAL_SOURCE_MANIFEST",formal_source_manifest())
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean_final2/tests/formal_source.py", line 23, in formal_source_manifest
+    d=formal_supervisor_dir()
+      ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/clean_final2/tests/formal_source.py", line 16, in formal_supervisor_dir
+    raise RuntimeError(f"BLOCKED formal engine source not found; set NVDA_FORMAL_SUPERVISOR_DIR; tried {[str(c) for c in candidates]}")
+RuntimeError: BLOCKED formal engine source not found; set NVDA_FORMAL_SUPERVISOR_DIR; tried ['/tmp/NVDA_EXPERIMENT_V1/supervisor', '/tmp/clean_final2/formal_source_snapshot/supervisor']
+EXIT=1
