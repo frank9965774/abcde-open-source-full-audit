@@ -1,0 +1,42 @@
+test_A_writer_unique_100 (tests.test_phase6.Phase6.test_A_writer_unique_100) ... ok
+test_B_four_workers_100_rounds (tests.test_phase6.Phase6.test_B_four_workers_100_rounds) ... ok
+test_C_cross_version_100 (tests.test_phase6.Phase6.test_C_cross_version_100) ... ok
+test_D_idempotent_duplicate_100 (tests.test_phase6.Phase6.test_D_idempotent_duplicate_100) ... ok
+test_E_ack_loss_100 (tests.test_phase6.Phase6.test_E_ack_loss_100) ... ok
+test_F_sigkill_mid_txn_100 (tests.test_phase6.Phase6.test_F_sigkill_mid_txn_100) ... ok
+test_G_worker_crash_resend_100 (tests.test_phase6.Phase6.test_G_worker_crash_resend_100) ... ok
+test_H_isolation_100 (tests.test_phase6.Phase6.test_H_isolation_100) ... ok
+test_I_corrupt_one_protects_others_100 (tests.test_phase6.Phase6.test_I_corrupt_one_protects_others_100) ... ok
+test_J_backup_restore_100_each (tests.test_phase6.Phase6.test_J_backup_restore_100_each) ... ok
+test_K_socket_permissions_illegal (tests.test_phase6.Phase6.test_K_socket_permissions_illegal) ... ok
+test_L_disk_full_and_locked (tests.test_phase6.Phase6.test_L_disk_full_and_locked) ... ok
+test_M_stale_gap_closed (tests.test_phase6.Phase6.test_M_stale_gap_closed) ... ok
+test_N_strategy_regression (tests.test_phase6.Phase6.test_N_strategy_regression) ... ok
+test_writer_guards (tests.test_phase6.Phase6.test_writer_guards) ... ok
+test_O_fault_recovery_matrix (tests.test_phase6.Phase6Faults.test_O_fault_recovery_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 34.863s
+
+OK
+A writer_unique rejected=100/100
+B four_workers ok=400/400 rounds=100
+C cross_version rejected=100/100
+D duplicate original=100/100 orders=1
+E ack_loss recovered_original_no_duplicate=100/100
+F sigkill_mid_txn rollback_then_retry_once=100/100
+G worker_crash_resend=100/100
+H isolation=100/100
+I corrupt_one_reject_others_intact=100/100
+J backup_restore=400/400 (100 each)
+K socket_permissions=700/600 illegal_rejected=PASS
+L locked_first_ok=False code=DB_ERROR_FAIL_CLOSED retry_ok=True
+L disk_full_simulated_max_page_count=True integrity=ok
+M stale_buy_rejected=True stale_record_ok=True orders=0
+N V36 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V361 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V362 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V37A formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20
+guards missing_account_no_autoinit=PASS safety_gate=PASS
+O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS
