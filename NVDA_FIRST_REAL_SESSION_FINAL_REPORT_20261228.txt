@@ -1,32 +1,552 @@
-# NVDA FIRST REAL SESSION FINAL REPORT — 2026-12-28
+NVDA FOUR-VERSION LIVE OBSERVATION 2026-12-28 INTEGRATED REPORT
 
-STRICT MODE冻结观察预报告（生成于2026-12-28 05:45 CST，开盘前）。收盘后由2026-12-29 05:10 CST调度补全为完整报告。
 
-## 安全边界
-- SAFETY_GATE=BLOCKED
-- broker_orders=FORBIDDEN
-- 只允许Longbridge只读行情和本地模拟；禁止真实订单及券商模拟订单；不连接券商下单接口。
-- 买入手续费$2.10，卖出手续费$2.10（四套config核对）。
-- 资金：V3.6 $20,000 / V3.6.1 $20,000 / V3.6.2 $20,000 / V3.7-A $18,000，未修改。
-- 行情不新鲜或不连续禁止新模拟成交；无信号记录0笔；不伪造行情或成交。
+===== NVDA_FIRST_REAL_SESSION_FINAL_REPORT_20261228.md =====
 
-## 当前状态（05:45 CST只读检查）
-- VM再次重启，systemd unit not-found/inactive，六进程不在运行，待15分钟watchdog恢复（今晚多次同类恢复已验证watchdog可拉起，但开盘时段仍有最长约15分钟空窗风险）。
-- 行情141.83，continuity=STALE_OR_MARKET_CLOSED，休市陈旧，禁模拟成交，成交0笔。
-- DB：V36/V361/V362 integrity ok，second约7289/7288/7277、minute各184、trades/orders/fills各0，资金20000/20000/20000；V37A只读检查遇hot journal报错，本轮integrity NOT RUN（不删库不强行修复）。
+# NVDA FIRST REAL SESSION FINAL REPORT — 2026-12-28（收盘完整报告）
 
-## 调度覆盖（调度验证 ≠ 交易验证）
-- 22:15健康 / 22:20行情KDJ预热 / 22:25本地门禁+临时DB端到端 / 22:29 READY / 22:30正式审计闸门（与本地模拟分开）/ 22:35开盘+5 / 23:00开盘+30 / 12-29 04:55收盘前 / 12-29 05:10收盘完整报告（本文件）/ 每15分钟watchdog。全部enabled。
-- 调度验证：PARTIAL PASS（已配置enabled，尚未实际触发今晚时段）。
+生成时间：2026-12-29 05:16:33 +08:00（北京时间）；美股时段 2026-12-28 09:30-16:00 ET = 北京时间 2026-12-28 22:30 至 2026-12-29 05:00。
 
-## 五类验证（开盘前）
-- 真实行情验证：NOT VERIFIED（休市，fresh/continuity/时间戳推进未在开盘验证）
-- 模拟成交验证：NOT VERIFIED（0笔，未发生；手续费实扣未验证）
-- 数据库验证：PARTIAL PASS（三套integrity ok持续记录历史保留；V37A本轮NOT RUN；开盘写入/锁/串线未验证）
-- 调度验证：PARTIAL PASS（配置enabled，未触发）
-- VM自动恢复验证：PARTIAL PASS（watchdog今晚多次实际恢复成功；但VM反复重启、空窗约11-15分钟，未消除）
+## 结论
 
-## 各观察时段
-- 盘前/开盘/+5/+30/收盘前/收盘：全部 NOT RUN（尚未到达），不得写PASS。
+**整体 PARTIAL PASS，含明确 FAIL 项；不是全 PASS。** 四套本地虚拟模拟在真实开盘时段实际运行并独立记账，全日 127 笔本地模拟已平仓、收盘四套全空仓、手续费买 $2.10 / 卖 $2.10 实际扣除、资金对账一致、异常行情期间 0 成交。但：(1) 15:58 ET 后仍新开仓（15:59:25 四套买入、15:59:26 preclose 卖出，合计 -$94.08）——收盘前只平不开未实现，FAIL；(2) 全日 4 段进程/VM 中断，最长约 370 秒，minute_records 缺 12 分钟；(3) market_ts 约半数秒才有新值（distinct 约 11,428-11,430 / 23,400 秒），严格 1 秒新行情不成立；(4) 盘前四套均为 NOT READY（行情未新鲜），开盘首约 21-22 秒 TIMESTAMP_BACKWARD、首个新鲜记录迟至 09:30:23 ET。
 
-未实际发生的测试一律NOT VERIFIED；调度成功不等于交易测试成功；休市测试不冒充真实开盘测试。
+冻结观察执行情况：本报告只读核查，未开发、未修补、未改四套参数/资金（V36/V361/V362 各 $20,000，V37A $18,000）、未重启健康进程、未重置资金、未清库。
+
+## 安全边界与订单口径（重要更正）
+
+- 本地实验 NVDA_EXPERIMENT_V1：四套 config 均为 `safety_gate=BLOCKED`、`broker_orders=FORBIDDEN`、fee_buy_usd=2.1、fee_sell_usd=2.1、preclose_exit_et=15:58；Collector source=`Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY`；supervisor/collector 代码中未检出下单接口调用；sim_orders 全部为 FILLED_SIM（60/60/58/76），与 sim_fills 等量。**该本地实验本身未连接券商下单接口、无真实订单、无券商模拟订单。**
+- **但不能写成“全程无券商模拟订单”**：盘中 frank 随后另行授权了独立的 paper_mirror（三版镜像）与 V37A Demo 通道，`~/workspace/goals/goal/hidden_files/paper_mirror.log` 与 `~/workspace/V37A_DEMO_CHANNEL_STAGING/runner.log` 显示长桥模拟账户 `lb_papertrading` 实际有模拟订单成交（含收盘后 05:10:47 北京时间 MANUAL_ALIGN 孤儿 V361 卖 140 股对齐）。这是本地实验之外的单独授权通道，不在本报告四套本地账本内；其订单明细不在本报告重复记账。无真实账户订单证据。
+- 行情不新鲜/不连续期间禁止新模拟成交：全部 254 个 sim_fills 最近 second_record 均为 fresh=1、data_gap=0，异常期间 0 成交。无信号时未制造交易（开盘+5 分钟四套 0 笔）。
+
+## 逐时段判定（北京时间）
+
+| 时段 | 判定 | 证据摘要 |
+|---|---|---|
+| 22:15 健康（09:15 ET） | PARTIAL PASS | Supervisor 2006/Collector 2044/四 Worker 2045-2048 存活，心跳 0.26-0.60 秒，DB integrity ok、记录增长，资金未重置，0 笔；行情陈旧 141.83（12-24 提前收盘），四套 NOT READY |
+| 22:20 行情 KDJ（09:20 ET） | PARTIAL PASS / 行情 FAIL | 只读轮询在跑（received_ts 推进），但 market_ts 冻结 1798467600、TIMESTAMP_BACKWARD、fresh=false，KDJ 随平盘零量末根跳变，四套 NOT READY，禁成交 |
+| 22:25 临时 DB 端到端（09:25 ET） | PASS（临时 DB） | systemd timer 触发 success；e2e_temp_db exit=0，5 测试全 ok（止盈/止损+冷却/max_hold/重启恢复/V37A J 提前退出），未污染正式 DB；同期正式四套仍 NOT READY（market_fresh=false）。临时 DB 测试不冒充真实开盘测试 |
+| 22:29 READY（09:29 ET） | NOT READY（四套） | checks safety/fees/process/heartbeat/db=true，唯 market_fresh=false；price 141.83、market_ts 1798467602、STALE_OR_MARKET_CLOSED |
+| 22:30 开盘（09:30 ET） | PARTIAL PASS | 09:30:00-09:30:21/22 TIMESTAMP_BACKWARD/fresh=0、0 成交；09:30:23 MARKET_RECOVERED，22:31 复核 price 138.44、market_ts 年龄 1.1 秒、continuity=OK，CONDITIONAL GO 条件开盘后成立；未重启 Worker |
+| 22:35 开盘+5（09:35 ET） | PARTIAL PASS | 行情新鲜、continuity=OK、KDJ 更新、四套独立记录；K<D 无金叉，四套 0 笔、持仓 0、盈亏 0；market_ts 约 2 秒一跳，V36 22:31 分钟根与其余三套不一致 |
+| 23:00 开盘+30（10:00 ET） | PARTIAL PASS | 四套已独立成交（已平仓 9/8/7/9 笔，净 +3.75/+71.80/+49.16/-0.29），手续费实扣；23:00:03-23:00:30 DATA_GAP 期间 0 成交、23:00:31 恢复；market_ts 非每秒新值 |
+| 收盘前 04:55（15:55 ET） | PARTIAL PASS 含 FAIL | 15:58 时四套已空仓、无漏平；但 15:59:25 新金叉四套买入、15:59:26 preclose 卖出（合计 -$94.08）FAIL；收盘前行情新鲜、KDJ 更新 |
+| 收盘 05:00-05:10（16:00 ET 后） | PARTIAL PASS | 四套全空仓、无 OPEN 持仓，账本对账一致；latest price 141.85、market_ts=1798491600（16:00 ET）、STALE_OR_MARKET_CLOSED（已收盘，正常）；进程存活（见下） |
+
+## 四套全日结果（本地虚拟模拟，非券商成交；含 15:59 误开仓笔）
+
+| 版本 | 资金 | 笔数 | 胜 | 止盈/止损/J卖/Preclose | 毛盈亏 | 手续费 | 净盈亏（扣费） | 现金/权益 | 持仓 |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| V36 | $20,000 | 30 | 22 | 22/7/0/1 | $+31.21 | $126.00 | **$-94.79** | $19,905.21 | 0 |
+| V361（止损冷却3分钟） | $20,000 | 30 | 23 | 23/6/0/1 | $+119.29 | $126.00 | **$-6.71** | $19,993.29 | 0 |
+| V362（止损冷却5分钟） | $20,000 | 29 | 22 | 22/6/0/1 | $+94.73 | $121.80 | **$-27.07** | $19,972.93 | 0 |
+| V37A（J提前卖） | $18,000 | 38 | 30 | 11/7/19/1 | $-57.35 | $159.60 | **$-216.95** | $17,783.05 | 0 |
+
+- 合计净盈亏 -$345.52（四套独立额度，不合并借用；合计仅作汇总）。若剔除 15:59 误开仓笔仅作对照（不改账）：V36 -$70.73、V361 +$17.34、V362 -$3.02、V37A -$195.02；误开仓把 V361 由正转负。
+- 手续费核实：全部 sim_fills fee=$2.10（买 2.10+卖 2.10，往返 $4.20），trades fee_buy/fee_sell 合计与上表一致。成交价含 0.05% 不利滑点假设（slippage_pct=0.0005）；无 bid/ask，spread 记 UNVERIFIED，不是券商成交价。
+- 信号独立性：四套 GOLDEN_CROSS/DEATH_CROSS 各 226 次（同一行情同一 KDJ，K/D/J 相同），BUY_SIM_FILL 30/30/29/38，差异来自冷却与 J 提前卖；signal_events 的 version 字段每套只出现自身版本（711/711/707/751 条），无串线。V37A J_EARLY_EXIT 全日真实触发 19 次，但净结果四套最差。
+- 资金对账：每套 realized = trades pnl_net 合计，空仓 cash=equity=initial+realized，互不借额度。PASS。
+
+## 五类验证（分开判定）
+
+### 1. 真实行情验证：PARTIAL PASS
+- Longbridge 只读行情真实推进：开盘根 o=138.50 h=139.07 l=137.71 c=137.885 v=2,776,713；末根（15:59 ET）o=141.825 h=141.92 l=141.76 c=141.87 v=1,605,288；latest bars=390 根（09:30-15:59 ET 全分钟 K 线在 Collector 侧完整），price 141.85、market_ts=1798491600、volume=139,243,921。
+- fresh/continuity：时段内 second_records 每套 20,728-20,734 条，continuity OK 20,558-20,566 条、DATA_GAP 147-149 条、TIMESTAMP_BACKWARD 21-22 条（开盘首约 21 秒）；fresh 行 20,548-20,556。异常期间 0 成交，保护逻辑 PASS。
+- 不足：distinct market_ts 每套仅 11,428-11,430（约半数秒有新值），Worker 约每秒记录、Collector 行情约 2 秒一跳，严格 1 秒新行情 FAIL/不成立；4 段 >5 秒记录空窗（见 VM 节）；盘前行情未新鲜、开盘首个新鲜记录迟至 09:30:23 ET。
+- KDJ 每秒更新：四套 second_records 持续写入 K/D/J 并随行情变化（例 22:35:58 K=31.3705/D=37.0859/J=19.9396，15:59:31 K=53.23/D=51.54/J=56.62），PASS（记录频率）；KDJ 数值四套一致是同源行情所致，独立性在冷却/J 卖/账本。
+
+### 2. 模拟成交验证：PARTIAL PASS（含 FAIL）
+- 本地模拟买卖真实发生：127 笔已平仓（30/30/29/38），sim_orders/sim_fills 254/254 全 FILLED_SIM，独立资金/持仓/盈亏，手续费实扣，收盘全空仓。PASS 部分。
+- FAIL：15:58 ET 后新开仓。根因（只读代码核查）：engine.py 出场分支有 is_preclose（15:58-16:00 ET），买入分支无 not is_preclose/时段入场门，15:59:25 金叉必然先买、下一秒 preclose 卖出。冻结观察未改代码，修复需 frank 批准后另行审计。
+- NOT VERIFIED：真实 bid/ask spread 与券商成交质量（本地模拟无此数据）；中断段内若有金叉是否漏单（无记录不可考，不伪造）；信号到成交延迟的逐笔分布未在本报告计量。
+
+### 3. 数据库验证：PARTIAL PASS
+- 四套 DB 独立持续写入：second_records 总量 67,763/67,778/67,746/67,744，minute_records 各 1,306；PRAGMA quick_check 四套 ok，foreign_key_check 无异常；观察中无 database locked/traceback，无串线（signal_events version 纯净）。PASS 部分。
+- 不足：时段内 minute_records 378/390 分钟，缺 12 分钟（北京 23:24、01:06-01:08、03:01-03:05、03:08-03:10），与中断段吻合；second_records 20,728-20,734/理论约 23,400。Collector 侧 bars 390 根完整，说明缺口在 Worker/DB 记录侧，不在行情源 K 线。
+
+### 4. 调度验证：PASS（调度本身；不等于交易成功）
+- systemd preopen timers 09:15/09:20/09:25/09:29 ET 实际触发并产出 daily_preopen_2026-12-28_health/warmup/e2e/ready.json；Muse cron 22:15/22:20/22:29/22:35/23:00/04:55/05:10 各时段观察实际执行并写入观察文件。调度成功只证明任务按时运行，不证明交易逻辑正确（15:59 FAIL 即为反例）。
+
+### 5. VM 自动恢复验证：PARTIAL PASS
+- 时段内 4 次中断/恢复（second_records 空窗，四套一致）：10:23:48-10:25:09 ET（81 秒，Collector 连接拒绝）、12:05:54-12:09:54 ET（240 秒）、14:00:00-14:06:10 ET（370 秒）、14:07:45-14:11:09 ET（204 秒）；signal_events PROCESS_RESTART 每套 4 次。recovery.log 显示 CELL_REPLACED 后 watchdog restore_done（15:25:07Z、17:09:53Z、19:06:08Z、19:11:08Z 等），资金/历史/DB 保留，未清库未重置。
+- 当前状态：boot_id=e55ea7ef-9cb9-4293-823a-f86629923d8c，VM 自 19:09:09 UTC 运行；systemd nvda-experiment.service enabled+active，MainPID=1963，NRestarts=0，ExecMainStartTimestamp 19:11:09 UTC（14:11:09 ET）；Supervisor 1963、Collector 2001、V36/V361/V362/V37A 2002/2003/2004/2005 心跳持续，收盘后 fresh=false/STALE_OR_MARKET_CLOSED 为正常休市状态。
+- 不足：恢复空窗最长约 370 秒，期间无记录、无成交，中断段信号 NOT VERIFIED；VM 反复回收根因未消除，不能称稳定。
+
+## 成交明细（本地模拟，ET 时间，净盈亏已扣往返手续费 $4.20）
+
+### V36（30 笔，净 $-94.79）
+
+| # | 买入 ET | 卖出 ET | 买价 | 卖价 | 股数 | 原因 | 净盈亏 |
+|---:|---|---|---:|---:|---:|---|---:|
+| 1 | 09:38:03 | 09:39:25 | 138.5893 | 138.7306 | 144 | TAKE_PROFIT_+0.15% | $+16.15 |
+| 2 | 09:39:43 | 09:40:26 | 138.4592 | 138.6856 | 144 | TAKE_PROFIT_+0.15% | $+28.41 |
+| 3 | 09:42:46 | 09:43:24 | 138.4792 | 138.6257 | 144 | TAKE_PROFIT_+0.15% | $+16.89 |
+| 4 | 09:43:41 | 09:44:15 | 138.5442 | 138.6906 | 144 | TAKE_PROFIT_+0.15% | $+16.88 |
+| 5 | 09:45:07 | 09:45:26 | 138.3832 | 138.5307 | 144 | TAKE_PROFIT_+0.15% | $+17.05 |
+| 6 | 09:46:11 | 09:47:14 | 138.5582 | 138.1409 | 144 | STOP_LOSS_-0.25% | $-64.30 |
+| 7 | 09:48:45 | 09:50:06 | 138.6193 | 138.1759 | 144 | STOP_LOSS_-0.25% | $-68.05 |
+| 8 | 09:50:16 | 09:51:17 | 138.4942 | 138.6806 | 144 | TAKE_PROFIT_+0.15% | $+22.64 |
+| 9 | 09:56:56 | 09:58:36 | 139.1045 | 139.2603 | 143 | TAKE_PROFIT_+0.15% | $+18.08 |
+| 10 | 10:03:38 | 10:04:37 | 139.5898 | 139.7591 | 143 | TAKE_PROFIT_+0.15% | $+20.01 |
+| 11 | 10:05:53 | 10:11:05 | 139.6898 | 139.8340 | 143 | TAKE_PROFIT_+0.15% | $+16.43 |
+| 12 | 10:11:42 | 10:12:05 | 139.8449 | 139.9890 | 143 | TAKE_PROFIT_+0.15% | $+16.40 |
+| 13 | 10:12:48 | 10:20:41 | 139.9850 | 140.1499 | 142 | TAKE_PROFIT_+0.15% | $+19.22 |
+| 14 | 10:21:23 | 10:25:12 | 140.2451 | 139.7701 | 142 | STOP_LOSS_-0.25% | $-71.65 |
+| 15 | 10:30:02 | 10:41:35 | 139.9099 | 139.4902 | 142 | STOP_LOSS_-0.25% | $-63.80 |
+| 16 | 10:43:03 | 11:12:54 | 139.7298 | 139.8700 | 142 | TAKE_PROFIT_+0.15% | $+15.71 |
+| 17 | 11:14:34 | 11:31:07 | 139.9299 | 140.1069 | 142 | TAKE_PROFIT_+0.15% | $+20.93 |
+| 18 | 11:38:09 | 11:50:03 | 140.7003 | 140.8445 | 141 | TAKE_PROFIT_+0.15% | $+16.14 |
+| 19 | 12:04:11 | 12:10:06 | 140.7003 | 140.2398 | 142 | STOP_LOSS_-0.25% | $-69.59 |
+| 20 | 12:11:05 | 12:32:34 | 140.3952 | 139.9600 | 141 | STOP_LOSS_-0.25% | $-65.56 |
+| 21 | 12:34:01 | 13:12:59 | 140.1100 | 140.2598 | 141 | TAKE_PROFIT_+0.15% | $+16.92 |
+| 22 | 13:20:45 | 13:37:57 | 140.3902 | 140.5347 | 141 | TAKE_PROFIT_+0.15% | $+16.18 |
+| 23 | 13:39:56 | 14:15:35 | 140.6453 | 140.7896 | 141 | TAKE_PROFIT_+0.15% | $+16.14 |
+| 24 | 14:20:55 | 14:41:05 | 141.0355 | 141.2094 | 141 | TAKE_PROFIT_+0.15% | $+20.32 |
+| 25 | 14:41:40 | 14:46:27 | 141.2706 | 141.4183 | 141 | TAKE_PROFIT_+0.15% | $+16.62 |
+| 26 | 14:47:14 | 15:00:00 | 141.5708 | 141.7181 | 140 | TAKE_PROFIT_+0.15% | $+16.43 |
+| 27 | 15:01:48 | 15:23:40 | 142.0350 | 142.1789 | 140 | TAKE_PROFIT_+0.15% | $+15.95 |
+| 28 | 15:33:03 | 15:42:00 | 142.1010 | 141.6701 | 140 | STOP_LOSS_-0.25% | $-64.52 |
+| 29 | 15:47:22 | 15:55:54 | 141.7909 | 141.9440 | 140 | TAKE_PROFIT_+0.15% | $+17.24 |
+| 30 | 15:59:25 | 15:59:26 | 141.8859 | 141.7441 | 140 | PRECLOSE_15:58_ET | $-24.05 |
+
+### V361（止损冷却3分钟）（30 笔，净 $-6.71）
+
+| # | 买入 ET | 卖出 ET | 买价 | 卖价 | 股数 | 原因 | 净盈亏 |
+|---:|---|---|---:|---:|---:|---|---:|
+| 1 | 09:38:02 | 09:39:24 | 138.5893 | 138.7306 | 144 | TAKE_PROFIT_+0.15% | $+16.15 |
+| 2 | 09:39:43 | 09:40:26 | 138.4592 | 138.6856 | 144 | TAKE_PROFIT_+0.15% | $+28.41 |
+| 3 | 09:42:46 | 09:43:24 | 138.4792 | 138.6257 | 144 | TAKE_PROFIT_+0.15% | $+16.89 |
+| 4 | 09:43:41 | 09:44:15 | 138.5442 | 138.6906 | 144 | TAKE_PROFIT_+0.15% | $+16.88 |
+| 5 | 09:45:07 | 09:45:26 | 138.3832 | 138.5307 | 144 | TAKE_PROFIT_+0.15% | $+17.05 |
+| 6 | 09:46:10 | 09:47:14 | 138.5582 | 138.1409 | 144 | STOP_LOSS_-0.25% | $-64.30 |
+| 7 | 09:50:15 | 09:51:18 | 138.4942 | 138.6806 | 144 | TAKE_PROFIT_+0.15% | $+22.64 |
+| 8 | 09:56:56 | 09:58:36 | 139.1045 | 139.2603 | 143 | TAKE_PROFIT_+0.15% | $+18.08 |
+| 9 | 10:03:38 | 10:04:37 | 139.5898 | 139.7591 | 143 | TAKE_PROFIT_+0.15% | $+20.01 |
+| 10 | 10:05:53 | 10:11:05 | 139.6898 | 139.8340 | 143 | TAKE_PROFIT_+0.15% | $+16.43 |
+| 11 | 10:11:42 | 10:12:05 | 139.8449 | 139.9890 | 143 | TAKE_PROFIT_+0.15% | $+16.40 |
+| 12 | 10:12:48 | 10:20:41 | 139.9850 | 140.1499 | 142 | TAKE_PROFIT_+0.15% | $+19.22 |
+| 13 | 10:21:23 | 10:25:12 | 140.2451 | 139.7701 | 142 | STOP_LOSS_-0.25% | $-71.65 |
+| 14 | 10:30:02 | 10:41:36 | 139.9099 | 139.4902 | 142 | STOP_LOSS_-0.25% | $-63.80 |
+| 15 | 10:46:00 | 10:54:15 | 139.5998 | 139.7401 | 143 | TAKE_PROFIT_+0.15% | $+15.87 |
+| 16 | 10:56:36 | 11:12:49 | 139.6998 | 139.8600 | 143 | TAKE_PROFIT_+0.15% | $+18.71 |
+| 17 | 11:14:34 | 11:31:07 | 139.9299 | 140.1069 | 142 | TAKE_PROFIT_+0.15% | $+20.93 |
+| 18 | 11:38:09 | 11:50:02 | 140.7003 | 140.8445 | 142 | TAKE_PROFIT_+0.15% | $+16.28 |
+| 19 | 12:04:11 | 12:10:06 | 140.7003 | 140.2398 | 142 | STOP_LOSS_-0.25% | $-69.59 |
+| 20 | 12:20:10 | 12:32:21 | 140.4202 | 139.9900 | 142 | STOP_LOSS_-0.25% | $-65.29 |
+| 21 | 12:35:22 | 13:12:58 | 140.1100 | 140.2598 | 142 | TAKE_PROFIT_+0.15% | $+17.07 |
+| 22 | 13:20:45 | 13:37:56 | 140.3902 | 140.5347 | 142 | TAKE_PROFIT_+0.15% | $+16.32 |
+| 23 | 13:39:56 | 14:15:35 | 140.6453 | 140.7896 | 142 | TAKE_PROFIT_+0.15% | $+16.29 |
+| 24 | 14:20:54 | 14:41:04 | 141.0355 | 141.2094 | 141 | TAKE_PROFIT_+0.15% | $+20.32 |
+| 25 | 14:41:40 | 14:46:27 | 141.2706 | 141.4183 | 141 | TAKE_PROFIT_+0.15% | $+16.62 |
+| 26 | 14:47:14 | 15:00:00 | 141.5708 | 141.7181 | 141 | TAKE_PROFIT_+0.15% | $+16.58 |
+| 27 | 15:01:48 | 15:23:39 | 142.0350 | 142.1789 | 140 | TAKE_PROFIT_+0.15% | $+15.95 |
+| 28 | 15:33:03 | 15:42:00 | 142.1010 | 141.6701 | 140 | STOP_LOSS_-0.25% | $-64.52 |
+| 29 | 15:47:22 | 15:55:54 | 141.7909 | 141.9440 | 141 | TAKE_PROFIT_+0.15% | $+17.39 |
+| 30 | 15:59:25 | 15:59:26 | 141.8859 | 141.7441 | 140 | PRECLOSE_15:58_ET | $-24.05 |
+
+### V362（止损冷却5分钟）（29 笔，净 $-27.07）
+
+| # | 买入 ET | 卖出 ET | 买价 | 卖价 | 股数 | 原因 | 净盈亏 |
+|---:|---|---|---:|---:|---:|---|---:|
+| 1 | 09:38:02 | 09:39:24 | 138.5893 | 138.7306 | 144 | TAKE_PROFIT_+0.15% | $+16.15 |
+| 2 | 09:39:43 | 09:40:26 | 138.4592 | 138.6856 | 144 | TAKE_PROFIT_+0.15% | $+28.41 |
+| 3 | 09:42:46 | 09:43:25 | 138.4792 | 138.6257 | 144 | TAKE_PROFIT_+0.15% | $+16.89 |
+| 4 | 09:43:40 | 09:44:15 | 138.5442 | 138.6906 | 144 | TAKE_PROFIT_+0.15% | $+16.88 |
+| 5 | 09:45:07 | 09:45:26 | 138.3832 | 138.5307 | 144 | TAKE_PROFIT_+0.15% | $+17.05 |
+| 6 | 09:46:11 | 09:47:14 | 138.5582 | 138.1409 | 144 | STOP_LOSS_-0.25% | $-64.30 |
+| 7 | 09:56:56 | 09:58:36 | 139.1045 | 139.2603 | 143 | TAKE_PROFIT_+0.15% | $+18.08 |
+| 8 | 10:03:38 | 10:04:38 | 139.5898 | 139.7591 | 143 | TAKE_PROFIT_+0.15% | $+20.01 |
+| 9 | 10:05:54 | 10:11:04 | 139.6898 | 139.8340 | 143 | TAKE_PROFIT_+0.15% | $+16.43 |
+| 10 | 10:11:42 | 10:12:05 | 139.8449 | 139.9890 | 143 | TAKE_PROFIT_+0.15% | $+16.40 |
+| 11 | 10:12:49 | 10:20:40 | 139.9850 | 140.1499 | 142 | TAKE_PROFIT_+0.15% | $+19.22 |
+| 12 | 10:21:23 | 10:25:12 | 140.2451 | 139.7701 | 142 | STOP_LOSS_-0.25% | $-71.65 |
+| 13 | 10:30:22 | 10:41:38 | 139.9089 | 139.4872 | 142 | STOP_LOSS_-0.25% | $-64.08 |
+| 14 | 10:46:44 | 10:53:59 | 139.5748 | 139.7301 | 143 | TAKE_PROFIT_+0.15% | $+18.01 |
+| 15 | 10:56:36 | 11:12:49 | 139.6998 | 139.8600 | 143 | TAKE_PROFIT_+0.15% | $+18.71 |
+| 16 | 11:14:34 | 11:31:07 | 139.9299 | 140.1069 | 142 | TAKE_PROFIT_+0.15% | $+20.93 |
+| 17 | 11:38:09 | 11:50:02 | 140.7003 | 140.8445 | 142 | TAKE_PROFIT_+0.15% | $+16.28 |
+| 18 | 12:04:11 | 12:10:06 | 140.7003 | 140.2398 | 142 | STOP_LOSS_-0.25% | $-69.59 |
+| 19 | 12:20:10 | 12:32:21 | 140.4202 | 139.9900 | 142 | STOP_LOSS_-0.25% | $-65.29 |
+| 20 | 12:49:23 | 13:12:06 | 140.0350 | 140.1899 | 142 | TAKE_PROFIT_+0.15% | $+17.79 |
+| 21 | 13:20:45 | 13:37:56 | 140.3902 | 140.5347 | 142 | TAKE_PROFIT_+0.15% | $+16.32 |
+| 22 | 13:39:56 | 14:15:34 | 140.6453 | 140.7896 | 141 | TAKE_PROFIT_+0.15% | $+16.14 |
+| 23 | 14:20:55 | 14:41:05 | 141.0355 | 141.2094 | 141 | TAKE_PROFIT_+0.15% | $+20.32 |
+| 24 | 14:41:41 | 14:46:27 | 141.2706 | 141.4183 | 141 | TAKE_PROFIT_+0.15% | $+16.62 |
+| 25 | 14:47:14 | 15:00:00 | 141.5708 | 141.7181 | 141 | TAKE_PROFIT_+0.15% | $+16.58 |
+| 26 | 15:01:48 | 15:23:40 | 142.0350 | 142.1789 | 140 | TAKE_PROFIT_+0.15% | $+15.95 |
+| 27 | 15:33:03 | 15:42:00 | 142.1010 | 141.6701 | 140 | STOP_LOSS_-0.25% | $-64.52 |
+| 28 | 15:47:22 | 15:55:54 | 141.7909 | 141.9440 | 140 | TAKE_PROFIT_+0.15% | $+17.24 |
+| 29 | 15:59:25 | 15:59:26 | 141.8859 | 141.7441 | 140 | PRECLOSE_15:58_ET | $-24.05 |
+
+### V37A（J提前卖）（38 笔，净 $-216.95）
+
+| # | 买入 ET | 卖出 ET | 买价 | 卖价 | 股数 | 原因 | 净盈亏 |
+|---:|---|---|---:|---:|---:|---|---:|
+| 1 | 09:38:02 | 09:39:25 | 138.5893 | 138.7306 | 129 | TAKE_PROFIT_+0.15% | $+14.03 |
+| 2 | 09:39:43 | 09:40:26 | 138.4592 | 138.6856 | 129 | TAKE_PROFIT_+0.15% | $+25.01 |
+| 3 | 09:42:46 | 09:43:25 | 138.4792 | 138.6257 | 129 | TAKE_PROFIT_+0.15% | $+14.69 |
+| 4 | 09:43:41 | 09:44:15 | 138.5442 | 138.6906 | 129 | TAKE_PROFIT_+0.15% | $+14.68 |
+| 5 | 09:45:07 | 09:45:26 | 138.3832 | 138.5307 | 130 | TAKE_PROFIT_+0.15% | $+14.98 |
+| 6 | 09:46:10 | 09:47:15 | 138.5582 | 138.1409 | 129 | STOP_LOSS_-0.25% | $-58.04 |
+| 7 | 09:48:45 | 09:50:06 | 138.6193 | 138.1759 | 129 | STOP_LOSS_-0.25% | $-61.40 |
+| 8 | 09:50:16 | 09:51:18 | 138.4942 | 138.6806 | 129 | TAKE_PROFIT_+0.15% | $+19.85 |
+| 9 | 09:56:56 | 09:58:36 | 139.1045 | 139.2603 | 129 | TAKE_PROFIT_+0.15% | $+15.90 |
+| 10 | 10:03:38 | 10:04:38 | 139.5898 | 139.7591 | 128 | TAKE_PROFIT_+0.15% | $+17.47 |
+| 11 | 10:05:53 | 10:11:05 | 139.6898 | 139.8340 | 128 | TAKE_PROFIT_+0.15% | $+14.26 |
+| 12 | 10:11:43 | 10:12:05 | 139.8449 | 139.9890 | 128 | TAKE_PROFIT_+0.15% | $+14.24 |
+| 13 | 10:12:48 | 10:15:08 | 139.9850 | 140.0399 | 128 | J_EARLY_EXIT | $+2.84 |
+| 14 | 10:16:05 | 10:18:19 | 140.0500 | 140.1099 | 128 | J_EARLY_EXIT | $+3.47 |
+| 15 | 10:18:27 | 10:21:03 | 140.1300 | 140.1669 | 128 | J_EARLY_EXIT | $+0.52 |
+| 16 | 10:21:23 | 10:25:12 | 140.2451 | 139.7701 | 128 | STOP_LOSS_-0.25% | $-65.00 |
+| 17 | 10:30:02 | 10:41:36 | 139.9099 | 139.4902 | 128 | STOP_LOSS_-0.25% | $-57.92 |
+| 18 | 10:43:03 | 11:01:57 | 139.7298 | 139.7701 | 128 | J_EARLY_EXIT | $+0.95 |
+| 19 | 11:09:05 | 11:12:57 | 139.8249 | 139.8800 | 128 | J_EARLY_EXIT | $+2.86 |
+| 20 | 11:14:34 | 11:29:06 | 139.9299 | 139.9950 | 128 | J_EARLY_EXIT | $+4.12 |
+| 21 | 11:38:09 | 11:48:55 | 140.7003 | 140.7596 | 127 | J_EARLY_EXIT | $+3.33 |
+| 22 | 12:04:11 | 12:10:06 | 140.7003 | 140.2398 | 127 | STOP_LOSS_-0.25% | $-62.68 |
+| 23 | 12:11:05 | 12:32:33 | 140.3952 | 139.9600 | 127 | STOP_LOSS_-0.25% | $-59.47 |
+| 24 | 12:34:01 | 12:40:33 | 140.1100 | 140.1499 | 127 | J_EARLY_EXIT | $+0.86 |
+| 25 | 12:49:23 | 13:07:55 | 140.0350 | 140.0799 | 127 | J_EARLY_EXIT | $+1.51 |
+| 26 | 13:12:00 | 13:28:33 | 140.2801 | 140.3298 | 127 | J_EARLY_EXIT | $+2.11 |
+| 27 | 13:29:46 | 13:37:04 | 140.4552 | 140.5047 | 126 | J_EARLY_EXIT | $+2.04 |
+| 28 | 13:39:56 | 14:14:15 | 140.6453 | 140.6896 | 126 | J_EARLY_EXIT | $+1.39 |
+| 29 | 14:20:55 | 14:37:41 | 141.0355 | 141.1194 | 126 | J_EARLY_EXIT | $+6.37 |
+| 30 | 14:41:40 | 14:46:27 | 141.2706 | 141.4183 | 126 | TAKE_PROFIT_+0.15% | $+14.40 |
+| 31 | 14:47:14 | 14:53:29 | 141.5708 | 141.6042 | 126 | J_EARLY_EXIT | $+0.01 |
+| 32 | 14:55:36 | 15:00:30 | 141.7158 | 141.8041 | 125 | J_EARLY_EXIT | $+6.83 |
+| 33 | 15:01:48 | 15:15:31 | 142.0350 | 142.0689 | 125 | J_EARLY_EXIT | $+0.04 |
+| 34 | 15:17:23 | 15:23:49 | 142.1360 | 142.1729 | 125 | J_EARLY_EXIT | $+0.41 |
+| 35 | 15:33:03 | 15:37:21 | 142.1010 | 142.1429 | 125 | J_EARLY_EXIT | $+1.03 |
+| 36 | 15:39:18 | 15:42:03 | 142.0960 | 141.6691 | 125 | STOP_LOSS_-0.25% | $-57.56 |
+| 37 | 15:47:22 | 15:55:04 | 141.7909 | 141.8790 | 125 | J_EARLY_EXIT | $+6.82 |
+| 38 | 15:59:25 | 15:59:26 | 141.8859 | 141.7441 | 125 | PRECLOSE_15:58_ET | $-21.93 |
+
+## 未验证与下一步（等待 Frank 验收）
+
+- NOT VERIFIED：真实 spread/券商成交质量、中断段漏单情况、逐笔信号延迟分布、VM 回收根因。未实际发生的测试不写 PASS。
+- 待 frank 拍板（本报告未擅自修复）：15:58 后禁新开仓入场门修复；market_ts 约 2 秒一跳是否接受；VM 中断空窗的处置。修复前不解除 SAFETY_GATE、不启动正式 executor、不发真实订单。
+- 证据文件：四套 DB `~/workspace/NVDA_EXPERIMENT_V1/{V36,V361,V362,V37A}/db.sqlite`；盘前报告 `~/workspace/NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-28_*.json`；时段观察 `~/workspace/NVDA_FIRST_LIVE_SESSION_OBSERVATION_20261228.md`、`~/workspace/NVDA_LIVE_SESSION_OBSERVATION_20261228.md`；恢复日志 `~/workspace/NVDA_EXPERIMENT_V1/audit_logs/recovery.log`。
+
+
+
+===== NVDA_FIRST_LIVE_SESSION_OBSERVATION_20261228.md =====
+
+# NVDA FIRST LIVE SESSION OBSERVATION 20261228
+
+STABILITY FIRST 冻结观察。只观察、记录、报告；不开发新功能，不修改四套策略/虚拟资金，不重启存活 Worker，不修复非必要问题。
+SAFETY_GATE=BLOCKED；broker_orders=FORBIDDEN。只允许 Longbridge 只读行情和本地模拟交易，禁止真实订单、券商模拟订单、下单/改单/撤单。
+买入手续费 $2.10，卖出手续费 $2.10，往返 $4.20。不得伪造行情或成交；无交易明确记 0 笔。
+
+四套独立：V3.6 $20,000；V3.6.1 $20,000（止损冷却 3 分钟）；V3.6.2 $20,000（止损冷却 5 分钟）；V3.7-A $18,000（J 峰值回落提前退出）。
+每套独立信号、独立本地模拟成交、独立资金、独立盈亏、独立数据库。
+
+## 调度确认（2026-12-28 04:41 北京时间，本文件建立时）
+
+结论：PARTIAL PASS（调度已补齐覆盖今晚；真实行情时段尚未开始，以下时段项均为 NOT RUN，不得写 PASS）。
+
+### 已有覆盖（核实存在且 enabled）
+
+- systemd timers 源文件（launch/，America/New_York，Mon..Fri）：nvda-preopen-0915.timer 09:15 ET、nvda-preopen-0920.timer 09:20 ET、nvda-preopen-0925.timer 09:25 ET、nvda-preopen-0929.timer 09:29 ET；冬令时对应北京时间 22:15/22:20/22:25/22:29。Persistent=false。
+- Muse cron `nvda-live-start-gate-1228`：2026-12-28 22:25 北京时间，本地模拟启动门禁（22:25 查进程心跳 DB、22:30 查只读行情 fresh/continuity/KDJ，生成 NVDA_20261228_LIVE_START_GATE.md）。
+- Muse cron `nvda-replay-record-1228`：2026-12-28 22:30 北京时间，正式系统审计闸门（与本地模拟实验分开；无全部验收+Frank 明确第三阶段授权则只报告，不启动正式 executor、不发券商订单）。
+- Muse cron `nvda-experiment-watchdog`：每 15 分钟，VM 重启丢 /etc/systemd unit 时运行幂等恢复脚本（SHA256 校验 9 个 unit 后安装），恢复后核 DB/资金/历史。
+
+### 本次补齐的调度（此前缺失，现已 enabled）
+
+- `nvda-obs-1228-2215-health`：2026-12-28 22:15 北京时间健康检查。
+- `nvda-obs-1228-2220-warmup`：2026-12-28 22:20 北京时间只读行情新鲜度与 KDJ 预热。
+- `nvda-obs-1228-2229-ready`：2026-12-28 22:29 北京时间最终 READY（逐套 READY/NOT READY，09:30 不重启 Worker）。
+- `nvda-obs-1228-2235-live`：2026-12-28 22:35 北京时间开盘后 5 分钟真实行情观察。
+- `nvda-obs-1229-0510-report`：2026-12-29 05:10 北京时间（16:00 ET 收盘后）全时段汇总，完成本报告、整合 txt 上传 GitHub Raw 并贴链接。
+
+22:25 独立端到端测试由既有 systemd 09:25 ET timer（daily_preopen.py e2e，临时 DB）+ 22:25 门禁 cron 双覆盖，不污染正式实验数据库。
+
+### 当前状态证据（04:41 只读检查，未重启、未修复）
+
+- VM 再次重启：`systemctl is-enabled nvda-experiment.service` = not-found，`is-active` = inactive，/etc/systemd/system 下无 nvda unit，Supervisor/Collector/四 Worker 当前不在运行，心跳约 698 秒前。按今晚指令本任务不手动重启；既有 15 分钟看门狗负责 VM 恢复。状态：FAIL（当前时点）/ 待看门狗恢复，今晚 22:15 前必须复核。
+- 行情：NVDA 141.83，continuity=STALE_OR_MARKET_CLOSED，fresh=false（休市陈旧价，禁止模拟成交，未伪造）。NOT VERIFIED（真实新鲜行情）。
+- 四套 DB 只读计数：V36 second_records 5711、V361 5710、V362 5703、V37A 5700；minute_records 各 152；trades 各 0 笔；account 资金 20000/20000/20000/18000 未重置。V362 有 hot journal 文件，只读 integrity_check 在 immutable 模式下未执行，记 NOT RUN（恢复后由看门狗/22:15 检查核实，不得清库处理）。
+- 配置核实：四套 fee_buy_usd=2.1、fee_sell_usd=2.1、fee_round_trip_usd=4.2、safety_gate=BLOCKED、broker_orders=FORBIDDEN。
+
+### 风险（未消除）
+
+- VM 反复重启且 /etc 为易失层：若 22:15-22:30 前后再次重启，systemd timers（Persistent=false）可能错过触发，看门狗恢复最长约 15 分钟空窗；补齐的 Muse cron 保证观察与报告不漏，但不能保证 Worker 在该空窗内记录/模拟。开盘真实验证结论必须按实际证据标记，不得预写 PASS。
+
+## 22:15 健康检查（09:15 ET）
+
+结论：PARTIAL PASS（进程/心跳/DB/资金/手续费/安全门 PASS；行情新鲜度 FAIL，四套均为 NOT READY，未伪造行情或成交）。实际检查时点：2026-12-28 22:15:19–22:16:23 北京时间（09:15:19–09:16:23 ET）。本任务只观察记录：未开发、未改策略/资金、未重启存活 Worker、未连接券商下单接口。
+
+### 进程与心跳：PASS
+
+- `ps` 真实输出（22:16:01 北京时间，etime 01:03:28）：Supervisor PID 2006（PPID 1）、Collector PID 2044、V36 PID 2045、V361 PID 2046、V362 PID 2047、V37A PID 2048，四 Worker 与 Collector 的 PPID 均为 2006。
+- `systemctl show nvda-experiment.service`：ActiveState=active、SubState=running、MainPID=2006、NRestarts=0、ExecMainStartTimestamp=Mon 2026-12-28 13:12:32 UTC（21:12:32 北京时间）。
+- 心跳年龄（22:16:23 独立只读复核）：V36 0.45 秒、V361 0.26 秒、V362 0.60 秒、V37A 0.60 秒；四套 pos_qty=0、equity 分别 20000/20000/20000/18000。
+
+### systemd preopen timers：PASS（已恢复并触发）
+
+- `nvda-preopen-0915.timer` 已于 Mon 2026-12-28 14:15:19 UTC（22:15:19 北京时间）触发，`nvda-preopen-0915.service` Result=success、ExecMainStatus=0，输出写入 `NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-28_health.json`；下一次为 Tue 2026-12-29 14:15:00 UTC。
+- `nvda-preopen-0920/0925/0929.timer` 均为 active waiting，分别等待 14:20/14:25/14:29 UTC（22:20/22:25/22:29 北京时间）。
+
+### 四套 DB integrity 与记录增长：PASS
+
+独立只读复核（sqlite `mode=ro`，22:16:23 北京时间）`PRAGMA integrity_check` 四套均为 `ok`，与 22:15:19 preopen health 输出一致。记录持续增长（22:12 左右 → 22:15:19 health → 22:16:23 复核）：
+
+- V36：second_records 45352 → 45518 → 45577；minute_records 898 → 901 → 902。
+- V361：second_records 45357 → 45524 → 45583；minute_records 898 → 901 → 902。
+- V362：second_records 45332 → 45499 → 45557；minute_records 898 → 901 → 902。
+- V37A：second_records 45329 → 45496 → 45554；minute_records 898 → 901 → 902。
+
+### 资金、手续费、安全门：PASS
+
+- account 表 initial/cash/realized：V36 20000/20000/0、V361 20000/20000/0、V362 20000/20000/0、V37A 18000/18000/0，未重置、无借额。
+- 四套 config：fee_buy_usd=2.1、fee_sell_usd=2.1、fee_round_trip_usd=4.2、safety_gate=BLOCKED、broker_orders=FORBIDDEN。
+- 四套 trades=0、sim_orders=0、sim_fills=0、positions=0；无模拟成交，未制造交易记录。
+
+### 行情新鲜度：FAIL / NOT READY（真实行情 NOT VERIFIED）
+
+- preopen health（09:15:19 ET，trading_day=true）四套 checks 中 safety/fees/process/heartbeat/db 均为 true，唯 market_fresh=false，故四套 status 均为 NOT READY、ready=false；KDJ K=69.31443134981865、D=57.638912122290876、J=92.66546980487419，fresh=false、data_gap=false（陈旧数据上的指标值，不作开盘判断）。
+- Collector latest.json（22:16:23 复核）：source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY，price=141.83，market_ts=1798135200（2026-12-25 02:00:00 北京时间，即 12-24 13:00 ET 提前收盘），continuity=STALE_OR_MARKET_CLOSED、data_quality=STALE_OR_MARKET_CLOSED；received_ts 仍在更新（复核时 received_age 约 4.2 秒），说明只读轮询在跑，但行情时间戳未推进到今日盘前。
+- 按冻结规则，陈旧行情禁止模拟成交；当前 0 笔与此一致。是否在 22:20 预热/22:30 开盘后转为 fresh，待后续时段检查以真实证据判定，本段不预写 PASS。
+
+## 22:20 行情与 KDJ 预热（09:20 ET）
+
+结论：PARTIAL PASS（进程/只读轮询/DB 记录 PASS；行情新鲜度与 KDJ 预热 FAIL，四套均为 NOT READY，真实盘前行情 NOT VERIFIED）。实际检查时点：2026-12-28 22:20:56–22:24:46 北京时间（09:20:56–09:24:46 ET），含三次间隔约 31–32 秒的独立采样。只观察记录：未开发、未改策略/资金、未重启存活 Worker、未修复、未连接券商下单接口；SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN，手续费买 $2.10/卖 $2.10。
+
+### Longbridge 只读连接与进程：PARTIAL PASS
+
+- systemd `nvda-preopen-0920.timer` 于 14:20:10 UTC（22:20:10 北京时间）触发，service Result=success、ExecMainStatus=0，输出 `NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-28_warmup.json`（et_time 09:20:11 ET，trading_day=true）。
+- Supervisor PID 2006、Collector PID 2044、V36/V361/V362/V37A Worker PID 2045/2046/2047/2048 均存活（etime 01:12:13），未重启。
+- Collector source=`Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY`；received_ts 三次采样持续推进（1798467717.48 → 1798467748.20 → 1798467779.25，22:24:45 复核 1798467872.91），证明只读轮询在跑；但这不等于行情新鲜（见下）。
+
+### 行情新鲜度：FAIL / NOT VERIFIED / NOT READY
+
+- warmup 报告（09:20:11 ET）：price=141.83，market_ts=1798135200（12-24 13:00 ET 提前收盘），continuity/data_quality=STALE_OR_MARKET_CLOSED，四套 market_fresh=false、ready=false、status=NOT READY。
+- 22:21 后 market_ts 跳到 1798467600（今日 09:20:00 ET）后冻结：22:22:07、22:22:39、22:23:11、22:24:45 四次采样 market_ts 不再推进，price 恒 141.83（与 12-24 收盘价相同），volume=0.0。期间一度出现 1798467601 后回退到 1798467600，continuity/data_quality=TIMESTAMP_BACKWARD 持续未清除。
+- 1 分钟 K 线连续性 FAIL：bars 在 391 根与 390 根之间来回切换——391 根时末根为今日 09:20 平盘零量根（o=h=l=c=141.83, v=0），gap_reason=`DATA_GAP:missing_minutes diff=332460s at 1798135140->1798467600`、bar_gaps_gt2m=2；390 根时末根回到 12-24 12:59 ET（c=141.83, v=1026264），bar_gaps_gt2m=1（唯一 >2 分钟间隔为 12-23 15:59 → 12-24 09:30 ET 隔夜）。即今日盘前无真实成交量 K 线，末根不稳定，不得当作实时行情。
+- 按冻结规则：陈旧/断档行情禁止模拟成交，未用合成/历史/MOCK 冒充实时，未伪造成交。
+
+### 四套 KDJ 9,3,3 预热：FAIL（数值在更新但不稳定，fresh=false）
+
+- warmup 报告四套一致：K=69.31443134981865、D=57.638912122290876、J=92.66546980487419，fresh=false、data_gap=false（陈旧数据上的值）。
+- 22:21/22:22 分钟记录四套 KDJ 跳到 K=76.66229579699873、D=63.98004001386016、J=102.02680736327588（今日平盘零量根被纳入时），22:23 起又跳回 K=69.3144、D=57.6389、J=92.6655；second_records 中 data_gap 在 1/0 间切换，fresh 恒 0，continuity 恒 TIMESTAMP_BACKWARD。KDJ 随末根有无来回跳变，预热不稳定，不得作开盘信号判断；四套数值彼此一致（同源行情），各自独立 DB 记录。
+- 22:24:46 独立只读复核：四套最新 second_records 年龄 0.11–1.04 秒，second_records V36 46037/V361 46044/V362 46017/V37A 46013，minute_records 各 910，pos_qty 均 0，equity 20000/20000/20000/18000；trades/sim_orders/sim_fills/positions 四套均为 0，无模拟成交。
+- 四套 config 复核：fee_buy_usd=2.1、fee_sell_usd=2.1、fee_round_trip_usd=4.2、safety_gate=BLOCKED、broker_orders=FORBIDDEN。
+
+### 判断与下一步
+
+- 22:20 时点四套 NOT READY：若 22:29/22:30 前 market_ts 仍冻结、continuity 仍 TIMESTAMP_BACKWARD、fresh 仍 false，则按规则 NO-GO 本地模拟成交（只记录不成交），待 22:25 端到端、22:29 READY、22:30 开盘后以真实证据再判，本段不预写 PASS。
+
+## 22:25 独立端到端测试（09:25 ET，临时数据库）
+
+结论：PASS（临时 DB 端到端 5 测试全 ok，未污染正式实验 DB）；同期四套因 market_fresh=false 为 NOT READY。证据汇总见下方 22:29 段「前段证据汇总」。
+
+## 22:29 最终 READY 检查（09:29 ET）
+
+结论：22:29 时点四套均为 NOT READY，唯一不合格项是盘前行情未新鲜（market_fresh=false）；进程/心跳/DB/资金/手续费/安全门全部 PASS。开盘后独立复核（22:31）行情已转 fresh、continuity=OK、market_ts 持续推进，本地虚拟模拟的 CONDITIONAL GO 条件在开盘后成立；未重启 Worker、未重新初始化、未改策略/资金。SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN，只允许 Longbridge 只读行情和本地模拟，禁券商订单；手续费买 $2.10/卖 $2.10。实际检查时点：2026-12-28 22:29:01 北京时间（systemd ready 报告）+ 22:31:21/22:31:56/22:32:12 独立只读复核。
+
+### 前段证据汇总
+
+- 22:15 健康（09:15 ET）：PARTIAL PASS。Supervisor PID 2006、Collector PID 2044、四 Worker PID 2045/2046/2047/2048 存活，心跳年龄 0.26–0.60 秒，四套 DB integrity=ok、记录持续增长，资金 20000/20000/20000/18000 未重置，trades/sim_orders/sim_fills/positions 均为 0；行情陈旧（141.83，market_ts 为 12-24 提前收盘），四套 NOT READY。
+- 22:20 行情/KDJ 预热（09:20 ET）：PARTIAL PASS。只读轮询在跑（received_ts 推进），但 market_ts 冻结在 1798467600、continuity=TIMESTAMP_BACKWARD、fresh=false，KDJ 随平盘零量末根有无在 K=69.3144/D=57.6389/J=92.6655 与 K=76.6623/D=63.9800/J=102.0268 间跳变，四套 NOT READY，陈旧/断档行情禁止模拟成交。
+- 22:25 独立临时 DB 端到端（09:25 ET）：systemd `nvda-preopen-0925.timer` 14:25:19 UTC 触发，service Result=success、ExecMainStatus=0；报告 `NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-28_e2e.json` 中 e2e_temp_db exit=0，5 个测试全 ok（四套止盈、止损+冷却、max_hold 退出、重启恢复、V37A J 值提前退出净利，Ran 5 tests in 0.117s OK），未污染正式实验 DB。同期四套 checks 中 safety/fees/process/heartbeat/db=true、market_fresh=false，status=NOT READY。既有 `nvda-live-start-gate-1228` 的 NVDA_20261228_LIVE_START_GATE.md 在本检查时点（22:32）尚未生成，其结论待该任务补记，本段以 systemd preopen 证据为准，不冒充其结果。
+
+### 22:29 逐套 READY 判定（systemd ready 报告 09:29:01 ET）
+
+报告 `NVDA_EXPERIMENT_V1/reports/daily_preopen_2026-12-28_ready.json`：trading_day=true、safety_gate=BLOCKED、broker_orders=FORBIDDEN、Supervisor PID 2006、Collector PID 2044；market price=141.83、market_ts=1798467602（09:20:02 ET）、continuity/data_quality=STALE_OR_MARKET_CLOSED。四套 checks 一致：safety=true、fees=true、process=true、heartbeat=true、db=true、market_fresh=false；KDJ 四套一致 K=69.31443134981865、D=57.638912122290876、J=92.66546980487419、fresh=false、data_gap=false（陈旧数据上的值，不作开盘信号）。
+
+- V36（PID 2045）：NOT READY。心跳年龄 0.8 秒，DB integrity=ok，second_records=46273、minute_records=915；仅 market_fresh=false。
+- V361（PID 2046）：NOT READY。心跳年龄 0.3 秒，DB integrity=ok，second_records=46281、minute_records=915；仅 market_fresh=false。
+- V362（PID 2047）：NOT READY。心跳年龄 0.8 秒，DB integrity=ok，second_records=46253、minute_records=915；仅 market_fresh=false。
+- V37A（PID 2048）：NOT READY。心跳年龄 1.0 秒，DB integrity=ok，second_records=46250、minute_records=915；仅 market_fresh=false。
+
+单套不合格只记该套 NOT READY，未因此重启任何 Worker。
+
+### 开盘后复核（22:31–22:32 北京时间，09:31–09:32 ET，独立只读采样）
+
+- 行情转新鲜：22:31:21 price=138.44、market_ts=1798468280（年龄 1.1 秒）、continuity/data_quality=OK、volume=14498534；22:31:56 price=139.01、market_ts=1798468316（年龄 0.1 秒）、continuity=OK、volume=15104003；22:32:12 price=138.74、market_ts=1798468333（年龄 0.3 秒）、continuity=OK。market_ts 持续推进，source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY。
+- 四套心跳与 KDJ：两次采样心跳年龄 0.11–1.01 秒，fresh=True；KDJ 四套一致并随行情更新，22:31:21 K=37.5420、D=48.7095、J=15.2071，22:31:56 K=42.4903、D=50.3589、J=26.7531（K<D，无金叉，signal 为空，pos_qty 均 0）。
+- DB 与资金（22:32:12 只读复核）：四套 integrity=ok，second_records V36 46451/V361 46459/V362 46431/V37A 46428，minute_records 各 918；trades/sim_orders/sim_fills/positions 四套均为 0，无模拟成交，未伪造；account initial/cash/realized 为 20000/20000/0、20000/20000/0、20000/20000/0、18000/18000/0，未重置、无借额。
+- 配置复核：四套 fee_buy_usd=2.1、fee_sell_usd=2.1、fee_round_trip_usd=4.2、safety_gate=BLOCKED、broker_orders=FORBIDDEN。
+- 进程未重启：Supervisor PID 2006 自 21:12:32 北京时间运行至今（etime 01:18:12，NRestarts=0），Collector 与四 Worker PID 未变，09:30 开盘未重启、未重新初始化。
+
+### 判断
+
+22:29 READY 判定为四套 NOT READY（盘前行情未新鲜）；09:30 开盘后行情 fresh、market_ts 推进、continuity=OK，本地虚拟模拟可按冻结规则运行（陈旧/断档时仍禁止模拟成交）。正式 executor/券商安全门保持 BLOCKED，无券商订单。后续以 22:35 开盘后观察与收盘汇总的真实证据为准，本段不预写全时段 PASS。
+
+## 22:35 开盘后 5 分钟真实行情观察（09:35 ET）
+
+结论：PARTIAL PASS（真实行情已转新鲜、continuity=OK、四套独立记录/信号/资金 PASS、无异常/DB 锁；但 market_ts 实际约 2 秒推进一次、首个新鲜记录迟至 09:30:23 ET、V36 的 22:31 分钟记录与其余三套不一致，故不记全 PASS）。实际采样：2026-12-28 22:35:58、22:36:31、22:36:51 北京时间（09:35:58/09:36:31/09:36:51 ET）三次独立只读采样。只观察记录：未开发、未改策略/资金、未重启存活 Worker、未修复；SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN，禁真实及券商模拟订单。22:30 既有 `nvda-replay-record-1228` 是正式系统审计闸门，与本地模拟实验分开，本观察未据此启动正式 executor 或券商订单。
+
+### Collector 新鲜度 / market_ts / continuity：PARTIAL PASS
+
+- source=Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY。22:35:58 price=138.65、market_ts=1798468558（09:35:58 ET）、volume=18181474；22:36:31 price=138.33、market_ts=1798468590（年龄 1.29 秒）、volume=18593100；22:36:51 price=138.105、market_ts=1798468610（年龄 1.46 秒）、volume=18812298。三次 continuity/data_quality/gap_reason 均为 OK，market_ts 持续推进，received_age 2.30–2.88 秒。开盘价区明显低于 12-24 收盘 141.83，22:30 分钟根 o=138.50、h=139.07、l=137.76、c=137.86、v=1412808。
+- bar_gaps_gt2m=2 经核为历史隔夜间隔（15:59→次日 09:30、12-24 12:59→今日 09:30），今日开盘后 1 分钟根无 >2 分钟断档；bars=390，末根为当前形成根并持续更新。
+- 不足项：四套开盘后 second_records 的 market_ts 首个新鲜值为 1798468223（09:30:23 ET，开盘后 23 秒）；至 09:37:21 ET 约 388 行/套但 distinct market_ts 仅 216 个、缺失 203 个整秒、重复 market_ts 约 171–172 行，即 Worker 约每秒记录、Collector 行情时间戳实际约 2 秒推进一次，不是真实逐秒行情。期间 fresh 全为 true、data_gap 全为 false、continuity 全为 OK，陈旧行情禁止模拟成交规则未被触发违反。
+
+### 四套每秒/分钟记录、独立 KDJ、独立信号：PARTIAL PASS
+
+- 进程 PASS：Supervisor PID 2006、Collector PID 2044、V36/V361/V362/V37A Worker PID 2045/2046/2047/2048 均存活（etime 01:24:49，NRestarts=0，未重启）；22:36:51 心跳年龄 V36 0.26 秒、V361 0.12 秒、V362 0.32 秒、V37A 0.93 秒，fresh=true、data_gap=false、signal 为空、pos_qty 均 0。
+- 记录增长 PASS：22:36:31→22:36:51（20 秒）second_records V36 46690→46709、V361 46697→46716、V362 46669→46688、V37A 46665→46683；minute_records 四套各 922（开盘后 22:30–22:36 共 7 根/套），各自独立 DB。
+- KDJ 9,3,3 四套一致并随行情更新（同源行情、独立记录）：22:35:58 K=31.3705、D=37.0859、J=19.9396；22:36:31 K=25.5278、D=33.1271、J=10.3292；22:36:51 K=23.7378、D=32.5304、J=6.1526。K 始终 < D，无新金叉。
+- 独立信号：四套开盘后 signal_events 各新增 2 条且均为非交易事件——09:30:23 ET MARKET_RECOVERED（continuity OK and timestamps fresh，price=138.835、K=46.2096、D=53.8291、J=30.9706）与同一时点 DEATH_CROSS（prev K>=D, current K<D）；golden 计数四套均为 0，second_records 中 signal 非空计数均为 0，未制造信号。
+- 分钟记录不一致（PARTIAL 原因）：V36 的 22:31 根为 o=h=l=c=139.08、v=0、K=39.29/D=46.69/J=24.50，其余三套同分钟为 o=137.90、h=139.10、l=137.83、c=139.075、v=689642、K=42.59/D=50.39/J=26.99；V361 的 22:35 根 c=138.59、K=30.89/D=36.93/J=18.83，其余三套 c=138.65、K=31.37/D=37.09/J=19.94。只记录不修复，待收盘汇总复核其对信号判定的影响（本时段无金叉、无成交）。
+
+### 本地模拟买卖、手续费、滑点、资金盈亏持仓：PASS（0 笔明确记录）
+
+- 四套 trades=0、sim_orders=0、sim_fills=0、positions=0：V3.6 0 笔、V3.6.1 0 笔、V3.6.2 0 笔、V3.7-A 0 笔。无金叉即无买入，符合冻结规则，未伪造成交。
+- 手续费配置四套 fee_buy_usd=2.1、fee_sell_usd=2.1、fee_round_trip_usd=4.2；slippage_assumption_pct=0.0005（0.05%）。因 0 成交，实际手续费与实际滑点为 NOT RUN（无成交可核），不以配置值冒充实际值。
+- 资金/盈亏/持仓四套独立且未重置、无借额：V36/V361/V362 initial/cash/realized 均为 20000/20000/0、equity 20000、pos_qty 0；V37A 18000/18000/0、equity 18000、pos_qty 0。未实现盈亏 0。
+
+### Worker 异常 / DB 锁：PASS
+
+- 四套 DB 只读 `PRAGMA quick_check` 均为 ok；只读查询无锁错误（采样中 V37A 出现瞬时 db.sqlite-journal，为正常写入事务文件，查询未受阻）。
+- runtime.log/collector.log 自 21:12:32 北京时间启动后无新异常行；alerts.log 最后一条为 22:27:42 北京时间盘前 MARKET_STALE（TIMESTAMP_BACKWARD），开盘后无新告警；journalctl 该时段无条目。四套 config safety_gate=BLOCKED、broker_orders=FORBIDDEN 复核无误。
+
+### 判断
+
+开盘状态：真实行情已恢复新鲜并持续推进（约 2 秒一跳），四套本地虚拟模拟按冻结规则运行中；开盘后 5 分钟内 K<D、无金叉，四套成交均为 0 笔、持仓 0、盈亏 0。正式 executor/券商安全门保持 BLOCKED，无券商订单。全时段结论待收盘汇总以真实证据判定，本段不预写全时段 PASS。
+
+## 23:00 开盘+30 与收盘前（同步摘要，详见 NVDA_LIVE_SESSION_OBSERVATION_20261228.md）
+
+- 23:00（10:00 ET）PARTIAL PASS：四套已平仓 9/8/7/9 笔，净 +$3.75/+$71.80/+$49.16/-$0.29；23:00:03-23:00:30 DATA_GAP 期间 0 成交。
+- 收盘前 04:55（15:55 ET）PARTIAL PASS 含 FAIL：15:58 时四套空仓无漏平，但 15:59:25 四套新金叉买入、15:59:26 preclose 卖出，合计 -$94.08；全日 4 段中断最长 370 秒，minute_records 缺 12 分钟。
+
+## 收盘汇总（2026-12-29 05:10 北京时间）
+
+状态：已完成，整体 **PARTIAL PASS（含 FAIL）**。全日本地模拟 127 笔（30/30/29/38），净 -$94.79/-$6.71/-$27.07/-$216.95，收盘四套全空仓，手续费买 $2.10/卖 $2.10 实扣，异常期间 0 成交。FAIL：15:58 后新开仓、4 段中断、market_ts 非每秒新值。完整报告、五类验证与逐笔成交明细见 `~/workspace/NVDA_FIRST_REAL_SESSION_FINAL_REPORT_20261228.md`。等待 Frank 验收；本阶段只观察，不扩建系统，未改参数/资金、未重启、未清库、未重置。本地实验 SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN 未连接券商下单接口；盘中另行授权的 paper_mirror/V37A Demo 通道在长桥模拟账户有订单，不在本本地账本内（详见主报告安全边界节）。
+
+
+===== NVDA_LIVE_SESSION_OBSERVATION_20261228.md =====
+
+# NVDA LIVE SESSION OBSERVATION — 2026-12-28
+
+生成时间：2026-12-28 04:56 Asia/Shanghai（美股未开盘，休市）
+结论：**PARTIAL PASS（调度与系统就绪）；真实开盘行情 NOT VERIFIED / NOT RUN；模拟成交 0 笔**
+
+冻结观察：不开发新功能，不修改策略参数，不重置资金，不清库，不重启健康进程。
+SAFETY_GATE=BLOCKED；broker_orders=FORBIDDEN；只允许 Longbridge 只读行情与本地模拟；禁止真实及券商模拟订单；行情不新鲜或不连续禁止新模拟成交；无信号记 0 笔，不制造。
+
+## 当前系统状态（04:56 只读核查）
+
+- systemd nvda-experiment.service：enabled + active
+- 进程：Supervisor 2299、Collector 2308、V36 2309、V361 2310、V362 2311、V37A 2312（已运行约 812 秒）
+- 行情：NVDA 141.83，continuity=STALE_OR_MARKET_CLOSED，fresh=false（12-24 收盘价，休市陈旧，禁止模拟成交，未伪造）
+- 手续费配置：fee_buy_usd=2.1，fee_sell_usd=2.1（往返 4.20）
+- 四套 DB（second_records / minute_records / trades / 资金）：
+  - V36：6461 / 166 / 0 / $20,000
+  - V361：6460 / 166 / 0 / $20,000
+  - V362：6452 / 166 / 0 / $20,000
+  - V37A：6449 / 166 / 0 / $18,000
+- 持仓 0，sim_orders 0，sim_fills 0，盈亏 0
+
+## 调度覆盖核查（今晚 2026-12-28，北京 = 美东 +13h 冬令）
+
+已有（enabled）：
+- systemd timers 09:15/09:20/09:25/09:29 ET（北京 22:15/22:20/22:25/22:29）盘前检查/预热/端到端/READY
+- nvda-live-start-gate-1228 北京 22:25 本地模拟启动门禁
+- nvda-replay-record-1228 北京 22:30 正式审计闸门（与本地模拟分开，无授权不启动正式 executor/券商订单）
+- nvda-obs-1228-2215-health 22:15、2220-warmup 22:20、2229-ready 22:29
+- nvda-obs-1228-2235-live 北京 22:35 = 开盘+5 分钟观察 ✅
+- nvda-obs-1229-0510-report 北京 12-29 05:10 收盘后全时段报告
+- nvda-experiment-watchdog 每 15 分钟 VM 恢复
+
+本次补齐（enabled，Asia/Shanghai）：
+- nvda-obs-1228-2300-live30 北京 2026-12-28 23:00 = 开盘+30 分钟观察（此前缺失）
+- nvda-obs-1229-0455-preclose 北京 2026-12-29 04:55 = 15:55 ET 收盘前观察（此前缺失；含 15:58 ET 退出核查）
+
+覆盖结论：盘前 22:15/22:20/22:25/22:29、开盘 22:30、开盘+5（22:35）、开盘+30（23:00）、收盘前 04:55、收盘报告 05:10，全部有调度。PASS
+
+## 待真实开盘验证（NOT VERIFIED / NOT RUN）
+
+- 09:30 ET 后 Longbridge 只读行情 freshness / continuity / market_ts 持续更新
+- 四套 KDJ 每秒更新与独立信号
+- 本地模拟买卖、持仓、资金、盈亏、手续费实际扣除
+- DB 持续写入、无锁死、无串线（开盘时段）
+- 开盘+5 / +30 / 收盘前状态记录（调度已就绪，届时追加本报告）
+
+休市测试不冒充真实开盘测试。VM 反复重启风险仍在：开盘时段若 VM 重启，Worker 有最长约 15 分钟空窗（watchdog 恢复），该时段记录缺失将如实标记，不伪造。
+
+## 开盘+30分钟观察（2026-12-28 23:00 Asia/Shanghai = 10:00 ET；只读快照 22:59:42-23:01:12）
+
+结论：**PARTIAL PASS**。四套本地虚拟模拟真实运行、独立记账、已产生本地模拟成交；但开盘首 21-22 秒与 23:00:03-23:00:30 两段行情连续性异常，且 market_ts 并非每秒推进，不能称严格 1 秒行情。异常期间 0 成交，保护逻辑生效。SAFETY_GATE=BLOCKED，broker_orders=FORBIDDEN；无真实订单、无券商模拟订单证据，成交均为本地 sim_orders/sim_fills（FILLED_SIM）。未改参数、未重启、未清库、未重置资金。
+
+### Collector / 行情
+
+- 进程存活：Supervisor PID 2006、Collector PID 2044、V36/V361/V362/V37A PID 2045/2046/2047/2048，观察时已连续运行约 1 小时 48 分。
+- 来源：Longbridge `/v1/quote/quotes + /v1/quote/candlesticks READ_ONLY`。
+- 22:59:42 快照：NVDA 139.18，market_ts=1798469981，continuity=OK，data_quality=OK，market_ts 年龄 1.67 秒；22:59:54 价格 139.21，market_ts 推进 12 秒至 1798469993，年龄 1.73 秒；23:01:12 价格 139.549，market_ts=1798470071，年龄 1.12 秒，continuity 已恢复 OK。
+- 异常 1（开盘）：22:30:00-22:30:21/22 四版 second_records 为 TIMESTAMP_BACKWARD / fresh=0，market_ts 卡在 22:20:01（1798467601）；22:30:22/23 记录 MARKET_RECOVERED。该窗口 0 成交。
+- 异常 2（+30 分钟边界）：23:00:03-23:00:30 四版 DATA_GAP（missing_minutes diff=120s at 1798469880->1798470000），每版 26-27 条异常 second_records；23:00:31 MARKET_RECOVERED。23:00 后至恢复期间 0 成交。23:00 分钟 K 线在边界瞬间曾短暂沿用 22:59 的 OHLCV 形态，随后更新为 o=139.19 h=139.50 l=139.00 c=139.39 v=412059；该瞬态影响 NOT VERIFIED，不能据此宣称 KDJ 在该 28 秒内完全无污染，但期间无成交。
+- 频率证据：22:30:00-23:00:00 每版 second_records 1658-1661 条（不是 1800 条），distinct market_ts 约 922-923 个；second_records 最大间隔 2.03-2.74 秒。12 秒双采样中每版 second_records 增长 11-12 条、market_ts 推进 12 秒、K 值同步变化。结论：Worker 约每秒扫描，Collector market_ts 平均约每 1.95 秒才出现一个新值；“每秒记录”基本成立，“每秒新行情”不成立。
+
+### 四套结果（统计窗 22:30:00-23:00:00，北京；23:00 时四版均空仓）
+
+| 版本 | 资金 | 已平仓 | 胜 | 止盈/止损 | 毛盈亏 | 手续费 | 净盈亏（扣费） | 现金/权益 | 持仓 |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| V36 | $20,000 | 9 | 7 | 7 / 2 | +$41.55 | $37.80 | **+$3.75** | $20,003.75 | 0 |
+| V361（止损冷却3分钟） | $20,000 | 8 | 7 | 7 / 1 | +$105.40 | $33.60 | **+$71.80** | $20,071.80 | 0 |
+| V362（止损冷却5分钟） | $20,000 | 7 | 6 | 6 / 1 | +$78.56 | $29.40 | **+$49.16** | $20,049.16 | 0 |
+| V37A（J提前卖） | $18,000 | 9 | 7 | 7 / 2 | +$37.51 | $37.80 | **-$0.29** | $17,999.71 | 0 |
+
+- 手续费核实：全部 sim_fills fee 均为 $2.10，买 2.10 + 卖 2.10 = 每笔往返 $4.20；上表净盈亏已扣费。成交价含 0.05% 不利滑点假设（slippage_pct=0.0005），spread 无 bid/ask、记录为 UNVERIFIED；这是本地模拟，不是券商成交价。
+- 信号/独立性：四版各记录 GOLDEN_CROSS 21 次、DEATH_CROSS 21 次（同一行情、同一 KDJ，故 K/D/J 相同）；实际 BUY_SIM_FILL 分别 9/8/7/9 次，差异来自冷却与持仓状态，证明账本与信号执行独立。signal_events 的 version 字段每版只出现自身版本，无串线证据。V37A 本时段 9 笔全为 +0.15% 止盈或 -0.25% 止损，J>=90 回落提前卖未触发，J 提前卖实盘触发为 **NOT VERIFIED**。
+- KDJ 快照：22:59:54 四版 K=77.65 D=75.81 J=81.33；23:00:44 K=79.14 D=76.70 J=84.03，fresh=true、data_gap=false。KDJ 持续更新 PASS。
+- 首笔成交 22:38:02/03（开盘后约 8 分钟），末笔已平仓 22:58:36；无信号时未制造交易。
+
+### DB / 记录增长 / 锁与串线
+
+- 22:30-23:00 每版 minute_records 30 条（22:30-22:59 各 1 条，continuity/data_quality 全 OK）；23:00 分钟记录随后出现并持续 upsert。second_records 1658-1661 条；signal_events 78-88 条；sim_orders 与 sim_fills 数量相等且全为 FILLED_SIM（18/16/14/18）。
+- 四个 DB 只读打开成功，`PRAGMA quick_check=ok`，foreign_key_check 无异常；观察中 DB mtime 持续更新（年龄约 0.4-1.0 秒），12 秒内 second_records 持续增长，未见 database locked / traceback（日志中的 ERROR 均为 12-27 或开盘前旧记录）。无锁死 PASS（仅限本观察窗）。
+- 资金对账：每版 realized 与 trades pnl_net 合计一致，空仓时 cash=equity=initial+realized，四版互不借额度。PASS。
+
+### 判定汇总
+
+- PASS：四进程存活、KDJ 更新、独立信号与账本、本地模拟买卖、手续费 2.10/2.10 实际扣除、资金对账、DB 持续写入、异常期间禁止成交、安全门 BLOCKED。
+- PARTIAL PASS：整体观察。原因：开盘首 21-22 秒 TIMESTAMP_BACKWARD、23:00:03-23:00:30 DATA_GAP、market_ts 非每秒新值（约 923/1800 秒）、second_records 约 1660/1800。
+- NOT VERIFIED：V37A J 提前卖真实触发；真实 bid/ask spread 与券商成交质量（本地模拟无此数据，也不允许下券商单）；23:00 边界瞬态 K 线对 KDJ 的影响程度。
+- FAIL：无（未发现异常期间成交、串线、锁死或安全门被解除）。
+
+## 收盘前观察（2026-12-28 15:55 ET 起，北京 2026-12-29 04:55；只读快照至 16:00:45 ET）
+
+结论：**PARTIAL PASS，含 1 项 FAIL（15:58 后仍新开仓）**。四版收盘均空仓、无未平持仓，本地模拟账本独立、手续费与资金对账正确，SAFETY_GATE=BLOCKED、broker_orders=FORBIDDEN，未见券商订单；但 15:58 ET 收盘前退出后，四版在 15:59:25 ET 又因新金叉买入，1 秒后才以 PRECLOSE_15:58_ET 卖出，造成无必要亏损。全日还有 4 段进程/行情中断（最长 370 秒），minute_records 缺 12 分钟，market_ts 非每秒新值。冻结观察：未开发、未改参数、未重启、未清库、未重置。
+
+### 15:55-15:59 关键时间线（ET）
+
+- 15:55:04 V37A 最后一笔正常交易 J_EARLY_EXIT 卖出（141.879，125 股，净 +$6.82）；15:55:54 V36/V361/V362 止盈卖出（141.944，净 +$17.24/+$17.39/+$17.24）。此后至 15:58:00 四版均空仓，15:58 时点本身无持仓可平，**没有**在 15:58:00 触发平仓单（不是漏平，是当时已空仓）。
+- 15:59:21 四版 DEATH_CROSS；15:59:25 新 GOLDEN_CROSS，四版全部 BUY_SIM_FILL（141.8859，V36/V361/V362 各 140 股、V37A 125 股）；15:59:26 全部 SELL PRECLOSE_15:58_ET（141.7441）。该笔净亏：V36/V361/V362 各 -$24.05，V37A -$21.93，合计 -$94.08（含每版往返手续费 $4.20 与 0.05% 双边不利滑点假设）。
+- 根因（只读代码核查）：`supervisor/engine.py` 出场分支有 `is_preclose(now)`（15:58-16:00 ET），但买入分支条件只有 `not pos and golden and not wait and fresh`，**没有** `not is_preclose` / 常规时段入场门；`worker.py` 亦无时段门。于是 15:58 后空仓+新金叉必然先买、下一秒再被 preclose 卖出。判定：**FAIL**（收盘前只平不开未实现）。本次冻结观察未改代码，修复需 frank 批准后另行审计。
+- 16:00:45 ET 复核：四版 pos_qty=0，positions 无 OPEN，未平持仓 0。PASS（最终空仓）；但上述误开仓已实际扣费记账，不可当未发生。
+
+### Collector / freshness / continuity
+
+- 15:59:21 快照：NVDA 141.795，market_ts=15:59:21 ET，received 年龄 1.52 秒，continuity=OK，data_quality=OK；15:59:31 价格 141.863，market_ts 15:59:30，continuity=OK。四版 heartbeat 年龄 0.04-1.11 秒，fresh=true，data_gap=false。收盘前行情新鲜 PASS。
+- KDJ（15:59:31 四版一致，同一行情同一 KDJ）：K=53.23，D=51.54，J=56.62；15:56:44 时 K=61.52，D=46.10，J=92.35。KDJ 持续更新 PASS；独立性体现在冷却/J 提前卖/账本差异（见下），不是 KDJ 数值不同。
+- 全日连续性 PARTIAL PASS / 中断 FAIL 项：second_records（09:30-16:00 ET）每版约 20,728-20,734 条（理论约 23,400），distinct market_ts 约 11,428-11,430（约半数秒有新 market_ts，不能称严格 1 秒新行情）。>5 秒记录空窗 4 段（四版一致）：10:23:48-10:25:09（81 秒）、12:05:54-12:09:54（240 秒）、14:00:00-14:06:10（370 秒）、14:07:45-14:11:09（204 秒）。Collector 日志对应 10:23:49 ET 连接拒绝、14:00:01/14:07:45 ET 断连，进程多次重启（signal_events PROCESS_RESTART 每版 4 次）；当前 Supervisor 1963、Collector 2001、V36/V361/V362/V37A 2002/2003/2004/2005，自 14:11:09 ET 起连续运行，systemd enabled+active。
+- 异常记录：DATA_GAP fresh=0 每版 147-149 条，TIMESTAMP_BACKWARD 21-22 条（开盘首约 21 秒），OK 但 fresh=0 共 10 条。全部 sim_fills 最近 second_record 均为 fresh=1/data_gap=0，**异常/不新鲜期间 0 成交**，保护逻辑 PASS。
+- minute_records：时段内 378/390 分钟，缺 12 分钟（北京 12-28 23:24、12-29 01:06-01:08、03:01-03:05、03:08-03:10，即 ET 10:24、12:06-12:08、14:01-14:05、14:08-14:10），与中断段吻合。PARTIAL PASS。
+
+### 四套全日结果（09:30-16:00 ET，含 15:59 误开仓笔；本地虚拟模拟，非券商成交）
+
+| 版本 | 资金 | 笔数 | 胜 | 止盈/止损/J卖/Preclose | 毛盈亏 | 手续费 | 净盈亏（扣费） | 现金/权益 | 持仓 |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| V36 | $20,000 | 30 | 22 | 22/7/0/1 | +$31.21 | $126.00 | **-$94.79** | $19,905.21 | 0 |
+| V361（冷却3分钟） | $20,000 | 30 | 23 | 23/6/0/1 | +$119.29 | $126.00 | **-$6.71** | $19,993.29 | 0 |
+| V362（冷却5分钟） | $20,000 | 29 | 22 | 22/6/0/1 | +$94.73 | $121.80 | **-$27.07** | $19,972.93 | 0 |
+| V37A（J提前卖） | $18,000 | 38 | 30 | 11/7/19/1 | -$57.35 | $159.60 | **-$216.95** | $17,783.05 | 0 |
+
+- 若剔除 15:59 误开仓笔（仅作对照，不改账）：V36 -$70.73、V361 +$17.34、V362 -$3.02、V37A -$195.02。即误开仓把 V361 由正转负。
+- 手续费核实：全部 sim_fills fee=$2.10（买 2.10+卖 2.10，往返 $4.20），trades fee_buy/fee_sell 合计与上表一致。成交含 0.05% 不利滑点假设，spread 无 bid/ask 记 UNVERIFIED。
+- 信号独立性：四版 GOLDEN_CROSS/DEATH_CROSS 各 225 次（15:57 前统计，含 15:59 各再 +1/+1），BUY_SIM_FILL 30/30/29/38，差异来自冷却与 J 提前卖；signal_events version 每版只出现自身（706/706/702/747 条），无串线。V37A J_EARLY_EXIT 全日真实触发 19 次（开盘+30 时 NOT VERIFIED 项现已验证触发），但净结果四版最差。
+- 资金对账：每版 realized=trades pnl_net 合计，空仓 cash=equity=initial+realized，互不借额度。PASS。
+
+### DB / 锁 / 安全门
+
+- 四 DB 只读打开成功，PRAGMA quick_check=ok，foreign_key_check 无异常；15:59:21-15:59:31 十秒内 second_records 每版 +9~10 条，DB mtime 年龄 <1.1 秒，持续写入 PASS；日志无 database locked/traceback（ERROR 均为 Collector 连接断开，已如实记录中断）。
+- sim_orders 全部 FILLED_SIM（60/60/58/76），与 sim_fills 等量；config 四版 safety_gate=BLOCKED、broker_orders=FORBIDDEN、fee_buy/sell=2.1、preclose_exit_et=15:58、资金 20/20/20/18k，与要求一致。无真实/券商模拟订单证据。PASS。
+
+### 判定汇总
+
+- PASS：收盘空仓无未平持仓、KDJ 更新、独立信号与账本、手续费 2.10/2.10 实扣、资金对账、DB 持续写入无锁无串线、异常期间禁成交、安全门 BLOCKED、V37A J 提前卖真实触发。
+- PARTIAL PASS：整体收盘前观察。原因见 FAIL 与中断项。
+- FAIL：15:58 后新开仓（15:59:25 四版买入、15:59:26 preclose 卖出，合计 -$94.08）——买入分支缺 preclose/时段入场门；全日 4 段中断最长 370 秒、minute_records 缺 12 分钟。
+- NOT VERIFIED：真实 bid/ask spread 与券商成交质量（本地模拟无此数据，也不允许下券商单）；中断段内若有金叉信号是否漏单（无记录不可考，不伪造）；market_ts 约半数秒更新，严格 1 秒新行情不成立。
