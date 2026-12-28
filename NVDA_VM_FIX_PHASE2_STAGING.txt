@@ -1,0 +1,461 @@
+NVDA VM FIX PHASE2 STAGING INTEGRATED (candidate, NOT DEPLOYED)
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN
+
+
+===== reports/FIX_NOTES_PHASE2.md =====
+# Phase2 STAGING 修复说明（候选，未部署）
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。正式目录未改、六进程未停、策略/资金/正式DB未改。
+
+## P0 恢复延迟：方案比较（未改 watchdog 频率）
+现状：cell替换后 /etc/systemd 易失层丢失，guest内原进程全消失，只能靠VM外15分钟watchdog发现后 restore_systemd.sh 从持久卷 canonical unit 恢复。guest内无开机自恢复保证（NOT VERIFIED，平台无公开启动钩子）。
+方案A 维持15分钟watchdog+restore幂等（现状）：风险=最长约15分钟缺口；优点=不改频率、已多次实证恢复。
+方案B 缩短watchdog频率（如5分钟）：frank此前明确不要改5分钟；需frank+ChatGPT批准后才可；风险=任务结束触发cell回收模式下更频繁任务可能更频繁替换（LIKELY未证实），且仍有分钟级缺口。
+方案C 保存恢复任务/平台cron更早触发：依赖平台调度时限，无保证，NOT VERIFIED。
+方案D 外部主机常驻：真正连续运行，但需新主机/成本/凭证迁移决策，未批准。
+方案E guest内开机钩子：当前平台未找到持久进程/启动钩子机制，NOT VERIFIED，不得声称可实现。
+STAGING已实现可离线验证部分：restore幂等/boot检测/desired-state reconcile（沿用并回归）、lease接管、preopen过期不补跑。恢复延迟本身未消除，判定 PARTIAL PASS。
+
+## P0 跨VM DB并发写：supervisor/lease_fencing.py（新增）+ supervisor.py 接入 + engine fencing检查
+持久卷lease（boot_id/epoch/heartbeat/expiry）、旧lease存活或不可读=>拒绝启动保持BLOCKED、过期+心跳陈旧才接管、epoch fencing拒绝旧写者、supervisor心跳续租失败停组件fail-closed。flock仅串行lease更新，不声称单独解决跨VM。残余：双cell同挂持久卷且旧者持续心跳时新者被拒（安全但无进展）；时钟偏差影响过期判断，TTL保守180s+fencing兜底。判定 PARTIAL PASS（离线模拟通过，真实双cell NOT VERIFIED）。
+
+## P0 行情合成K线：common_market_data/market_collector.py evaluate_quote()
+删除单报价append合成OHLC逻辑。报价仅更新同分钟真实forming bar；报价分钟>最后真实bar=>DATA_GAP awaiting_real_bar；内部缺口/倒退/陈旧/API旧数据分别标记；真实连续bar重建后才OK。engine fresh门不变，DATA_GAP禁模拟成交。判定 PASS（离线7类场景）。
+
+## P0 数据库保护：supervisor/db_guard.py（新增）+ engine.py 接入
+正常启动只读校验：DB缺失/account缺失/结构不符/initial不符/integrity非ok=>停止报告，不自动建库/初始化资金/迁移/清库。迁移仅 migrate_with_backup：一致备份+integrity校验+事务+迁移报告，禁DROP/DELETE。判定 PASS（临时库测试）。
+
+## P1 盘前定时器：launch/daily_preopen.py 阶段账本
+Persistent=false保留（改true会盲目补跑过期阶段，不采纳）。新增preopen_stage_ledger.jsonl：同日同阶段重复触发DUPLICATE_SKIP、迟到>10分钟EXPIRED_NOT_RUN不补跑、09:29 ready仍逐版真实检查（进程/心跳/DB/安全/费用/行情）。今日实际执行NOT RUN。判定 PARTIAL PASS。
+
+## 未验证
+真实cell替换后开机自恢复、真实双cell并发、今日盘前实际执行、真实开盘fresh/模拟成交、平台回收原因。全部 NOT VERIFIED，不得声称通过。
+
+
+===== reports/MANIFEST_PHASE2.txt =====
+# NVDA VM FIX PHASE2 STAGING MANIFEST
+STAGING candidate only. NOT DEPLOYED. SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN.
+Formal dir ~/workspace/NVDA_EXPERIMENT_V1 not modified (verified separately).
+
+## Files: path | SHA256 before | SHA256 after | bytes
+V36/config.json | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | 551
+V361/config.json | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 553
+V362/config.json | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 553
+V37A/config.json | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | 552
+common_market_data/market_collector.py | 4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5 | 055b8f34d4fafbeb0a74d1508c31247299d718cca38d2a7040ce0be591982048 | 5822
+launch/daily_preopen.py | c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de | 2bd44903d17723984eb0c86658c3dcdd3970ea8b2dd7a4746a433a53e9332033 | 6446
+launch/desired_state.json | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | 272
+launch/nvda-experiment.service | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 1121
+launch/nvda-preopen-0915.service | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 578
+launch/nvda-preopen-0915.timer | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 204
+launch/nvda-preopen-0920.service | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | 578
+launch/nvda-preopen-0920.timer | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 204
+launch/nvda-preopen-0925.service | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | 572
+launch/nvda-preopen-0925.timer | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | 201
+launch/nvda-preopen-0929.service | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | 576
+launch/nvda-preopen-0929.timer | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 203
+launch/restart.sh | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | 83
+launch/restore_systemd.sh | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 7897
+launch/start.sh | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 521
+launch/status.sh | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | 226
+launch/stop.sh | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 1006
+launch/watchdog.sh | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 525
+reports/DIFF_PHASE2.patch | NEW | ffdbce8c48daebdd036a8f7b65769ef2b1e5d389ce86c9c9fe34178c8e29b320 | 17294
+reports/FIX_NOTES_PHASE2.md | NEW | e91d37253127a980bb6e165004d7207bdc420b3fa0eb429445f0df15fce9d928 | 3408
+reports/MANIFEST_PHASE2.txt | NEW | 9c6ae613b635a4121dfe7d475745186a93b7f1ceaa14f59b921b9444a5b542bb | 6082
+reports/REPORT_DB_PROTECTION.md | NEW | 32112c75b0729e15d0f65a5d2e29a37c60986793302b19927c5c8b0598e5d083 | 330
+reports/REPORT_DUPLICATE_CONCURRENT.md | NEW | dc9ce39a648bda1d8e4cf997bf821d17ce29ad1e7d802b453afaafd89b69ee06 | 441
+reports/REPORT_INDEPENDENCE_REGRESSION.md | NEW | ec339bf31e4f04aa24043188ae95494c786ac359f89b793c6999c17700f2c7c9 | 250
+reports/REPORT_MARKET_GAP.md | NEW | d2d52ba2f9e460c1bb93228ba163ef69caec3de5fecae44ba25412d3e2ec5342 | 360
+reports/REPORT_SAFETY_GATE.md | NEW | 39bf223809e904bdffdba150f406195cff4d617ec728af9266648feab0691e88 | 373
+reports/REPORT_VM_REPLACEMENT_SIMULATION.md | NEW | d7dfed219d40ad1b66182a02ccb52d7f27cab1ed9b84930735bb839ff2696f9a | 452
+reports/test_raw.log | NEW | 65fa3d5d510a827be324cce6eae8cae7ef213223eb199b222f89e3cd8707f106 | 2846
+reports/vm_replacement_simulation.log | NEW | 4f91556723df7d7ae3ae517b0124db00f20667b66d188b220e37c511f5600b51 | 808
+supervisor/data_gap.py | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 1379
+supervisor/db_guard.py | NEW | 2bfa38cc9cdfa73b482f3bc481fa217c69f7d4e887cd3a12481e822bb2f5f63c | 5765
+supervisor/engine.py | 8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6 | cef4bf9a68e1fd7485762ec46c00e2b1a767ec74afb6e584fdd8577eeba37e52 | 15511
+supervisor/latest_io.py | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 1018
+supervisor/lease_fencing.py | NEW | 250c154f244fad71969cc0c6887f7d85eb88b5378bc481fbd35bf406c83a8f12 | 5482
+supervisor/market_time.py | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 1116
+supervisor/readonly_api.py | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | 734
+supervisor/supervisor.py | 71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074 | 196fd540e7bc33234b2af3c136c9f66bf622e7e0240299b3758e9be01451e78e | 13213
+supervisor/worker.py | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | 1285
+tests/simulate_vm_replacement.py | NEW | 663de040ae13ed8fd52ac3f4d0eaf5e52ca1fd52540af0cc6b13bdfefa02c47a | 3498
+tests/test_phase2_staging.py | NEW | 27cebdd01c71517766212a5c6604f455d44e91b9426babd30cb452e07aded1d0 | 12222
+
+## Changed/new files
+common_market_data/market_collector.py (MODIFIED)
+launch/daily_preopen.py (MODIFIED)
+reports/DIFF_PHASE2.patch (NEW)
+reports/FIX_NOTES_PHASE2.md (NEW)
+reports/MANIFEST_PHASE2.txt (NEW)
+reports/REPORT_DB_PROTECTION.md (NEW)
+reports/REPORT_DUPLICATE_CONCURRENT.md (NEW)
+reports/REPORT_INDEPENDENCE_REGRESSION.md (NEW)
+reports/REPORT_MARKET_GAP.md (NEW)
+reports/REPORT_SAFETY_GATE.md (NEW)
+reports/REPORT_VM_REPLACEMENT_SIMULATION.md (NEW)
+reports/test_raw.log (NEW)
+reports/vm_replacement_simulation.log (NEW)
+supervisor/db_guard.py (NEW)
+supervisor/engine.py (MODIFIED)
+supervisor/lease_fencing.py (NEW)
+supervisor/supervisor.py (MODIFIED)
+tests/simulate_vm_replacement.py (NEW)
+tests/test_phase2_staging.py (NEW)
+
+
+===== reports/REPORT_VM_REPLACEMENT_SIMULATION.md =====
+# VM替换模拟测试报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PARTIAL PASS。隔离模拟实际执行：tests/simulate_vm_replacement.py，原始日志 reports/vm_replacement_simulation.log，EXIT=0。旧lease存活新实例拒绝、过期接管epoch递增、旧写者fencing、四库资金保留、行情DATA_GAP不补造、并发重复supervisor拒绝。真实cell替换/开机自恢复 NOT VERIFIED。
+
+
+===== reports/REPORT_DB_PROTECTION.md =====
+# 数据库保护测试报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PASS（离线临时库）。TestDbGuard 6项：正常保留、缺account不自动初始化、缺DB不自动创建、结构不符停止、initial不符不重置、迁移备份校验报告+禁DELETE。正式DB未触碰。
+
+
+===== reports/REPORT_MARKET_GAP.md =====
+# 分钟行情缺口测试报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PASS（离线）。TestMarketGap 8项：正常连续、缺1分钟、缺5分钟、内部缺口、时间倒退、VM中断恢复、休市陈旧、API旧数据。单报价不填历史、不合成OHLC、DATA_GAP禁成交。真实盘中 NOT VERIFIED。
+
+
+===== reports/REPORT_DUPLICATE_CONCURRENT.md =====
+# 六进程重复启动和并发恢复测试报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PARTIAL PASS（隔离假进程/lease）。TestLeaseFencing+TestDuplicateStartIsolated+模拟脚本并发段：双实例竞争拒绝、过期接管、旧写者fenced、同boot重启、lease损坏拒绝、并发supervisor双拒绝、restore幂等标记。未触碰正式六进程。真实双cell NOT VERIFIED。
+
+
+===== reports/REPORT_INDEPENDENCE_REGRESSION.md =====
+# 四版本独立性回归报告
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PASS（离线临时库）。四版独立目录/DB/资金20000/20000/20000/18000，V36写入不影响其他三版，配置参数未改。
+
+
+===== reports/REPORT_SAFETY_GATE.md =====
+# SAFETY_GATE BLOCKED 证明
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。STAGING候选未部署。
+
+判定 PASS。四版config safety_gate=BLOCKED broker_orders=FORBIDDEN（测试断言）；engine启动断言；collector只读白名单quotes/candlesticks；lease/preopen记录含BLOCKED/FORBIDDEN；无券商订单代码路径新增；陈旧行情0成交测试通过。
+
+
+===== reports/test_raw.log =====
+test_migration_backup_verify_report (tests.test_phase2_staging.TestDbGuard.test_migration_backup_verify_report) ... ok
+test_missing_account_no_auto_init (tests.test_phase2_staging.TestDbGuard.test_missing_account_no_auto_init) ... ok
+test_missing_db_no_auto_create (tests.test_phase2_staging.TestDbGuard.test_missing_db_no_auto_create) ... ok
+test_normal_startup_preserves (tests.test_phase2_staging.TestDbGuard.test_normal_startup_preserves) ... ok
+test_schema_mismatch_stops (tests.test_phase2_staging.TestDbGuard.test_schema_mismatch_stops) ... ok
+test_wrong_initial_stops_no_reset (tests.test_phase2_staging.TestDbGuard.test_wrong_initial_stops_no_reset) ... ok
+test_restore_script_idempotent_markers (tests.test_phase2_staging.TestDuplicateStartIsolated.test_restore_script_idempotent_markers) ... ok
+test_second_supervisor_lease_refused (tests.test_phase2_staging.TestDuplicateStartIsolated.test_second_supervisor_lease_refused) ... ok
+test_four_versions_independent (tests.test_phase2_staging.TestIndependenceSafety.test_four_versions_independent) ... ok
+test_safety_gate_blocked_all_configs (tests.test_phase2_staging.TestIndependenceSafety.test_safety_gate_blocked_all_configs) ... ok
+test_stale_market_no_fill (tests.test_phase2_staging.TestIndependenceSafety.test_stale_market_no_fill) ... ok
+test_double_instance_competition (tests.test_phase2_staging.TestLeaseFencing.test_double_instance_competition) ... ok
+test_expired_lease_takeover_and_stale_writer_fenced (tests.test_phase2_staging.TestLeaseFencing.test_expired_lease_takeover_and_stale_writer_fenced) ... ok
+test_same_boot_restart (tests.test_phase2_staging.TestLeaseFencing.test_same_boot_restart) ... ok
+test_unreadable_lease_refused (tests.test_phase2_staging.TestLeaseFencing.test_unreadable_lease_refused) ... ok
+test_api_old_data (tests.test_phase2_staging.TestMarketGap.test_api_old_data) ... ok
+test_internal_gap_in_bars (tests.test_phase2_staging.TestMarketGap.test_internal_gap_in_bars) ... ok
+test_market_closed_stale (tests.test_phase2_staging.TestMarketGap.test_market_closed_stale) ... ok
+test_missing_five_minutes (tests.test_phase2_staging.TestMarketGap.test_missing_five_minutes) ... ok
+test_missing_one_minute_no_synthetic (tests.test_phase2_staging.TestMarketGap.test_missing_one_minute_no_synthetic) ... ok
+test_normal_continuous (tests.test_phase2_staging.TestMarketGap.test_normal_continuous) ... ok
+test_timestamp_backward (tests.test_phase2_staging.TestMarketGap.test_timestamp_backward) ... ok
+test_vm_interrupt_recovery_no_fill (tests.test_phase2_staging.TestMarketGap.test_vm_interrupt_recovery_no_fill) ... ok
+test_duplicate_skip_and_expired_no_catchup (tests.test_phase2_staging.TestPreopenLedger.test_duplicate_skip_and_expired_no_catchup) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.087s
+
+OK
+
+
+===== reports/vm_replacement_simulation.log =====
+old_cell_acquired epoch=1
+new_cell_refused_while_old_live BLOCKED: lease_held_by_other_cell boot=boot-old-cell epoch=1 expires_at=1060 heartbeat_age=30s old_instance_isolation_not_confirmed stay_BLOCKED
+new_cell_takeover_after_expiry epoch=2
+old_writer_fenced=True
+V36 db_preserved initial=20000.0 integrity=ok
+V361 db_preserved initial=20000.0 integrity=ok
+V362 db_preserved initial=20000.0 integrity=ok
+V37A db_preserved initial=18000.0 integrity=ok
+post_interrupt_market continuity=DATA_GAP bars=12 reason=DATA_GAP:awaiting_real_bar quote_minute=1798422900 last_real_bar=1798422060 missing_minutes>=14 single_quote_not_used_to_fill_history
+concurrent_supervisor_1 exit=1 refused=True
+concurrent_supervisor_2 exit=1 refused=True
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN no_broker_connection
+RESULT PASS
+
+
+===== reports/DIFF_PHASE2.patch =====
+===== common_market_data/market_collector.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/common_market_data/market_collector.py	2026-12-28 02:32:25.991787629 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/common_market_data/market_collector.py	2026-12-28 02:40:33.670382131 +0000
+@@ -1,4 +1,10 @@
+-"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints."""
++"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints.
++STAGING Phase2 candidate: a single last_done quote NEVER fills missing
++historical minutes and NEVER creates a synthetic OHLC bar. Quote may only
++update the forming bar when its minute equals the last REAL candlestick bar
++minute. Quote minute ahead of last real bar => DATA_GAP awaiting_real_bar
++(sim fills banned) until real continuous candlesticks re-establish.
++SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN."""
+ import sys,time,json,os
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
+@@ -8,6 +14,36 @@
+ from data_gap import check_bars
+ root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+ bars=[]; last_ts=0; events=[]
++
++def evaluate_quote(bars_in, price, mts, now, last_ts=0):
++    """Pure, offline-testable. Returns (continuity, bars_out, gap_reason).
++    bars_out is a copy; input never mutated. No synthetic bars ever."""
++    bars=[dict(b) for b in (bars_in or [])]
++    if not bars:
++        return "DATA_GAP", bars, "DATA_GAP:no_real_bars"
++    if mts < last_ts:
++        return "TIMESTAMP_BACKWARD", bars, f"quote_ts_backward {mts}<{last_ts}"
++    if now - mts > 120:
++        return "STALE_OR_MARKET_CLOSED", bars, f"quote_stale age={now-mts:.0f}s"
++    gap_ok, gap_reason = check_bars(bars)
++    if not gap_ok:
++        return "DATA_GAP", bars, gap_reason
++    quote_minute = int(mts//60*60)
++    last_bar_ts = int(bars[-1]["ts"])
++    if quote_minute < last_bar_ts:
++        return "TIMESTAMP_BACKWARD", bars, f"quote_minute {quote_minute} < last_real_bar {last_bar_ts}"
++    if quote_minute > last_bar_ts:
++        missing = (quote_minute - last_bar_ts)//60
++        return "DATA_GAP", bars, (f"DATA_GAP:awaiting_real_bar quote_minute={quote_minute} "
++                                  f"last_real_bar={last_bar_ts} missing_minutes>={missing} "
++                                  f"single_quote_not_used_to_fill_history")
++    # same minute as last real (forming) bar: update close/high/low only
++    if price and price > 0:
++        b = bars[-1]
++        b["c"] = price; b["h"] = max(b["h"], price); b["l"] = min(b["l"], price)
++        b["source"] = "real_candlestick_forming_updated_by_quote"
++    return "OK", bars, "OK"
++
+ def _last_snapshot_minute():
+     try:
+         lines=(out/"minute_snapshots.jsonl").read_text().strip().splitlines()
+@@ -29,38 +65,32 @@
+     last_snapshot_minute=minute_key; return True
+ def log(m):
+     with open(out/"collector.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {m}\n")
+-log(f"START pid={os.getpid()}")
+-while True:
+-    now=time.time(); in_session=is_regular_session(now)
+-    try:
+-        r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
+-        price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
+-        if not bars or int(now)%15<2:
+-            cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
+-            nb=[]
+-            for c in (cr.get("data") or {}).get("candlesticks") or []:
+-                nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
+-            if nb: bars=nb[-400:]
+-        continuity="OK"
+-        if mts<last_ts: continuity="TIMESTAMP_BACKWARD"
+-        elif now-mts>120: continuity="STALE_OR_MARKET_CLOSED"
+-        gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
+-        if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+-        gap_ok,gap_reason=check_bars(bars)
+-        if continuity=="OK" and not gap_ok: continuity="DATA_GAP"
+-        if bars and price>0 and continuity=="OK":
+-            minute=int(mts//60*60)
+-            if bars[-1]["ts"]==minute:
+-                b=bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price)
+-            elif minute>bars[-1]["ts"]:
+-                bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":0})
+-        data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
+-        write_json_atomic(out/"latest.json",data)
+-        snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+-        last_ts=max(last_ts,mts)
+-    except Exception as e:
+-        log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
+-        events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
+-        # Disconnect minute: quality marker only; never fill old price as new market data.
+-        snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
+-    time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
++def main():
++    global bars,last_ts,events,last_snapshot_minute
++    log(f"START pid={os.getpid()}")
++    while True:
++        now=time.time(); in_session=is_regular_session(now)
++        try:
++            r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
++            price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
++            if not bars or int(now)%15<2:
++                cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
++                nb=[]
++                for c in (cr.get("data") or {}).get("candlesticks") or []:
++                    nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
++                if nb: bars=nb[-400:]
++            gaps=sum(1 for a,b in zip(bars,bars[1:]) if b["ts"]-a["ts"]>120)
++            if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
++            continuity,bars,gap_reason=evaluate_quote(bars,price,mts,now,last_ts)
++            data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
++            write_json_atomic(out/"latest.json",data)
++            snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
++            last_ts=max(last_ts,mts)
++        except Exception as e:
++            log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
++            events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
++            # Disconnect minute: quality marker only; never fill old price as new market data.
++            snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
++        time.sleep(1 if in_session else max(1,min(30,seconds_to_session(now))))
++
++if __name__=="__main__": main()
+
+===== launch/daily_preopen.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/launch/daily_preopen.py	2026-12-28 02:32:25.992155200 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/launch/daily_preopen.py	2026-12-28 02:40:44.351657169 +0000
+@@ -11,6 +11,34 @@
+ HOLIDAYS={"2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25","2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24"}
+ EARLY_CLOSE={"2026-11-27":"13:00","2026-12-24":"13:00","2027-11-26":"13:00"}
+ VERSIONS=["V36","V361","V362","V37A"]
++# STAGING Phase2 P1: stage execution ledger + idempotency + no blind catch-up.
++PHASE_ET={"health":(9,15),"warmup":(9,20),"e2e":(9,25),"ready":(9,29)}
++PHASE_WINDOW_MIN=10
++def ledger_path(root=None): return (root or ROOT)/"audit_logs"/"preopen_stage_ledger.jsonl"
++def ledger_seen(phase,day,root=None):
++    try:
++        for line in ledger_path(root).read_text().splitlines():
++            r=json.loads(line)
++            if r.get("phase")==phase and r.get("et_date")==day and r.get("result") in ("EXECUTED","EXPIRED_NOT_RUN"):
++                return r
++    except Exception: pass
++    return None
++def ledger_record(rec,root=None):
++    lp=ledger_path(root); lp.parent.mkdir(parents=True,exist_ok=True)
++    with open(lp,"a") as f: f.write(json.dumps(rec)+"\n"); f.flush(); os.fsync(f.fileno())
++def phase_decision(phase,now_et,root=None):
++    """Return (action, reason): EXECUTE / DUPLICATE_SKIP / EXPIRED_NOT_RUN / MANUAL."""
++    if phase not in PHASE_ET: return "EXECUTE","manual_or_unknown_phase"
++    day=now_et.date().isoformat()
++    seen=ledger_seen(phase,day,root)
++    if seen: return "DUPLICATE_SKIP",f"already_{seen.get('result')}_at_{seen.get('et_time')}"
++    h,m=PHASE_ET[phase]; sched=now_et.replace(hour=h,minute=m,second=0,microsecond=0)
++    late_min=(now_et-sched).total_seconds()/60
++    if late_min>PHASE_WINDOW_MIN:
++        return "EXPIRED_NOT_RUN",f"late_by_{late_min:.0f}min_window_{PHASE_WINDOW_MIN}min_no_blind_catchup"
++    if late_min<-PHASE_WINDOW_MIN:
++        return "EXPIRED_NOT_RUN",f"early_by_{-late_min:.0f}min_not_scheduled_window"
++    return "EXECUTE",f"within_window_late_{late_min:.1f}min"
+ def trading_day(d): return d.weekday()<5 and d.isoformat() not in HOLIDAYS
+ def pid_alive(pf):
+     try:
+@@ -41,6 +69,12 @@
+ def main():
+     phase=sys.argv[1] if len(sys.argv)>1 else "manual"
+     now=datetime.now(ET); today=now.date()
++    action,why=phase_decision(phase,now)
++    if action!="EXECUTE":
++        rec={"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
++             "result":action,"reason":why,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"}
++        if action=="EXPIRED_NOT_RUN": ledger_record(rec)
++        print(json.dumps(rec,indent=1)); return
+     latest={}
+     try: latest=json.loads((ROOT/"common_market_data"/"latest.json").read_text())
+     except Exception as e: latest={"error":str(e)}
+@@ -60,5 +94,8 @@
+     fn.write_text(json.dumps(out,indent=1,ensure_ascii=False))
+     with open(ROOT/"audit_logs"/"daily_preopen.log","a") as f:
+         f.write(json.dumps({"et":out["et_time"],"phase":phase,"status":{v["version"]:v["status"] for v in out["versions"]}})+"\n")
++    ledger_record({"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
++                   "result":"EXECUTED","status":{v["version"]:v["status"] for v in out["versions"]},
++                   "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"})
+     print(json.dumps(out,indent=1,ensure_ascii=False)); print("WROTE",fn)
+ if __name__=="__main__": main()
+
+===== supervisor/engine.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/supervisor/engine.py	2026-12-28 02:32:25.991168681 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/supervisor/engine.py	2026-12-28 02:40:44.350776600 +0000
+@@ -7,6 +7,7 @@
+ sys.path.insert(0,str(Path(__file__).parent))
+ from market_time import is_preclose
+ from data_gap import check_bars
++from db_guard import guard_existing_db, DbGuardError
+ def kdj(bars):
+     k=d=50.0; j=50.0
+     for i,b in enumerate(bars):
+@@ -35,17 +36,18 @@
+         self.root=Path(root); self.dir=self.root/version; self.cfg=json.loads((self.dir/"config.json").read_text()); self.version=version
+         assert self.cfg.get("safety_gate")=="BLOCKED" and self.cfg.get("broker_orders")=="FORBIDDEN", "safety config mismatch"
+         assert self.cfg.get("preclose_exit_et")=="15:58", "preclose config must be 15:58 ET (04:58 Beijing winter / 03:58 summer)"
+-        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row; self.db.executescript(SCHEMA)
+-        cols={r[1] for r in self.db.execute("PRAGMA table_info(minute_records)")}
+-        for col,typ in [("received_ts","REAL"),("data_quality","TEXT")]:
+-            if col not in cols: self.db.execute(f"ALTER TABLE minute_records ADD COLUMN {col} {typ}")
+-        for tbl,col,typ in [("trades","pnl_gross","REAL"),("trades","fee_buy","REAL"),("trades","fee_sell","REAL"),("positions","buy_fee","REAL")]:
+-            cols2={r[1] for r in self.db.execute(f"PRAGMA table_info({tbl})")}
+-            if col not in cols2: self.db.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {typ}")
++        # STAGING Phase2 DB protection: normal startup NEVER auto-creates schema,
++        # NEVER auto-initializes account/funds, NEVER auto-migrates. Missing
++        # account/schema mismatch stops startup (DbGuardError, stay BLOCKED).
++        # Migrations only via db_guard.migrate_with_backup (backup+verify+report).
++        self.db_guard_info=guard_existing_db(self.dir/"db.sqlite", expected_initial=self.cfg["budget_usd"])
++        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row
++        # fencing epoch (optional; supervisor sets env). Checked before writes in tick.
++        self.fencing_epoch=int(os.environ["NVDA_FENCING_EPOCH"]) if os.environ.get("NVDA_FENCING_EPOCH") else None
+         assert abs(self.cfg.get("fee_buy_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_sell_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_round_trip_usd",0)-4.2)<1e-9, "fee config must be buy 2.10 + sell 2.10 = 4.20"
+-        if not self.db.execute("SELECT 1 FROM account").fetchone():
+-            self.db.execute("INSERT INTO account VALUES(1,?,?,0)",(self.cfg["budget_usd"],self.cfg["budget_usd"]))
+-        self.db.commit()
++        # account existence/initial already verified by guard; never insert/reset here.
++        acct=self.db.execute("SELECT initial,cash,realized FROM account WHERE id=1").fetchone()
++        assert acct is not None, "account missing after guard (stay BLOCKED)"
+     def get(self,k,default=None):
+         r=self.db.execute("SELECT v FROM state WHERE k=?",(k,)).fetchone(); return json.loads(r[0]) if r else default
+     def set(self,k,v): self.db.execute("INSERT OR REPLACE INTO state VALUES(?,?)",(k,json.dumps(v)))
+@@ -55,6 +57,10 @@
+     def log(self,msg):
+         with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+     def tick(self,market,now=None):
++        if self.fencing_epoch is not None:
++            from lease_fencing import WriteLease
++            if not WriteLease(self.root).check_fencing(self.fencing_epoch):
++                return {"ok":False,"reason":"fencing_epoch_stale_writer_refused_BLOCKED","fresh":False,"signal":""}
+         now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+         if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+         k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+
+===== supervisor/supervisor.py =====
+--- /home/hatch/workspace/NVDA_VM_FIX_PHASE1_SOURCE/supervisor/supervisor.py	2026-12-28 02:32:25.990688862 +0000
++++ /home/hatch/workspace/NVDA_VM_FIX_PHASE2_STAGING/supervisor/supervisor.py	2026-12-28 02:40:44.351287606 +0000
+@@ -32,6 +32,16 @@
+         (root/"audit_logs").mkdir(parents=True,exist_ok=True)
+         with open(root/"audit_logs"/"supervisor_events.log","a") as f: f.write(line+"\n")
+     except Exception as e: print(f"EVENT_LOG_ERROR {e}",flush=True)
++# STAGING Phase2: cross-cell write lease + fencing. Refusal => exit 75, stay BLOCKED,
++# no components started. flock below is only same-filesystem duplicate guard.
++from lease_fencing import WriteLease, LeaseRefused
++lease=WriteLease(root)
++try:
++    FENCING_EPOCH=lease.acquire()
++    os.environ["NVDA_FENCING_EPOCH"]=str(FENCING_EPOCH)
++except LeaseRefused as e:
++    print(f"LEASE_REFUSED {e} no_components_started exit={75}",flush=True)
++    sys.exit(75)
+ lockf=open(root/"supervisor"/"supervisor.lock","a+")
+ try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ except OSError:
+@@ -220,6 +230,9 @@
+                 db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=1)
+                 db.execute("SELECT COUNT(*) FROM second_records").fetchone(); db.close()
+             except Exception as e: throttled(f"dblock{v}",f"DB_CHECK_ERROR {v} {type(e).__name__}: {e}")
++    try: lease.heartbeat()
++    except Exception as e:
++        alert(f"LEASE_HEARTBEAT_FAILED {e} stopping_components_fail_closed"); stopping=True
+     time.sleep(1)
+ print("STOPPING ordered workers then collector restart_disabled",flush=True)
+ for name in WORKERS+["collector"]:
