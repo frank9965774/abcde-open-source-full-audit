@@ -1,0 +1,775 @@
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_AFTER.json NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_AFTER.json
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_AFTER.json	2026-12-28 06:03:43.510834288 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_AFTER.json	2026-12-28 07:10:54.645778214 +0000
+@@ -7,7 +7,7 @@
+   "supervisor/readonly_api.py": "f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d",
+   "supervisor/supervisor.py": "71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074",
+   "supervisor/worker.py": "bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044",
+-  "common_market_data/latest.json": "bcf6a46ea3459ff7799743ec118bc35a4b651b5b45343db9e49f27e8f2f7a227",
++  "common_market_data/latest.json": "32e74a0865ca1691e2312ee6e03a08024c5d0e17993d6852dfe0f41c41c3cefd",
+   "common_market_data/market_collector.py": "4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5",
+   "launch/backup.py": "626043e308a17561b548f1c465107f736a84c9870f809181aa5dd81e924f60aa",
+   "launch/daily_preopen.py": "c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de",
+@@ -29,13 +29,13 @@
+   "launch/stop.sh": "3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3",
+   "launch/watchdog.sh": "2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f",
+   "V36/config.json": "b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec",
+-  "V36/heartbeat.json": "b49052635ccc957f77af8bdddba8e930e49231ff9dc4d2437e34b9eb66fb07e4",
++  "V36/heartbeat.json": "cd9e8b1d7cb2ff3146bfcc956ab294508ee2ff1a4214b80ab2aafe8bddaebb63",
+   "V361/config.json": "4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85",
+-  "V361/heartbeat.json": "ca00d8e073d754961c90df69be44e7dfcc5352f288476ef5c4a538c7c82112c9",
++  "V361/heartbeat.json": "cd92dc296f057ce23aed3d83e22370d0d4bdb56b178027e6991f8c546dae7f06",
+   "V362/config.json": "77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19",
+-  "V362/heartbeat.json": "d8123052d57eec064643e29f0e93931061274052348e17d10b4ea160bd842118",
++  "V362/heartbeat.json": "668db2d24db60e3a6b8ba195eb0975f4516dac1bf51e85052e978b1e9c9e42db",
+   "V37A/config.json": "a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26",
+-  "V37A/heartbeat.json": "5b554cd25511e352ae4ccb6314bacfdb1c124d4265deb49cb7ec39d770c71ea9"
++  "V37A/heartbeat.json": "e5c7cb588dee5a8f27ec0056723e455a50e9296f3844f3f17184ab15b36de45b"
+  },
+  "dbs": {
+   "V36": {
+@@ -96,11 +96,11 @@
+   }
+  },
+  "procs": [
+-  "44968       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+-  "45006   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+-  "45007   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+-  "45008   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+-  "45009   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+-  "45010   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
++  "26103       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
++  "26149   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
++  "26150   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
++  "26151   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
++  "26152   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
++  "26153   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+  ]
+ }
+\ No newline at end of file
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_BEFORE.json NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_BEFORE.json
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_BEFORE.json	2026-12-28 05:46:04.187283580 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_BEFORE.json	2026-12-28 06:52:39.685777333 +0000
+@@ -7,7 +7,7 @@
+   "supervisor/readonly_api.py": "f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d",
+   "supervisor/supervisor.py": "71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074",
+   "supervisor/worker.py": "bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044",
+-  "common_market_data/latest.json": "396f17fe23e821872449e664afa8380e6ae15b1a71106f5f0262e050ef9fd8b2",
++  "common_market_data/latest.json": "f1ebf68728dc446e2e54b355a4013260f64f192453ebe7d87613ea86d3f73aaa",
+   "common_market_data/market_collector.py": "4fd48084bb19bd62f5c1c37e0e80a8dd8c9c3a3ca61e04c142f7ae7170e41de5",
+   "launch/backup.py": "626043e308a17561b548f1c465107f736a84c9870f809181aa5dd81e924f60aa",
+   "launch/daily_preopen.py": "c3f40a7ed54448e22d4e57e6c67d1c1597b6c570273226253723fcb48b1097de",
+@@ -29,13 +29,13 @@
+   "launch/stop.sh": "3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3",
+   "launch/watchdog.sh": "2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f",
+   "V36/config.json": "b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec",
+-  "V36/heartbeat.json": "624193df1e2a9965b963425e49762d5f72e32f3515091dd2c6cc4d79b8fdf29d",
++  "V36/heartbeat.json": "df598ac5f213e2999d3b21a13d2c709c2f8cd73a6966de45fc30d7d583c0c364",
+   "V361/config.json": "4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85",
+-  "V361/heartbeat.json": "a4882ccfb56d84f0e680e27e8b40b1f48c7be0dd2221e4b6e2f64d9bb9d23040",
++  "V361/heartbeat.json": "7f1a513de3e77841496c20314bb324f498aeb032d98a7a89268e00cf4c315745",
+   "V362/config.json": "77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19",
+-  "V362/heartbeat.json": "8d63e2c0941c8482add47c18a89db58afe5d9e8a1bd1a144ff6ba15642c70376",
++  "V362/heartbeat.json": "c904d5637eb149f408a3275692dc55d79e96c95bfb351c8768afe1207c1524f8",
+   "V37A/config.json": "a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26",
+-  "V37A/heartbeat.json": "b50f905c95c11cc585d21bf1ee61d4c69222f0b2a241e6bed1bcae087eab6b6e"
++  "V37A/heartbeat.json": "eeda3fb65a06e1040dee3aa234fbd7817e80f85877803c7ba4455c31b385b43c"
+  },
+  "dbs": {
+   "V36": {
+@@ -95,12 +95,5 @@
+    }
+   }
+  },
+- "procs": [
+-  "44968       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+-  "45006   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+-  "45007   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+-  "45008   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+-  "45009   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+-  "45010   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+- ]
++ "procs": []
+ }
+\ No newline at end of file
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_SHA_COMPARISON.json NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_SHA_COMPARISON.json
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/FORMAL_SHA_COMPARISON.json	2026-12-28 06:03:46.860029535 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/FORMAL_SHA_COMPARISON.json	2026-12-28 07:10:54.691915521 +0000
+@@ -1,143 +1,19 @@
+ {
+- "stable_source_config_sha_diff": [],
+- "volatile_runtime_diff_natural": [
++ "file_diffs": [
+   "common_market_data/latest.json",
+   "V36/heartbeat.json",
+   "V361/heartbeat.json",
+   "V362/heartbeat.json",
+   "V37A/heartbeat.json"
+  ],
+- "dbs_before": {
+-  "V36": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V361": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V362": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V37A": {
+-   "integrity": "ok",
+-   "account": [
+-    18000.0,
+-    18000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  }
+- },
+- "dbs_after": {
+-  "V36": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V361": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V362": {
+-   "integrity": "ok",
+-   "account": [
+-    20000.0,
+-    20000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  },
+-  "V37A": {
+-   "integrity": "ok",
+-   "account": [
+-    18000.0,
+-    18000.0,
+-    0.0
+-   ],
+-   "counts": {
+-    "positions": 0,
+-    "sim_orders": 0,
+-    "sim_fills": 0,
+-    "trades": 0
+-   }
+-  }
+- },
+- "procs_before": [
+-  "44968       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+-  "45006   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+-  "45007   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+-  "45008   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+-  "45009   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+-  "45010   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+- ],
++ "dbs_equal": true,
++ "procs_before": [],
+  "procs_after": [
+-  "44968       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+-  "45006   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+-  "45007   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+-  "45008   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+-  "45009   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+-  "45010   44968     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+- ],
+- "verdict": "FORMAL_UNCHANGED (only volatile heartbeat/latest natural change)"
++  "26103       1     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
++  "26149   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
++  "26150   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
++  "26151   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
++  "26152   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
++  "26153   26103     0     0 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
++ ]
+ }
+\ No newline at end of file
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/clean_env_missing_env_failure_final2.log NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/clean_env_missing_env_failure_final2.log
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/clean_env_missing_env_failure_final2.log	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/clean_env_missing_env_failure_final2.log	2026-12-28 06:54:20.139086719 +0000
+@@ -0,0 +1,29 @@
++CLEAN FULL SUITE FINAL2 2026-12-28T06:54:16+00:00
++Traceback (most recent call last):
++  File "<frozen runpy>", line 198, in _run_module_as_main
++  File "<frozen runpy>", line 88, in _run_code
++  File "/usr/lib/python3.12/unittest/__main__.py", line 18, in <module>
++    main(module=None)
++  File "/usr/lib/python3.12/unittest/main.py", line 104, in __init__
++    self.parseArgs(argv)
++  File "/usr/lib/python3.12/unittest/main.py", line 153, in parseArgs
++    self.createTests()
++  File "/usr/lib/python3.12/unittest/main.py", line 164, in createTests
++    self.test = self.testLoader.loadTestsFromNames(self.testNames,
++                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/usr/lib/python3.12/unittest/loader.py", line 207, in loadTestsFromNames
++    suites = [self.loadTestsFromName(name, module) for name in names]
++              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/usr/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
++    module = __import__(module_name)
++             ^^^^^^^^^^^^^^^^^^^^^^^
++  File "/tmp/clean_final2/tests/test_phase7.py", line 11, in <module>
++    print("FORMAL_SOURCE_MANIFEST",formal_source_manifest())
++                                   ^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/tmp/clean_final2/tests/formal_source.py", line 23, in formal_source_manifest
++    d=formal_supervisor_dir()
++      ^^^^^^^^^^^^^^^^^^^^^^^
++  File "/tmp/clean_final2/tests/formal_source.py", line 16, in formal_supervisor_dir
++    raise RuntimeError(f"BLOCKED formal engine source not found; set NVDA_FORMAL_SUPERVISOR_DIR; tried {[str(c) for c in candidates]}")
++RuntimeError: BLOCKED formal engine source not found; set NVDA_FORMAL_SUPERVISOR_DIR; tried ['/tmp/NVDA_EXPERIMENT_V1/supervisor', '/tmp/clean_final2/formal_source_snapshot/supervisor']
++EXIT=1
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/final2_postfix.log NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/final2_postfix.log
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/final2_postfix.log	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/final2_postfix.log	2026-12-28 06:54:12.286827587 +0000
+@@ -0,0 +1,46 @@
++POST-FIX FINAL2 2026-12-28T06:53:44+00:00
++test_01_wrong_uid_rejected (tests.test_phase7_2_final2.Identity14.test_01_wrong_uid_rejected) ... ITEM01 wrong_uid hb=['hb_uid_mismatch 99999!=61011', 'hb_vs_proc_uid_mismatch'] proc=['proc_uid_mismatch 61011/99999!=61011', 'hb_vs_proc_uid_mismatch']
++ok
++test_02_wrong_gid_rejected (tests.test_phase7_2_final2.Identity14.test_02_wrong_gid_rejected) ... ITEM02 wrong_gid hb=['hb_gid_mismatch 99999!=61011', 'hb_vs_proc_gid_mismatch'] proc=['proc_gid_mismatch 61011/99999!=61011', 'hb_vs_proc_gid_mismatch']
++ok
++test_03_wrong_ppid_rejected (tests.test_phase7_2_final2.Identity14.test_03_wrong_ppid_rejected) ... ITEM03 wrong_ppid hb=['hb_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch'] proc=['proc_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch']
++ok
++test_04_wrong_pid_rejected (tests.test_phase7_2_final2.Identity14.test_04_wrong_pid_rejected) ... ITEM04 wrong_pid hb=['hb_pid_mismatch 424243!=424242', 'hb_vs_proc_pid_mismatch'] proc=['proc_pid_mismatch', 'hb_vs_proc_pid_mismatch']
++ok
++test_05_start_time_mismatch_rejected (tests.test_phase7_2_final2.Identity14.test_05_start_time_mismatch_rejected) ... ITEM05 start_time hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654', 'hb_vs_proc_start_ticks_mismatch'] proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654', 'hb_vs_proc_start_ticks_mismatch']
++ok
++test_06_old_generation_rejected (tests.test_phase7_2_final2.Identity14.test_06_old_generation_rejected) ... ITEM06 old_generation=['hb_generation_mismatch_stale_heartbeat']
++ok
++test_07_old_heartbeat_rejected (tests.test_phase7_2_final2.Identity14.test_07_old_heartbeat_rejected) ... ITEM07 old_heartbeat=['heartbeat_stale_age=60.0', 'hb_boot_id_mismatch']
++ITEM07 missing_hb_or_proc=rejected
++ok
++test_08_pid_reuse_simulated_rejected (tests.test_phase7_2_final2.Identity14.test_08_pid_reuse_simulated_rejected) ... ITEM08 pid_reuse=['hb_start_ticks_mismatch_pid_reuse 992654!=987654', 'proc_start_ticks_mismatch_pid_reuse 992654!=987654']
++ok
++test_09_grace_no_heartbeat_not_healthy (tests.test_phase7_2_final2.Identity14.test_09_grace_no_heartbeat_not_healthy) ... ITEM09 grace_no_heartbeat=['heartbeat_missing']
++ok
++test_10_correct_fresh_heartbeat_recovers (tests.test_phase7_2_final2.Integration14.test_10_correct_fresh_heartbeat_recovers) ... ITEM10 all_healthy=1 tick_ok=True gen_match=True
++ok
++test_11_single_worker_abnormal_others_continue (tests.test_phase7_2_final2.Integration14.test_11_single_worker_abnormal_others_continue) ... ITEM11 V362=UNHEALTHY reasons=['hb_uid_mismatch 99999!=61013', 'hb_vs_proc_uid_mismatch'] others=['HEALTHY', 'HEALTHY', 'HEALTHY'] other_tick_ok=True
++ITEM11 paused_version_tick=refused
++ok
++test_12_13_supervisor_restart_outbox_and_ack_loss (tests.test_phase7_2_final2.Integration14.test_12_13_supervisor_restart_outbox_and_ack_loss) ... ITEM12_13 recovered=True duplicate=True orders=1 fills=1 positions=1 cash_before=(20000.0, 87.95000000000073, 0.0) cash_after=(20000.0, 87.95000000000073, 0.0)
++ok
++test_14_worker_restart_no_duplicate_no_orphan (tests.test_phase7_2_final2.Integration14.test_14_worker_restart_no_duplicate_no_orphan) ... ITEM14 old_pid=2329 new_pid=2338 restarts=1 worker_procs=4 writer_procs=1
++ITEM14 proc 2318    2178 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/supervisor/launcher.py /tmp/phase72final-h2abg_zu
++ITEM14 proc 2319    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/writer/writer.py /tmp/phase72final-h2abg_zu /tmp/phase72final-h2abg_zu/runtime
++ITEM14 proc 2326    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V36 daemon
++ITEM14 proc 2332    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V362 daemon
++ITEM14 proc 2335    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V37A daemon
++ITEM14 proc 2338    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V361 daemon
++ok
++test_15_live_heartbeat_not_quarantined_spawn_blocked (tests.test_phase7_2_final2.Integration14.test_15_live_heartbeat_not_quarantined_spawn_blocked)
++Old heartbeat belonging to a still-running process must not be ... LIVE_HEARTBEAT_BLOCKED V36 pid=2342 generation=gen-LIVE heartbeat_preserved=1
++STALE_HEARTBEAT_QUARANTINE_FAILED V36 RuntimeError('BLOCKED V36: existing heartbeat belongs to still-running pid=2342; refusing duplicate spawn, heartbeat preserved') BLOCKED
++ITEM15 live_heartbeat_preserved=True quarantined=[]
++ok
++
++----------------------------------------------------------------------
++Ran 14 tests in 27.899s
++
++OK
++EXIT=0
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/final2_prefix_failure.log NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/final2_prefix_failure.log
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/final2_prefix_failure.log	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/final2_prefix_failure.log	2026-12-28 06:53:27.890827762 +0000
+@@ -0,0 +1,53 @@
++PRE-FIX FINAL2 tests 2026-12-28T06:52:59+00:00
++test_01_wrong_uid_rejected (tests.test_phase7_2_final2.Identity14.test_01_wrong_uid_rejected) ... ITEM01 wrong_uid hb=['hb_uid_mismatch 99999!=61011'] proc=['proc_uid_mismatch 61011/99999!=61011']
++ok
++test_02_wrong_gid_rejected (tests.test_phase7_2_final2.Identity14.test_02_wrong_gid_rejected) ... ITEM02 wrong_gid hb=['hb_gid_mismatch 99999!=61011'] proc=['proc_gid_mismatch 61011/99999!=61011']
++ok
++test_03_wrong_ppid_rejected (tests.test_phase7_2_final2.Identity14.test_03_wrong_ppid_rejected) ... ITEM03 wrong_ppid hb=['hb_ppid_mismatch 222!=111'] proc=['proc_ppid_mismatch 222!=111']
++ok
++test_04_wrong_pid_rejected (tests.test_phase7_2_final2.Identity14.test_04_wrong_pid_rejected) ... ITEM04 wrong_pid hb=['hb_pid_mismatch 424243!=424242'] proc=['proc_pid_mismatch']
++ok
++test_05_start_time_mismatch_rejected (tests.test_phase7_2_final2.Identity14.test_05_start_time_mismatch_rejected) ... ITEM05 start_time hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654'] proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654']
++ok
++test_06_old_generation_rejected (tests.test_phase7_2_final2.Identity14.test_06_old_generation_rejected) ... ITEM06 old_generation=['hb_generation_mismatch_stale_heartbeat']
++ok
++test_07_old_heartbeat_rejected (tests.test_phase7_2_final2.Identity14.test_07_old_heartbeat_rejected) ... ITEM07 old_heartbeat=['heartbeat_stale_age=60.0', 'hb_boot_id_mismatch']
++ITEM07 missing_hb_or_proc=rejected
++ok
++test_08_pid_reuse_simulated_rejected (tests.test_phase7_2_final2.Identity14.test_08_pid_reuse_simulated_rejected) ... ITEM08 pid_reuse=['hb_start_ticks_mismatch_pid_reuse 992654!=987654', 'proc_start_ticks_mismatch_pid_reuse 992654!=987654']
++ok
++test_09_grace_no_heartbeat_not_healthy (tests.test_phase7_2_final2.Identity14.test_09_grace_no_heartbeat_not_healthy) ... ITEM09 grace_no_heartbeat=['heartbeat_missing']
++ok
++test_10_correct_fresh_heartbeat_recovers (tests.test_phase7_2_final2.Integration14.test_10_correct_fresh_heartbeat_recovers) ... ITEM10 all_healthy=1 tick_ok=True gen_match=True
++ok
++test_11_single_worker_abnormal_others_continue (tests.test_phase7_2_final2.Integration14.test_11_single_worker_abnormal_others_continue) ... ITEM11 V362=UNHEALTHY reasons=['hb_uid_mismatch 99999!=61013'] others=['HEALTHY', 'HEALTHY', 'HEALTHY'] other_tick_ok=True
++ITEM11 paused_version_tick=refused
++ok
++test_12_13_supervisor_restart_outbox_and_ack_loss (tests.test_phase7_2_final2.Integration14.test_12_13_supervisor_restart_outbox_and_ack_loss) ... ITEM12_13 recovered=True duplicate=True orders=1 fills=1 positions=1 cash_before=(20000.0, 87.95000000000073, 0.0) cash_after=(20000.0, 87.95000000000073, 0.0)
++ok
++test_14_worker_restart_no_duplicate_no_orphan (tests.test_phase7_2_final2.Integration14.test_14_worker_restart_no_duplicate_no_orphan) ... ITEM14 old_pid=2124 new_pid=2133 restarts=1 worker_procs=4 writer_procs=1
++ITEM14 proc 2113    1973 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/supervisor/launcher.py /tmp/phase72final-wked_j3v
++ITEM14 proc 2114    2113 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/writer/writer.py /tmp/phase72final-wked_j3v /tmp/phase72final-wked_j3v/runtime
++ITEM14 proc 2120    2113 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-wked_j3v V36 daemon
++ITEM14 proc 2127    2113 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-wked_j3v V362 daemon
++ITEM14 proc 2130    2113 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-wked_j3v V37A daemon
++ITEM14 proc 2133    2113 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-wked_j3v V361 daemon
++ok
++test_15_live_heartbeat_not_quarantined_spawn_blocked (tests.test_phase7_2_final2.Integration14.test_15_live_heartbeat_not_quarantined_spawn_blocked)
++Old heartbeat belonging to a still-running process must not be ... STALE_HEARTBEAT_QUARANTINED V36 -> heartbeat.stale.1798440807808
++FAIL
++
++======================================================================
++FAIL: test_15_live_heartbeat_not_quarantined_spawn_blocked (tests.test_phase7_2_final2.Integration14.test_15_live_heartbeat_not_quarantined_spawn_blocked)
++Old heartbeat belonging to a still-running process must not be
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/tests/test_phase7_2_final2.py", line 163, in test_15_live_heartbeat_not_quarantined_spawn_blocked
++    with self.assertRaises(RuntimeError):
++AssertionError: RuntimeError not raised
++
++----------------------------------------------------------------------
++Ran 14 tests in 28.060s
++
++FAILED (failures=1)
++EXIT=1
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/test_raw_full.log NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/test_raw_full.log
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/reports/test_raw_full.log	2026-12-28 06:03:39.818108858 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/reports/test_raw_full.log	2026-12-28 07:10:45.820823663 +0000
+@@ -1,59 +1,99 @@
++CLEAN FULL SUITE FINAL2 env-set 2026-12-28T06:54:22+00:00
+ FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
++test_01_wrong_uid_rejected (tests.test_phase7_2_final2.Identity14.test_01_wrong_uid_rejected) ... ITEM01 wrong_uid hb=['hb_uid_mismatch 99999!=61011', 'hb_vs_proc_uid_mismatch'] proc=['proc_uid_mismatch 61011/99999!=61011', 'hb_vs_proc_uid_mismatch']
++ok
++test_02_wrong_gid_rejected (tests.test_phase7_2_final2.Identity14.test_02_wrong_gid_rejected) ... ITEM02 wrong_gid hb=['hb_gid_mismatch 99999!=61011', 'hb_vs_proc_gid_mismatch'] proc=['proc_gid_mismatch 61011/99999!=61011', 'hb_vs_proc_gid_mismatch']
++ok
++test_03_wrong_ppid_rejected (tests.test_phase7_2_final2.Identity14.test_03_wrong_ppid_rejected) ... ITEM03 wrong_ppid hb=['hb_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch'] proc=['proc_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch']
++ok
++test_04_wrong_pid_rejected (tests.test_phase7_2_final2.Identity14.test_04_wrong_pid_rejected) ... ITEM04 wrong_pid hb=['hb_pid_mismatch 424243!=424242', 'hb_vs_proc_pid_mismatch'] proc=['proc_pid_mismatch', 'hb_vs_proc_pid_mismatch']
++ok
++test_05_start_time_mismatch_rejected (tests.test_phase7_2_final2.Identity14.test_05_start_time_mismatch_rejected) ... ITEM05 start_time hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654', 'hb_vs_proc_start_ticks_mismatch'] proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654', 'hb_vs_proc_start_ticks_mismatch']
++ok
++test_06_old_generation_rejected (tests.test_phase7_2_final2.Identity14.test_06_old_generation_rejected) ... ITEM06 old_generation=['hb_generation_mismatch_stale_heartbeat']
++ok
++test_07_old_heartbeat_rejected (tests.test_phase7_2_final2.Identity14.test_07_old_heartbeat_rejected) ... ITEM07 old_heartbeat=['heartbeat_stale_age=60.0', 'hb_boot_id_mismatch']
++ITEM07 missing_hb_or_proc=rejected
++ok
++test_08_pid_reuse_simulated_rejected (tests.test_phase7_2_final2.Identity14.test_08_pid_reuse_simulated_rejected) ... ITEM08 pid_reuse=['hb_start_ticks_mismatch_pid_reuse 992654!=987654', 'proc_start_ticks_mismatch_pid_reuse 992654!=987654']
++ok
++test_09_grace_no_heartbeat_not_healthy (tests.test_phase7_2_final2.Identity14.test_09_grace_no_heartbeat_not_healthy) ... ITEM09 grace_no_heartbeat=['heartbeat_missing']
++ok
++test_10_correct_fresh_heartbeat_recovers (tests.test_phase7_2_final2.Integration14.test_10_correct_fresh_heartbeat_recovers) ... ITEM10 all_healthy=1 tick_ok=True gen_match=True
++ok
++test_11_single_worker_abnormal_others_continue (tests.test_phase7_2_final2.Integration14.test_11_single_worker_abnormal_others_continue) ... ITEM11 V362=UNHEALTHY reasons=['hb_uid_mismatch 99999!=61013', 'hb_vs_proc_uid_mismatch'] others=['HEALTHY', 'HEALTHY', 'HEALTHY'] other_tick_ok=True
++ITEM11 paused_version_tick=refused
++ok
++test_12_13_supervisor_restart_outbox_and_ack_loss (tests.test_phase7_2_final2.Integration14.test_12_13_supervisor_restart_outbox_and_ack_loss) ... ITEM12_13 recovered=True duplicate=True orders=1 fills=1 positions=1 cash_before=(20000.0, 87.95000000000073, 0.0) cash_after=(20000.0, 87.95000000000073, 0.0)
++ok
++test_14_worker_restart_no_duplicate_no_orphan (tests.test_phase7_2_final2.Integration14.test_14_worker_restart_no_duplicate_no_orphan) ... ITEM14 old_pid=2540 new_pid=2549 restarts=1 worker_procs=4 writer_procs=1
++ITEM14 proc 2529    2370 /usr/bin/python3 /tmp/clean_final2/staging/supervisor/launcher.py /tmp/phase72final-5psusb7k
++ITEM14 proc 2530    2529 /usr/bin/python3 /tmp/clean_final2/staging/writer/writer.py /tmp/phase72final-5psusb7k /tmp/phase72final-5psusb7k/runtime
++ITEM14 proc 2533    2529 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72final-5psusb7k V36 daemon
++ITEM14 proc 2543    2529 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72final-5psusb7k V362 daemon
++ITEM14 proc 2546    2529 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72final-5psusb7k V37A daemon
++ITEM14 proc 2549    2529 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72final-5psusb7k V361 daemon
++ok
++test_15_live_heartbeat_not_quarantined_spawn_blocked (tests.test_phase7_2_final2.Integration14.test_15_live_heartbeat_not_quarantined_spawn_blocked)
++Old heartbeat belonging to a still-running process must not be ... LIVE_HEARTBEAT_BLOCKED V36 pid=2553 generation=gen-LIVE heartbeat_preserved=1
++STALE_HEARTBEAT_QUARANTINE_FAILED V36 RuntimeError('BLOCKED V36: existing heartbeat belongs to still-running pid=2553; refusing duplicate spawn, heartbeat preserved') BLOCKED
++ITEM15 live_heartbeat_preserved=True quarantined=[]
++ok
+ test_1_correct_identity_accepted (tests.test_phase7_2_final.IdentityUnit.test_1_correct_identity_accepted) ... 1 correct_identity reasons=[]
+ ok
+-test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected) ... 2 wrong_gid hb_reasons=['hb_gid_mismatch 99999!=61011'] proc_reasons=['proc_gid_mismatch 61011/99999!=61011']
++test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected) ... 2 wrong_gid hb_reasons=['hb_gid_mismatch 99999!=61011', 'hb_vs_proc_gid_mismatch'] proc_reasons=['proc_gid_mismatch 61011/99999!=61011', 'hb_vs_proc_gid_mismatch']
+ ok
+-test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected) ... 3 wrong_ppid hb_reasons=['hb_ppid_mismatch 222!=111'] proc_reasons=['proc_ppid_mismatch 222!=111']
++test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected) ... 3 wrong_ppid hb_reasons=['hb_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch'] proc_reasons=['proc_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch']
+ ok
+-test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected) ... 4 old_generation=['hb_generation_mismatch_stale_heartbeat'] pid_reuse_hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654'] pid_reuse_proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654'] stale_ts=['heartbeat_stale_age=60.0']
++test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected) ... 4 old_generation=['hb_generation_mismatch_stale_heartbeat'] pid_reuse_hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654', 'hb_vs_proc_start_ticks_mismatch'] pid_reuse_proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654', 'hb_vs_proc_start_ticks_mismatch'] stale_ts=['heartbeat_stale_age=60.0']
+ ok
+ test_5_no_heartbeat_in_grace_not_healthy (tests.test_phase7_2_final.IdentityUnit.test_5_no_heartbeat_in_grace_not_healthy) ... 5 grace_no_heartbeat reasons=['heartbeat_missing']
+ 5 grace_unconditional_healthy_code=ABSENT
+ ok
+-test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start) ... 6 stale_quarantined=['outbox/V36/heartbeat.stale.1798436866455', 'outbox/V361/heartbeat.stale.1798436866528', 'outbox/V362/heartbeat.stale.1798436866595', 'outbox/V37A/heartbeat.stale.1798436866659'] generations=['817f1fff', '3e8fa39c', 'c71a305c', 'b8fa6f96', 'e94272c4']
++test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start) ... 6 stale_quarantined=['outbox/V36/heartbeat.stale.1798440890895', 'outbox/V361/heartbeat.stale.1798440890960', 'outbox/V362/heartbeat.stale.1798440891031', 'outbox/V37A/heartbeat.stale.1798440891100'] generations=['b5504ba2', '91eb2ebb', '355ed613', 'c70f132c', '4ce81654']
+ ok
+-test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery) ... 7 tampered_gid V36=UNHEALTHY reasons=['hb_gid_mismatch 99999!=61011'] others=['HEALTHY', 'HEALTHY', 'HEALTHY']
++test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery) ... 7 tampered_gid V36=UNHEALTHY reasons=['hb_gid_mismatch 99999!=61011', 'hb_vs_proc_gid_mismatch'] others=['HEALTHY', 'HEALTHY', 'HEALTHY']
+ 7 correct_heartbeat_recovery=HEALTHY new_tick_ok=1 isolation=PASS
+ ok
+ test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate) ... 8 supervisor_restart recovered=True duplicate=True orders=1 fills=1 positions=1 cash=(20000.0, 87.95000000000073, 0.0)
+ ok
+-test_1_no_duplicate_processes_topology (tests.test_phase7_2.Phase72.test_1_no_duplicate_processes_topology) ... TOPOLOGY supervisor_pid 47491
+-PROC 47491   47375     0     0 /usr/bin/python3 /tmp/clean72final/staging/supervisor/launcher.py /tmp/phase72-9mbboilr
+-PROC 47492   47491 61001 61001 /usr/bin/python3 /tmp/clean72final/staging/writer/writer.py /tmp/phase72-9mbboilr /tmp/phase72-9mbboilr/runtime
+-PROC 47496   47491 61011 61011 /usr/bin/python3 /tmp/clean72final/staging/worker/worker_process.py /tmp/phase72-9mbboilr V36 daemon
+-PROC 47502   47491 61012 61012 /usr/bin/python3 /tmp/clean72final/staging/worker/worker_process.py /tmp/phase72-9mbboilr V361 daemon
+-PROC 47505   47491 61013 61013 /usr/bin/python3 /tmp/clean72final/staging/worker/worker_process.py /tmp/phase72-9mbboilr V362 daemon
+-PROC 47508   47491 61014 61014 /usr/bin/python3 /tmp/clean72final/staging/worker/worker_process.py /tmp/phase72-9mbboilr V37A daemon
+-REGISTRY {"writer": {"pid": 47492, "ppid": 47491, "uid": 61001, "gid": 61001, "generation_id": "b77209336ea344e782058f2f8654f438", "proc_start_ticks": 207067, "measured_uid": 61001, "measured_gid": 61001, "measured_ppid": 47491, "heartbeat_generation_id": "b77209336ea344e782058f2f8654f438", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798436871.1805506, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.25811195373535156, "heartbeat_pid": 47492, "log_lines": 1, "log_bytes": 525, "ready": "WRITER_READY pid=47492 uid=61001 gid=61001 runtime=/tmp/phase72-9mbboilr/runtime identity={\"pid\": 47492, \"ruid\": 61001, \"euid\": 61001, \"suid\": 61001, \"rgid\": 61001, \"egid\": 61001, \"sgid\": 61001, \"groups\": [61011, 61012, 61013, 61014], \"caps\": {\"Uid\": \"61001\\t61001\\t61001\\t61001\", \"Gid\": \"61001\\t61001\\t61001\\t61001\", \"Groups\": \"61011 61012 61013 61014\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V36": {"pid": 47496, "ppid": 47491, "uid": 61011, "gid": 61011, "generation_id": "fb2fe0ecf5f548edb41b6ac85004dc2e", "proc_start_ticks": 207073, "measured_uid": 61011, "measured_gid": 61011, "measured_ppid": 47491, "heartbeat_generation_id": "fb2fe0ecf5f548edb41b6ac85004dc2e", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798436871.2459843, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.19182038307189941, "heartbeat_pid": 47496, "log_lines": 4, "log_bytes": 637, "ready": "WORKER_READY pid=47496 uid=61011 gid=61011 version=V36 mode=daemon identity={\"pid\": 47496, \"ruid\": 61011, \"euid\": 61011, \"suid\": 61011, \"rgid\": 61011, \"egid\": 61011, \"sgid\": 61011, \"groups\": [], \"caps\": {\"Uid\": \"61011\\t61011\\t61011\\t61011\", \"Gid\": \"61011\\t61011\\t61011\\t61011\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V361": {"pid": 47502, "ppid": 47491, "uid": 61012, "gid": 61012, "generation_id": "734e5255e82345a68910c8041ea29aa4", "proc_start_ticks": 207080, "measured_uid": 61012, "measured_gid": 61012, "measured_ppid": 47491, "heartbeat_generation_id": "734e5255e82345a68910c8041ea29aa4", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798436871.312363, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.1278235912322998, "heartbeat_pid": 47502, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=47502 uid=61012 gid=61012 version=V361 mode=daemon identity={\"pid\": 47502, \"ruid\": 61012, \"euid\": 61012, \"suid\": 61012, \"rgid\": 61012, \"egid\": 61012, \"sgid\": 61012, \"groups\": [], \"caps\": {\"Uid\": \"61012\\t61012\\t61012\\t61012\", \"Gid\": \"61012\\t61012\\t61012\\t61012\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V362": {"pid": 47505, "ppid": 47491, "uid": 61013, "gid": 61013, "generation_id": "38365b72897e4d5587236c1498c2a538", "proc_start_ticks": 207086, "measured_uid": 61013, "measured_gid": 61013, "measured_ppid": 47491, "heartbeat_generation_id": "38365b72897e4d5587236c1498c2a538", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798436871.37547, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.0652611255645752, "heartbeat_pid": 47505, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=47505 uid=61013 gid=61013 version=V362 mode=daemon identity={\"pid\": 47505, \"ruid\": 61013, \"euid\": 61013, \"suid\": 61013, \"rgid\": 61013, \"egid\": 61013, \"sgid\": 61013, \"groups\": [], \"caps\": {\"Uid\": \"61013\\t61013\\t61013\\t61013\", \"Gid\": \"61013\\t61013\\t61013\\t61013\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V37A": {"pid": 47508, "ppid": 47491, "uid": 61014, "gid": 61014, "generation_id": "dbee1a34115648178cd95ef365f63505", "proc_start_ticks": 207093, "measured_uid": 61014, "measured_gid": 61014, "measured_ppid": 47491, "heartbeat_generation_id": "dbee1a34115648178cd95ef365f63505", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798436871.4381716, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.00273895263671875, "heartbeat_pid": 47508, "log_lines": 2, "log_bytes": 570, "ready": "WORKER_READY pid=47508 uid=61014 gid=61014 version=V37A mode=daemon identity={\"pid\": 47508, \"ruid\": 61014, \"euid\": 61014, \"suid\": 61014, \"rgid\": 61014, \"egid\": 61014, \"sgid\": 61014, \"groups\": [], \"caps\": {\"Uid\": \"61014\\t61014\\t61014\\t61014\", \"Gid\": \"61014\\t61014\\t61014\\t61014\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}}
++test_1_no_duplicate_processes_topology (tests.test_phase7_2.Phase72.test_1_no_duplicate_processes_topology) ... TOPOLOGY supervisor_pid 2663
++PROC 2663    2370     0     0 /usr/bin/python3 /tmp/clean_final2/staging/supervisor/launcher.py /tmp/phase72-f50fjhf1
++PROC 2664    2663 61001 61001 /usr/bin/python3 /tmp/clean_final2/staging/writer/writer.py /tmp/phase72-f50fjhf1 /tmp/phase72-f50fjhf1/runtime
++PROC 2668    2663 61011 61011 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72-f50fjhf1 V36 daemon
++PROC 2674    2663 61012 61012 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72-f50fjhf1 V361 daemon
++PROC 2677    2663 61013 61013 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72-f50fjhf1 V362 daemon
++PROC 2680    2663 61014 61014 /usr/bin/python3 /tmp/clean_final2/staging/worker/worker_process.py /tmp/phase72-f50fjhf1 V37A daemon
++REGISTRY {"writer": {"pid": 2664, "ppid": 2663, "uid": 61001, "gid": 61001, "generation_id": "176ae07bb46a42698a3eaabb6da565d3", "proc_start_ticks": 82904, "measured_uid": 61001, "measured_gid": 61001, "measured_ppid": 2663, "heartbeat_generation_id": "176ae07bb46a42698a3eaabb6da565d3", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798440895.688106, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.2624208927154541, "heartbeat_pid": 2664, "log_lines": 1, "log_bytes": 523, "ready": "WRITER_READY pid=2664 uid=61001 gid=61001 runtime=/tmp/phase72-f50fjhf1/runtime identity={\"pid\": 2664, \"ruid\": 61001, \"euid\": 61001, \"suid\": 61001, \"rgid\": 61001, \"egid\": 61001, \"sgid\": 61001, \"groups\": [61011, 61012, 61013, 61014], \"caps\": {\"Uid\": \"61001\\t61001\\t61001\\t61001\", \"Gid\": \"61001\\t61001\\t61001\\t61001\", \"Groups\": \"61011 61012 61013 61014\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V36": {"pid": 2668, "ppid": 2663, "uid": 61011, "gid": 61011, "generation_id": "6e4b499e88b9471b90771acfdef563fb", "proc_start_ticks": 82911, "measured_uid": 61011, "measured_gid": 61011, "measured_ppid": 2663, "heartbeat_generation_id": "6e4b499e88b9471b90771acfdef563fb", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798440895.7568092, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.19589662551879883, "heartbeat_pid": 2668, "log_lines": 2, "log_bytes": 564, "ready": "WORKER_READY pid=2668 uid=61011 gid=61011 version=V36 mode=daemon identity={\"pid\": 2668, \"ruid\": 61011, \"euid\": 61011, \"suid\": 61011, \"rgid\": 61011, \"egid\": 61011, \"sgid\": 61011, \"groups\": [], \"caps\": {\"Uid\": \"61011\\t61011\\t61011\\t61011\", \"Gid\": \"61011\\t61011\\t61011\\t61011\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V361": {"pid": 2674, "ppid": 2663, "uid": 61012, "gid": 61012, "generation_id": "f4d5a9ae010e4447b533f07d39df61a9", "proc_start_ticks": 82918, "measured_uid": 61012, "measured_gid": 61012, "measured_ppid": 2663, "heartbeat_generation_id": "f4d5a9ae010e4447b533f07d39df61a9", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798440895.8229554, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.1330413818359375, "heartbeat_pid": 2674, "log_lines": 2, "log_bytes": 567, "ready": "WORKER_READY pid=2674 uid=61012 gid=61012 version=V361 mode=daemon identity={\"pid\": 2674, \"ruid\": 61012, \"euid\": 61012, \"suid\": 61012, \"rgid\": 61012, \"egid\": 61012, \"sgid\": 61012, \"groups\": [], \"caps\": {\"Uid\": \"61012\\t61012\\t61012\\t61012\", \"Gid\": \"61012\\t61012\\t61012\\t61012\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V362": {"pid": 2677, "ppid": 2663, "uid": 61013, "gid": 61013, "generation_id": "67a99e0f819746d3a4bdb4efc5f7b119", "proc_start_ticks": 82924, "measured_uid": 61013, "measured_gid": 61013, "measured_ppid": 2663, "heartbeat_generation_id": "67a99e0f819746d3a4bdb4efc5f7b119", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798440895.8858023, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.06766963005065918, "heartbeat_pid": 2677, "log_lines": 2, "log_bytes": 567, "ready": "WORKER_READY pid=2677 uid=61013 gid=61013 version=V362 mode=daemon identity={\"pid\": 2677, \"ruid\": 61013, \"euid\": 61013, \"suid\": 61013, \"rgid\": 61013, \"egid\": 61013, \"sgid\": 61013, \"groups\": [], \"caps\": {\"Uid\": \"61013\\t61013\\t61013\\t61013\", \"Gid\": \"61013\\t61013\\t61013\\t61013\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}, "V37A": {"pid": 2680, "ppid": 2663, "uid": 61014, "gid": 61014, "generation_id": "242ecfe08c2345b0b54b84b91da5d984", "proc_start_ticks": 82931, "measured_uid": 61014, "measured_gid": 61014, "measured_ppid": 2663, "heartbeat_generation_id": "242ecfe08c2345b0b54b84b91da5d984", "health_reasons": [], "quarantined_heartbeat": null, "started_at": 1798440895.9510965, "restarts": 0, "alive": true, "health": "HEALTHY", "heartbeat_age": 0.0018033981323242188, "heartbeat_pid": 2680, "log_lines": 2, "log_bytes": 567, "ready": "WORKER_READY pid=2680 uid=61014 gid=61014 version=V37A mode=daemon identity={\"pid\": 2680, \"ruid\": 61014, \"euid\": 61014, \"suid\": 61014, \"rgid\": 61014, \"egid\": 61014, \"sgid\": 61014, \"groups\": [], \"caps\": {\"Uid\": \"61014\\t61014\\t61014\\t61014\", \"Gid\": \"61014\\t61014\\t61014\\t61014\", \"Groups\": \"\", \"CapInh\": \"0000000000000000\", \"CapPrm\": \"0000000000000000\", \"CapEff\": \"0000000000000000\", \"CapBnd\": \"0000000000000000\", \"CapAmb\": \"0000000000000000\", \"NoNewPrivs\": \"1\"}}"}}
+ 1 no_duplicate_processes=6_total(1sup+1writer+4workers) client_spawn_code=NONE topology=PASS
+ ok
+-test_2_pressure_10000_and_log_drain (tests.test_phase7_2.Phase72.test_2_pressure_10000_and_log_drain) ... 2 pressure requests_ok=10000/10000 per_version={'V36': 2500, 'V361': 2500, 'V362': 2500, 'V37A': 2500} errors=[] elapsed=6.57s rate=1523/s worker_log_lines_drained={'V36': 2504, 'V361': 2504, 'V362': 2504, 'V37A': 2504}
++test_2_pressure_10000_and_log_drain (tests.test_phase7_2.Phase72.test_2_pressure_10000_and_log_drain) ... 2 pressure requests_ok=10000/10000 per_version={'V36': 2500, 'V361': 2500, 'V362': 2500, 'V37A': 2500} errors=[] elapsed=6.61s rate=1513/s worker_log_lines_drained={'V36': 2504, 'V361': 2504, 'V362': 2504, 'V37A': 2504}
+ 2 stdout_flood_30000_lines_drained V36_log_lines=32505 concurrent_V361_ok=200/200 pipe_blocked=NO
+ ok
+ test_3_heartbeat_stale_unhealthy_pause_isolation (tests.test_phase7_2.Phase72.test_3_heartbeat_stale_unhealthy_pause_isolation) ... 3 heartbeat_stale V36 health=UNHEALTHY alive=True heartbeat_age=3.0 others=['HEALTHY', 'HEALTHY', 'HEALTHY']
+ 3 heartbeat_recovery pause_cleared new_tick_ok=1 fault_isolation=PASS
+ ok
+-test_4_fault_matrix (tests.test_phase7_2.Phase72.test_4_fault_matrix) ... 4 worker_SIGKILL V361 68069->68092 restarts=1
++test_4_fault_matrix (tests.test_phase7_2.Phase72.test_4_fault_matrix) ... 4 worker_SIGKILL V361 23235->23258 restarts=1
+ 4 writer_SIGKILL restarts=1 ack_loss_exact_recovery duplicate=True orders=1 fills=1 positions=1 cash=(20000.0, 87.95000000000073, 0.0)
+ 4 writer_socket_disconnect_failed=True recovered_exact=True ok=True
+ ok
+-test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart) ... 5 supervisor_SIGKILL child_pids=[68122, 68127, 68132, 68135, 68138] orphans_alive=[]
++test_5_supervisor_sigkill_no_orphans_then_restart (tests.test_phase7_2.Phase72.test_5_supervisor_sigkill_no_orphans_then_restart) ... 5 supervisor_SIGKILL child_pids=[23288, 23294, 23298, 23301, 23304] orphans_alive=[]
+ 5 supervisor_restart snap_seq=0 orders=1 fills=1 procs=6
+ ok
+ test_6_client_without_supervisor_blocked_no_spawn (tests.test_phase7_2.Phase72.test_6_client_without_supervisor_blocked_no_spawn) ... 6 no_supervisor_client_blocked=True waited=15.0s procs=[]
+ ok
+-test_1_identity_evidence_writer_and_workers (tests.test_phase7_1.Phase71.test_1_identity_evidence_writer_and_workers) ... 1 writer identity={"pid": 68194, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\t61001\t61001\t61001", "Gid": "61001\t61001\t61001\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+-1 V36 daemon_pid=68201 identity={"pid": 68201, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\t61011\t61011\t61011", "Gid": "61011\t61011\t61011\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+-1 V361 daemon_pid=68204 identity={"pid": 68204, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\t61012\t61012\t61012", "Gid": "61012\t61012\t61012\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+-1 V362 daemon_pid=68207 identity={"pid": 68207, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\t61013\t61013\t61013", "Gid": "61013\t61013\t61013\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+-1 V37A daemon_pid=68210 identity={"pid": 68210, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\t61014\t61014\t61014", "Gid": "61014\t61014\t61014\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
++test_1_identity_evidence_writer_and_workers (tests.test_phase7_1.Phase71.test_1_identity_evidence_writer_and_workers) ... 1 writer identity={"pid": 23365, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\t61001\t61001\t61001", "Gid": "61001\t61001\t61001\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
++1 V36 daemon_pid=23370 identity={"pid": 23370, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\t61011\t61011\t61011", "Gid": "61011\t61011\t61011\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
++1 V361 daemon_pid=23375 identity={"pid": 23375, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\t61012\t61012\t61012", "Gid": "61012\t61012\t61012\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
++1 V362 daemon_pid=23378 identity={"pid": 23378, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\t61013\t61013\t61013", "Gid": "61013\t61013\t61013\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
++1 V37A daemon_pid=23381 identity={"pid": 23381, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\t61014\t61014\t61014", "Gid": "61014\t61014\t61014\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}
+ 1 drop_privileges real/effective/saved uid+gid, supplementary, caps=0, NoNewPrivs, root-unregainable probe inside verify: PASS 5/5
+ ok
+-test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... 2 four long-lived daemons pids={'V36': 68237, 'V361': 68240, 'V362': 68243, 'V37A': 68246} stable_across_6_requests_each real_UDS_IPC=4/4 heartbeat_fresh=4/4
+-2 worker_daemon_SIGKILL_restart old_pid=68237 new_pid=68309
++test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... 2 four long-lived daemons pids={'V36': 23408, 'V361': 23411, 'V362': 23414, 'V37A': 23417} stable_across_6_requests_each real_UDS_IPC=4/4 heartbeat_fresh=4/4
++2 worker_daemon_SIGKILL_restart old_pid=23408 new_pid=23480
+ ok
+ test_3_supervisor_entry_and_recovery (tests.test_phase7_1.Phase71.test_3_supervisor_entry_and_recovery) ... 3 supervisor entry writer+4workers pids={k:v['pid'] for k,v in st.items()} uid/socket/db perms PASS
+-3 supervisor recovery worker 68326->68335 writer 68316->68344 restarts={'writer': {'pid': 68344, 'ppid': 68315, 'uid': 61001, 'gid': 61001, 'generation_id': '2e6de5c0bfbb406587a2193d986b9d6a', 'proc_start_ticks': 210899, 'measured_uid': 61001, 'measured_gid': 61001, 'measured_ppid': 68315, 'heartbeat_generation_id': None, 'health_reasons': ['heartbeat_missing'], 'quarantined_heartbeat': '/tmp/phase71-_h3fxvot/runtime/heartbeat.stale.1798436909497', 'started_at': 1798436909.5025656, 'restarts': 1, 'alive': True, 'health': 'UNHEALTHY', 'heartbeat_age': None, 'heartbeat_pid': None, 'log_lines': 1, 'log_bytes': 525, 'ready': 'WRITER_READY pid=68344 uid=61001 gid=61001 runtime=/tmp/phase71-_h3fxvot/runtime identity={"pid": 68344, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\\t61001\\t61001\\t61001", "Gid": "61001\\t61001\\t61001\\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V36': {'pid': 68320, 'ppid': 68315, 'uid': 61011, 'gid': 61011, 'generation_id': '2a4fa671dbc34091be1050c982ff0ac3', 'proc_start_ticks': 210787, 'measured_uid': 61011, 'measured_gid': 61011, 'measured_ppid': 68315, 'heartbeat_generation_id': '2a4fa671dbc34091be1050c982ff0ac3', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798436908.385264, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.12433409690856934, 'heartbeat_pid': 68320, 'log_lines': 2, 'log_bytes': 567, 'ready': 'WORKER_READY pid=68320 uid=61011 gid=61011 version=V36 mode=daemon identity={"pid": 68320, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\\t61011\\t61011\\t61011", "Gid": "61011\\t61011\\t61011\\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V361': {'pid': 68335, 'ppid': 68315, 'uid': 61012, 'gid': 61012, 'generation_id': '9f691559eee1474786ed31f947345181', 'proc_start_ticks': 210852, 'measured_uid': 61012, 'measured_gid': 61012, 'measured_ppid': 68315, 'heartbeat_generation_id': '9f691559eee1474786ed31f947345181', 'health_reasons': [], 'quarantined_heartbeat': '/tmp/phase71-_h3fxvot/outbox/V361/heartbeat.stale.1798436909030', 'started_at': 1798436909.0347402, 'restarts': 1, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.4722259044647217, 'heartbeat_pid': 68335, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=68335 uid=61012 gid=61012 version=V361 mode=daemon identity={"pid": 68335, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\\t61012\\t61012\\t61012", "Gid": "61012\\t61012\\t61012\\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V362': {'pid': 68329, 'ppid': 68315, 'uid': 61013, 'gid': 61013, 'generation_id': 'fac4877811f54dcba09d37cf558b1330', 'proc_start_ticks': 210800, 'measured_uid': 61013, 'measured_gid': 61013, 'measured_ppid': 68315, 'heartbeat_generation_id': 'fac4877811f54dcba09d37cf558b1330', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798436908.508243, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.49930834770202637, 'heartbeat_pid': 68329, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=68329 uid=61013 gid=61013 version=V362 mode=daemon identity={"pid": 68329, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\\t61013\\t61013\\t61013", "Gid": "61013\\t61013\\t61013\\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V37A': {'pid': 68332, 'ppid': 68315, 'uid': 61014, 'gid': 61014, 'generation_id': '5b22de74bced4465b1973a005856486b', 'proc_start_ticks': 210806, 'measured_uid': 61014, 'measured_gid': 61014, 'measured_ppid': 68315, 'heartbeat_generation_id': '5b22de74bced4465b1973a005856486b', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798436908.5706105, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.439669132232666, 'heartbeat_pid': 68332, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=68332 uid=61014 gid=61014 version=V37A mode=daemon identity={"pid": 68332, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\\t61014\\t61014\\t61014", "Gid": "61014\\t61014\\t61014\\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}}
++3 supervisor recovery worker 23497->23512 writer 23487->23515 restarts={'writer': {'pid': 23515, 'ppid': 23486, 'uid': 61001, 'gid': 61001, 'generation_id': 'c93b0056a2d5436b982dc1e752a3be79', 'proc_start_ticks': 86749, 'measured_uid': 61001, 'measured_gid': 61001, 'measured_ppid': 23486, 'heartbeat_generation_id': None, 'health_reasons': ['heartbeat_missing'], 'quarantined_heartbeat': '/tmp/phase71-vp1emymz/runtime/heartbeat.stale.1798440934133', 'started_at': 1798440934.1381428, 'restarts': 1, 'alive': True, 'health': 'UNHEALTHY', 'heartbeat_age': None, 'heartbeat_pid': None, 'log_lines': 1, 'log_bytes': 525, 'ready': 'WRITER_READY pid=23515 uid=61001 gid=61001 runtime=/tmp/phase71-vp1emymz/runtime identity={"pid": 23515, "ruid": 61001, "euid": 61001, "suid": 61001, "rgid": 61001, "egid": 61001, "sgid": 61001, "groups": [61011, 61012, 61013, 61014], "caps": {"Uid": "61001\\t61001\\t61001\\t61001", "Gid": "61001\\t61001\\t61001\\t61001", "Groups": "61011 61012 61013 61014", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V36': {'pid': 23490, 'ppid': 23486, 'uid': 61011, 'gid': 61011, 'generation_id': '4b446bd4b3d941bb96316e5d91453fce', 'proc_start_ticks': 86635, 'measured_uid': 61011, 'measured_gid': 61011, 'measured_ppid': 23486, 'heartbeat_generation_id': '4b446bd4b3d941bb96316e5d91453fce', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798440932.995339, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.16086530685424805, 'heartbeat_pid': 23490, 'log_lines': 2, 'log_bytes': 567, 'ready': 'WORKER_READY pid=23490 uid=61011 gid=61011 version=V36 mode=daemon identity={"pid": 23490, "ruid": 61011, "euid": 61011, "suid": 61011, "rgid": 61011, "egid": 61011, "sgid": 61011, "groups": [], "caps": {"Uid": "61011\\t61011\\t61011\\t61011", "Gid": "61011\\t61011\\t61011\\t61011", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V361': {'pid': 23512, 'ppid': 23486, 'uid': 61012, 'gid': 61012, 'generation_id': 'cf4b8ce425b54598b3c70810567c5aa1', 'proc_start_ticks': 86700, 'measured_uid': 61012, 'measured_gid': 61012, 'measured_ppid': 23486, 'heartbeat_generation_id': 'cf4b8ce425b54598b3c70810567c5aa1', 'health_reasons': [], 'quarantined_heartbeat': '/tmp/phase71-vp1emymz/outbox/V361/heartbeat.stale.1798440933639', 'started_at': 1798440933.6450784, 'restarts': 1, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.4843130111694336, 'heartbeat_pid': 23512, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=23512 uid=61012 gid=61012 version=V361 mode=daemon identity={"pid": 23512, "ruid": 61012, "euid": 61012, "suid": 61012, "rgid": 61012, "egid": 61012, "sgid": 61012, "groups": [], "caps": {"Uid": "61012\\t61012\\t61012\\t61012", "Gid": "61012\\t61012\\t61012\\t61012", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V362': {'pid': 23500, 'ppid': 23486, 'uid': 61013, 'gid': 61013, 'generation_id': '8907062bfb7b4c30b2547fd9bc3270bc', 'proc_start_ticks': 86647, 'measured_uid': 61013, 'measured_gid': 61013, 'measured_ppid': 23486, 'heartbeat_generation_id': '8907062bfb7b4c30b2547fd9bc3270bc', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798440933.1176963, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.03626441955566406, 'heartbeat_pid': 23500, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=23500 uid=61013 gid=61013 version=V362 mode=daemon identity={"pid": 23500, "ruid": 61013, "euid": 61013, "suid": 61013, "rgid": 61013, "egid": 61013, "sgid": 61013, "groups": [], "caps": {"Uid": "61013\\t61013\\t61013\\t61013", "Gid": "61013\\t61013\\t61013\\t61013", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}, 'V37A': {'pid': 23503, 'ppid': 23486, 'uid': 61014, 'gid': 61014, 'generation_id': '568491a3211445219fe72bf428cfd1b9', 'proc_start_ticks': 86653, 'measured_uid': 61014, 'measured_gid': 61014, 'measured_ppid': 23486, 'heartbeat_generation_id': '568491a3211445219fe72bf428cfd1b9', 'health_reasons': [], 'quarantined_heartbeat': None, 'started_at': 1798440933.1784472, 'restarts': 0, 'alive': True, 'health': 'HEALTHY', 'heartbeat_age': 0.47832727432250977, 'heartbeat_pid': 23503, 'log_lines': 2, 'log_bytes': 570, 'ready': 'WORKER_READY pid=23503 uid=61014 gid=61014 version=V37A mode=daemon identity={"pid": 23503, "ruid": 61014, "euid": 61014, "suid": 61014, "rgid": 61014, "egid": 61014, "sgid": 61014, "groups": [], "caps": {"Uid": "61014\\t61014\\t61014\\t61014", "Gid": "61014\\t61014\\t61014\\t61014", "Groups": "", "CapInh": "0000000000000000", "CapPrm": "0000000000000000", "CapEff": "0000000000000000", "CapBnd": "0000000000000000", "CapAmb": "0000000000000000", "NoNewPrivs": "1"}}'}}
+ ok
+ test_4_wrong_uid_gid_impersonation (tests.test_phase7_1.Phase71.test_4_wrong_uid_gid_impersonation) ... 4 wrong_uid=PEER_UID_VERSION_BINDING wrong_gid=PEER_GID_VERSION_BINDING root_peer=PEER_UID_VERSION_BINDING (SO_PEERCRED values enforced in writer _handle)
+ ok
+@@ -62,7 +102,7 @@
+ ok
+ test_6_fees (tests.test_phase7_1.Phase71.test_6_fees) ... 6 fees buy=2.10 sell=2.10 round_trip=4.20 safety_gate=BLOCKED 4/4
+ ok
+-test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-us_791bo/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
++test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-0ziae8et/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
+ ok
+ test_B_impersonation_100 (tests.test_phase7.Phase7IdentityRetry.test_B_impersonation_100) ... B impersonation_rejected=100/100 peer_uid=61011
+ ok
+@@ -118,13 +158,13 @@
+ G targeted V37A gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+ G targeted_cases=35 all_full_table_diff=0
+ ok
+-test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=25e18fe158bae03977ab3f715f1626df4beece792eb9404b9bfa191148d864b9 integrity=ok full_state_equal=1
+-H V361 backup_sha=e05066428c0b7862a2665e491a6518425e85ecf3e04dc109f5192c46ed3b3ccd integrity=ok full_state_equal=1
+-H V362 backup_sha=5221201a2a5348455392eb265eff0ab0cee4a60fdbfbef2a0637b009da3ba349 integrity=ok full_state_equal=1
+-H V37A backup_sha=c9ff75f5b908ffee7f298d6fc233759f5922680cb75c1842dac276898c072d28 integrity=ok full_state_equal=1
++test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=f28cacfd621bcdb9c4d6fc1fa8c71f93d6da489c1de9e4014a4116e36cefeca1 integrity=ok full_state_equal=1
++H V361 backup_sha=4e456df54472f94c5e298212bd9bf0dfcfbc0c3cdbbfa3f149ebae4ef69ee776 integrity=ok full_state_equal=1
++H V362 backup_sha=8ec0a7f2c684323acc983b8671cdd4900a629d602fb57f67c6cb1ebfc026a5e6 integrity=ok full_state_equal=1
++H V37A backup_sha=630288d2b423e3fbd729b2c6770552fefb30f6ddf58ee0e1b1882e2d3e3ca1f9 integrity=ok full_state_equal=1
+ H backup_restore_full_state=4/4 cross_version_restore_api=NONE
+ ok
+-test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=7.62 events_per_min_wall=12289.9 writer_['VmRSS:\t   19484 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
++test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=7.29 events_per_min_wall=12836.1 writer_['VmRSS:\t   19412 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
+ ok
+ test_A_writer_unique_100 (tests.test_phase6_regression.Phase6.test_A_writer_unique_100) ... A writer_unique rejected=100/100
+ ok
+@@ -166,7 +206,7 @@
+ ok
+ 
+ ----------------------------------------------------------------------
+-Ran 47 tests in 953.488s
++Ran 61 tests in 982.931s
+ 
+ OK
+ EXIT=0
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/supervisor/launcher.py NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/supervisor/launcher.py
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/staging/supervisor/launcher.py	2026-12-28 05:47:07.960199884 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/supervisor/launcher.py	2026-12-28 06:53:41.207827710 +0000
+@@ -64,6 +64,14 @@
+             reasons.append(f"proc_gid_mismatch {proc.get('rgid')}/{proc.get('egid')}!={exp_gid}")
+         if proc.get("proc_start_ticks")!=info.get("proc_start_ticks"):
+             reasons.append(f"proc_start_ticks_mismatch_pid_reuse {proc.get('proc_start_ticks')}!={info.get('proc_start_ticks')}")
++        # Direct heartbeat-vs-measured-/proc cross-check (not registry-only):
++        if isinstance(hb,dict):
++            if hb.get("pid")!=proc.get("pid"): reasons.append("hb_vs_proc_pid_mismatch")
++            if hb.get("uid")!=proc.get("euid"): reasons.append("hb_vs_proc_uid_mismatch")
++            if hb.get("gid")!=proc.get("egid"): reasons.append("hb_vs_proc_gid_mismatch")
++            if hb.get("ppid")!=proc.get("ppid"): reasons.append("hb_vs_proc_ppid_mismatch")
++            if hb.get("proc_start_ticks")!=proc.get("proc_start_ticks"):
++                reasons.append("hb_vs_proc_start_ticks_mismatch")
+     return reasons
+ class Supervisor:
+     def __init__(self,root):
+@@ -79,11 +87,23 @@
+     def _heartbeat_path(self,name):
+         return writer_heartbeat_path(self.root) if name=="writer" else worker_heartbeat_path(self.root,name)
+     def _quarantine_stale_heartbeat(self,name):
+-        """Move any pre-existing heartbeat aside BEFORE spawn so an old
+-        process heartbeat can never impersonate the new generation."""
++        """Move a DEAD process's heartbeat aside BEFORE spawn so it can never
++        impersonate the new generation. A heartbeat whose PID is still alive
++        with matching /proc start_ticks may belong to a running process:
++        never delete/quarantine it; BLOCK spawn instead (duplicate guard)."""
+         path=self._heartbeat_path(name)
+         try:
+             if path.exists():
++                try: hb=json.loads(path.read_text())
++                except Exception: hb=None
++                if isinstance(hb,dict) and isinstance(hb.get("pid"),int):
++                    live=proc_identity(hb["pid"])
++                    if live and hb.get("proc_start_ticks")==live.get("proc_start_ticks"):
++                        print(f"LIVE_HEARTBEAT_BLOCKED {name} pid={hb['pid']} "
++                              f"generation={hb.get('generation_id')} heartbeat_preserved=1",flush=True)
++                        raise RuntimeError(
++                            f"BLOCKED {name}: existing heartbeat belongs to still-running "
++                            f"pid={hb['pid']}; refusing duplicate spawn, heartbeat preserved")
+                 q=path.with_name(f"heartbeat.stale.{int(time.time()*1000)}")
+                 os.replace(path,q)
+                 print(f"STALE_HEARTBEAT_QUARANTINED {name} -> {q.name}",flush=True)
+diff -ruN '--exclude=__pycache__' NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final2.py NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/tests/test_phase7_2_final2.py
+--- NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final2.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/tests/test_phase7_2_final2.py	2026-12-28 06:52:54.308827895 +0000
+@@ -0,0 +1,171 @@
++"""Phase7.2 FINAL2: 14-item fault injection, itemized. STAGING only, synthetic.
++Items 1-9 identity/stale (validate_heartbeat vs measured /proc), 10 correct
++recovery, 11 isolation, 12 supervisor-restart Outbox, 13 ACK loss,
++14 worker restart no duplicate/orphan. Plus live-heartbeat quarantine guard."""
++import json, os, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unittest
++from pathlib import Path
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "staging/common")); sys.path.insert(0, str(ROOT / "staging/worker"))
++sys.path.insert(0, str(ROOT / "staging/supervisor")); sys.path.insert(0, str(Path(__file__).resolve().parent))
++from common import VERSIONS, WORKER_UID, WORKER_GID, init_test_dbs, apply_staging_permissions, proc_identity
++from worker import WorkerClient
++from supervisor_fixture import start_supervisor, stop_supervisor, registry, wait_registry
++import launcher
++from test_phase7_2_final import make_root, payload, counts, base_case
++
++def val(info, hb, proc, now):
++    return launcher.validate_heartbeat("V36", info, hb, proc, now, supervisor_pid=111)
++
++class Identity14(unittest.TestCase):
++    def test_01_wrong_uid_rejected(self):
++        now, info, hb, proc = base_case(); hb["uid"] = 99999
++        r1 = val(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["euid"] = 99999
++        r2 = val(info, hb, proc, now)
++        print(f"ITEM01 wrong_uid hb={r1} proc={r2}")
++        self.assertTrue(any("uid" in r for r in r1)); self.assertTrue(any("uid" in r for r in r2))
++    def test_02_wrong_gid_rejected(self):
++        now, info, hb, proc = base_case(); hb["gid"] = 99999
++        r1 = val(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["egid"] = 99999
++        r2 = val(info, hb, proc, now)
++        print(f"ITEM02 wrong_gid hb={r1} proc={r2}")
++        self.assertTrue(any("gid" in r for r in r1)); self.assertTrue(any("gid" in r for r in r2))
++    def test_03_wrong_ppid_rejected(self):
++        now, info, hb, proc = base_case(); hb["ppid"] = 222
++        r1 = val(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["ppid"] = 222
++        r2 = val(info, hb, proc, now)
++        print(f"ITEM03 wrong_ppid hb={r1} proc={r2}")
++        self.assertTrue(any("ppid" in r for r in r1)); self.assertTrue(any("ppid" in r for r in r2))
++    def test_04_wrong_pid_rejected(self):
++        now, info, hb, proc = base_case(); hb["pid"] = 424243
++        r1 = val(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["pid"] = 424243
++        r2 = val(info, hb, proc, now)
++        print(f"ITEM04 wrong_pid hb={r1} proc={r2}")
++        self.assertTrue(any("pid" in r for r in r1)); self.assertTrue(any("pid" in r for r in r2))
++    def test_05_start_time_mismatch_rejected(self):
++        now, info, hb, proc = base_case(); hb["proc_start_ticks"] = 111111
++        r1 = val(info, hb, proc, now)
++        now, info, hb, proc = base_case(); proc["proc_start_ticks"] = 222222
++        r2 = val(info, hb, proc, now)
++        print(f"ITEM05 start_time hb={r1} proc={r2}")
++        self.assertTrue(any("start_ticks" in r for r in r1)); self.assertTrue(any("start_ticks" in r for r in r2))
++    def test_06_old_generation_rejected(self):
++        now, info, hb, proc = base_case(); hb["generation_id"] = "gen-OLD"
++        r = val(info, hb, proc, now)
++        print(f"ITEM06 old_generation={r}")
++        self.assertTrue(any("generation" in x for x in r))
++    def test_07_old_heartbeat_rejected(self):
++        now, info, hb, proc = base_case(); hb["ts"] = now - 60; hb["boot_id"] = "old-boot"
++        r = val(info, hb, proc, now)
++        print(f"ITEM07 old_heartbeat={r}")
++        self.assertTrue(any("stale" in x for x in r)); self.assertTrue(any("boot_id" in x for x in r))
++        # missing/unreadable identity must also reject, never healthy
++        self.assertTrue(val(info, None, proc, now)); self.assertTrue(val(info, hb, None, now))
++        print("ITEM07 missing_hb_or_proc=rejected")
++    def test_08_pid_reuse_simulated_rejected(self):
++        # Same PID, but process start ticks differ from spawn record = reused PID.
++        now, info, hb, proc = base_case()
++        hb["proc_start_ticks"] = proc["proc_start_ticks"] = info["proc_start_ticks"] + 5000
++        r = val(info, hb, proc, now)
++        print(f"ITEM08 pid_reuse={r}")
++        self.assertTrue(any("pid_reuse" in x for x in r))
++    def test_09_grace_no_heartbeat_not_healthy(self):
++        now, info, hb, proc = base_case()  # started_at == now
++        r = val(info, None, proc, now)
++        print(f"ITEM09 grace_no_heartbeat={r}")
++        self.assertTrue(any("missing" in x for x in r))
++
++class Integration14(unittest.TestCase):
++    def test_10_correct_fresh_heartbeat_recovers(self):
++        root = make_root(); sup = start_supervisor(root)
++        try:
++            st = wait_registry(root, lambda s: all(s[k]["health"] == "HEALTHY" for k in s))
++            cl = WorkerClient(root, "V36", timeout=5); cl.connect()
++            now = time.time(); r = cl.send_tick(payload(now), now, now, key="F2-10")
++            print(f"ITEM10 all_healthy=1 tick_ok={r['ok']} gen_match={st['V36']['heartbeat_generation_id']==st['V36']['generation_id']}")
++            self.assertTrue(r["ok"])
++        finally: stop_supervisor(sup)
++    def test_11_single_worker_abnormal_others_continue(self):
++        root = make_root(); sup = start_supervisor(root)
++        clients = {v: WorkerClient(root, v, timeout=2) for v in VERSIONS}
++        try:
++            for cl in clients.values(): cl.connect()
++            pid = registry(root)["V362"]["pid"]; os.kill(pid, signal.SIGSTOP)
++            hb_path = root / "outbox/V362/heartbeat.json"
++            hb = json.loads(hb_path.read_text()); hb["uid"] = 99999; hb["ts"] = time.time()
++            hb_path.write_text(json.dumps(hb))
++            st = wait_registry(root, lambda s: s["V362"]["health"] == "UNHEALTHY", timeout=10)
++            others = [st[v]["health"] for v in ("V36", "V361", "V37A")]
++            now = time.time(); r = clients["V37A"].send_tick(payload(now), now, now, key="F2-11")
++            print(f"ITEM11 V362={st['V362']['health']} reasons={st['V362']['health_reasons']} others={others} other_tick_ok={r['ok']}")
++            self.assertTrue(any("uid" in x for x in st["V362"]["health_reasons"]))
++            self.assertEqual(others, ["HEALTHY"] * 3); self.assertTrue(r["ok"])
++            # paused version must refuse new TICK
++            now = time.time()
++            with self.assertRaises(Exception):
++                clients["V362"].send_tick(payload(now), now, now, key="F2-11-paused")
++            print("ITEM11 paused_version_tick=refused")
++        finally:
++            try: os.kill(registry(root)["V362"]["pid"], signal.SIGCONT)
++            except Exception: pass
++            stop_supervisor(sup)
++    def test_12_13_supervisor_restart_outbox_and_ack_loss(self):
++        root = make_root(); sup = start_supervisor(root, {"PHASE7_DROP_ACK": "1"})
++        cl = WorkerClient(root, "V36", timeout=1); cl.connect(); now = time.time()
++        try: cl.send_tick(payload(now, {"type": "BUY", "reason": "NEW_GOLDEN_CROSS"}), now, now, key="F2-ACK")
++        except Exception: pass
++        before = counts(root, "V36")
++        sup.kill(); sup.wait(timeout=5); sup.stdout.close(); time.sleep(1)
++        sup2 = start_supervisor(root)
++        try:
++            cl2 = WorkerClient(root, "V36", timeout=5)
++            rec = cl2.recover_pending(); c = counts(root, "V36")
++            print(f"ITEM12_13 recovered={rec['recovered']} duplicate={rec['response'].get('duplicate')} "
++                  f"orders={c['sim_orders']} fills={c['sim_fills']} positions={c['positions']} "
++                  f"cash_before={before['account']} cash_after={c['account']}")
++            self.assertTrue(rec["recovered"] and rec["response"]["duplicate"])
++            self.assertEqual((c["sim_orders"], c["sim_fills"], c["positions"]), (1, 1, 1))
++            self.assertEqual(c["account"], before["account"])
++        finally: stop_supervisor(sup2)
++    def test_14_worker_restart_no_duplicate_no_orphan(self):
++        root = make_root(); sup = start_supervisor(root)
++        try:
++            st0 = registry(root); old_pid = st0["V361"]["pid"]
++            os.kill(old_pid, signal.SIGKILL)
++            st = wait_registry(root, lambda s: s["V361"]["pid"] != old_pid and s["V361"]["health"] == "HEALTHY", timeout=20)
++            # exactly one process per version + writer, all children of supervisor
++            ps = subprocess.run(["ps", "-eo", "pid,ppid,cmd"], capture_output=True, text=True).stdout
++            mine = [l for l in ps.splitlines() if str(root) in l and "ps -eo" not in l]
++            workers = [l for l in mine if "worker_process" in l]; writers = [l for l in mine if "writer.py" in l]
++            print(f"ITEM14 old_pid={old_pid} new_pid={st['V361']['pid']} restarts={st['V361']['restarts']} "
++                  f"worker_procs={len(workers)} writer_procs={len(writers)}")
++            for l in mine: print("ITEM14 proc", l.strip())
++            self.assertEqual(len(workers), 4); self.assertEqual(len(writers), 1)
++            self.assertFalse(Path(f"/proc/{old_pid}").exists())
++        finally: stop_supervisor(sup)
++    def test_15_live_heartbeat_not_quarantined_spawn_blocked(self):
++        """Old heartbeat belonging to a still-running process must not be
++        quarantined/deleted and spawn must BLOCK (no duplicate worker)."""
++        root = make_root()
++        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
++        try:
++            me = proc_identity(sleeper.pid)
++            p = root / "outbox/V36/heartbeat.json"
++            hb = {"pid": sleeper.pid, "ppid": os.getpid(), "uid": WORKER_UID["V36"],
++                  "gid": WORKER_GID["V36"], "generation_id": "gen-LIVE",
++                  "proc_start_ticks": me["proc_start_ticks"], "boot_id": launcher.BOOT_ID,
++                  "version": "V36", "ts": time.time()}
++            p.write_text(json.dumps(hb)); os.chown(p, WORKER_UID["V36"], WORKER_GID["V36"])
++            sup = launcher.Supervisor(root)
++            with self.assertRaises(RuntimeError):
++                sup.spawn("V36")
++            print(f"ITEM15 live_heartbeat_preserved={p.exists()} quarantined={list(root.rglob('heartbeat.stale.*'))}")
++            self.assertTrue(p.exists())
++            self.assertEqual(json.loads(p.read_text())["generation_id"], "gen-LIVE")
++        finally:
++            sleeper.kill(); sleeper.wait(timeout=5)
++
++if __name__ == "__main__": unittest.main(verbosity=2)
