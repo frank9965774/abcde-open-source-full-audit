@@ -20,7 +20,7 @@ class Mode(Enum):
 
 _TRANSITIONS = {
     OrderStatus.NEW: {OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED, OrderStatus.CANCELLED, OrderStatus.REJECTED},
-    OrderStatus.PARTIALLY_FILLED: {OrderStatus.FILLED, OrderStatus.CANCELLED},
+    OrderStatus.PARTIALLY_FILLED: {OrderStatus.FILLED, OrderStatus.CANCELLED},  # 不允许自转换，直接调用拒绝
     OrderStatus.FILLED: set(), OrderStatus.CANCELLED: set(), OrderStatus.REJECTED: set(),
 }
 
@@ -43,7 +43,10 @@ class Bar:
             raise ValueError("Open/Close须在Low-High之间")
     @property
     def stale(self):
-        return self.received_ts_utc_ms and (self.received_ts_utc_ms - self.ts_utc_ms) > 5000
+        # 失效关闭：接收时间缺失/0/非法一律STALE，不用系统时间替代
+        if not self.received_ts_utc_ms or not isinstance(self.received_ts_utc_ms,(int,float)) or self.received_ts_utc_ms<=0:
+            return True
+        return (self.received_ts_utc_ms - self.ts_utc_ms) > 5000
     def confirmable(self):
         return self.completed and not self.stale
 
@@ -68,6 +71,9 @@ class Fill:
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     ts_utc_ms: int = 0
 
+class OrderNotFoundError(Exception): pass
+class OverfillError(Exception): pass
+
 class MarketDataProvider(Protocol):
     def get_history(self, symbol, start, end): ...
     def subscribe(self, symbol, callback): ...
@@ -91,12 +97,16 @@ class SimExecution:
             self._by_client[order.client_order_id] = order
             return order
     def cancel(self, order_id):
+        if order_id not in self._orders:
+            raise OrderNotFoundError(f"订单不存在: {order_id}")
         self._orders[order_id].transition(OrderStatus.CANCELLED)
     def add_fill(self, fill):
         with self._lock:
             if fill.id in self._fills:
                 return self._fills[fill.id]
             order = self._orders[fill.order_id]
+            if order.filled_qty + fill.qty > order.qty:
+                raise OverfillError(f"超量成交: 累计{order.filled_qty}+{fill.qty}>订单{order.qty}")
             order.filled_qty += fill.qty
             total_fee = FEE_BUY if order.side == Side.BUY else FEE_SELL
             # 按数量分摊，最后一笔承担舍入差额

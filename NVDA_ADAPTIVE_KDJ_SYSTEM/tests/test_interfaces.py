@@ -5,7 +5,7 @@ def bar(**kw):
     d = dict(symbol="NVDA", ts_utc_ms=1000000, tz_original="ET", open=100, high=101, low=99, close=100.5, volume=1000, completed=True, source="test")
     d.update(kw); return Bar(**d)
 
-def test_bar_ok(): assert bar().confirmable()
+def test_bar_ok(): assert bar(received_ts_utc_ms=1001000).confirmable()
 def test_bar_nan():
     with pytest.raises(ValueError): bar(close=float("nan"))
 def test_bar_inf():
@@ -60,3 +60,25 @@ def test_longbridge_not_callable():
         LongbridgeAdapter().submit(None)
 def test_safety_gate():
     assert SafetyGate().check(Order("NVDA", Side.BUY, 10, 100, "c6"))[0]
+
+def test_overfill_rejected():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "ov1"))
+    ex.add_fill(Fill(o.id, 100, 8))
+    with pytest.raises(OverfillError): ex.add_fill(Fill(o.id, 100, 3))
+    assert o.filled_qty == 8 and o.status == OrderStatus.PARTIALLY_FILLED
+def test_overfill_boundary_exact():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "ov2"))
+    ex.add_fill(Fill(o.id, 100, 10)); assert o.status == OrderStatus.FILLED
+def test_stale_missing_received():
+    assert bar().stale and not bar().confirmable()
+def test_stale_zero_received():
+    assert bar(received_ts_utc_ms=0).stale
+def test_stale_exact_5s():
+    assert not bar(received_ts_utc_ms=1000000+5000).stale
+def test_stale_over_5s():
+    assert bar(received_ts_utc_ms=1000000+5001).stale
+def test_partial_self_transition_rejected():
+    o = Order("NVDA", Side.BUY, 10, 100, "st1"); o.transition(OrderStatus.PARTIALLY_FILLED)
+    with pytest.raises(ValueError): o.transition(OrderStatus.PARTIALLY_FILLED)
+def test_cancel_nonexistent():
+    with pytest.raises(OrderNotFoundError): SimExecution().cancel("nope")
