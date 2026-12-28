@@ -1,0 +1,4 @@
+{"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
