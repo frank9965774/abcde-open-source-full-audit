@@ -1,0 +1,46 @@
+POST-FIX FINAL2 2026-12-28T06:53:44+00:00
+test_01_wrong_uid_rejected (tests.test_phase7_2_final2.Identity14.test_01_wrong_uid_rejected) ... ITEM01 wrong_uid hb=['hb_uid_mismatch 99999!=61011', 'hb_vs_proc_uid_mismatch'] proc=['proc_uid_mismatch 61011/99999!=61011', 'hb_vs_proc_uid_mismatch']
+ok
+test_02_wrong_gid_rejected (tests.test_phase7_2_final2.Identity14.test_02_wrong_gid_rejected) ... ITEM02 wrong_gid hb=['hb_gid_mismatch 99999!=61011', 'hb_vs_proc_gid_mismatch'] proc=['proc_gid_mismatch 61011/99999!=61011', 'hb_vs_proc_gid_mismatch']
+ok
+test_03_wrong_ppid_rejected (tests.test_phase7_2_final2.Identity14.test_03_wrong_ppid_rejected) ... ITEM03 wrong_ppid hb=['hb_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch'] proc=['proc_ppid_mismatch 222!=111', 'hb_vs_proc_ppid_mismatch']
+ok
+test_04_wrong_pid_rejected (tests.test_phase7_2_final2.Identity14.test_04_wrong_pid_rejected) ... ITEM04 wrong_pid hb=['hb_pid_mismatch 424243!=424242', 'hb_vs_proc_pid_mismatch'] proc=['proc_pid_mismatch', 'hb_vs_proc_pid_mismatch']
+ok
+test_05_start_time_mismatch_rejected (tests.test_phase7_2_final2.Identity14.test_05_start_time_mismatch_rejected) ... ITEM05 start_time hb=['hb_start_ticks_mismatch_pid_reuse 111111!=987654', 'hb_vs_proc_start_ticks_mismatch'] proc=['proc_start_ticks_mismatch_pid_reuse 222222!=987654', 'hb_vs_proc_start_ticks_mismatch']
+ok
+test_06_old_generation_rejected (tests.test_phase7_2_final2.Identity14.test_06_old_generation_rejected) ... ITEM06 old_generation=['hb_generation_mismatch_stale_heartbeat']
+ok
+test_07_old_heartbeat_rejected (tests.test_phase7_2_final2.Identity14.test_07_old_heartbeat_rejected) ... ITEM07 old_heartbeat=['heartbeat_stale_age=60.0', 'hb_boot_id_mismatch']
+ITEM07 missing_hb_or_proc=rejected
+ok
+test_08_pid_reuse_simulated_rejected (tests.test_phase7_2_final2.Identity14.test_08_pid_reuse_simulated_rejected) ... ITEM08 pid_reuse=['hb_start_ticks_mismatch_pid_reuse 992654!=987654', 'proc_start_ticks_mismatch_pid_reuse 992654!=987654']
+ok
+test_09_grace_no_heartbeat_not_healthy (tests.test_phase7_2_final2.Identity14.test_09_grace_no_heartbeat_not_healthy) ... ITEM09 grace_no_heartbeat=['heartbeat_missing']
+ok
+test_10_correct_fresh_heartbeat_recovers (tests.test_phase7_2_final2.Integration14.test_10_correct_fresh_heartbeat_recovers) ... ITEM10 all_healthy=1 tick_ok=True gen_match=True
+ok
+test_11_single_worker_abnormal_others_continue (tests.test_phase7_2_final2.Integration14.test_11_single_worker_abnormal_others_continue) ... ITEM11 V362=UNHEALTHY reasons=['hb_uid_mismatch 99999!=61013', 'hb_vs_proc_uid_mismatch'] others=['HEALTHY', 'HEALTHY', 'HEALTHY'] other_tick_ok=True
+ITEM11 paused_version_tick=refused
+ok
+test_12_13_supervisor_restart_outbox_and_ack_loss (tests.test_phase7_2_final2.Integration14.test_12_13_supervisor_restart_outbox_and_ack_loss) ... ITEM12_13 recovered=True duplicate=True orders=1 fills=1 positions=1 cash_before=(20000.0, 87.95000000000073, 0.0) cash_after=(20000.0, 87.95000000000073, 0.0)
+ok
+test_14_worker_restart_no_duplicate_no_orphan (tests.test_phase7_2_final2.Integration14.test_14_worker_restart_no_duplicate_no_orphan) ... ITEM14 old_pid=2329 new_pid=2338 restarts=1 worker_procs=4 writer_procs=1
+ITEM14 proc 2318    2178 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/supervisor/launcher.py /tmp/phase72final-h2abg_zu
+ITEM14 proc 2319    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/writer/writer.py /tmp/phase72final-h2abg_zu /tmp/phase72final-h2abg_zu/runtime
+ITEM14 proc 2326    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V36 daemon
+ITEM14 proc 2332    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V362 daemon
+ITEM14 proc 2335    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V37A daemon
+ITEM14 proc 2338    2318 /usr/bin/python3 /home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL2_STAGING/staging/worker/worker_process.py /tmp/phase72final-h2abg_zu V361 daemon
+ok
+test_15_live_heartbeat_not_quarantined_spawn_blocked (tests.test_phase7_2_final2.Integration14.test_15_live_heartbeat_not_quarantined_spawn_blocked)
+Old heartbeat belonging to a still-running process must not be ... LIVE_HEARTBEAT_BLOCKED V36 pid=2342 generation=gen-LIVE heartbeat_preserved=1
+STALE_HEARTBEAT_QUARANTINE_FAILED V36 RuntimeError('BLOCKED V36: existing heartbeat belongs to still-running pid=2342; refusing duplicate spawn, heartbeat preserved') BLOCKED
+ITEM15 live_heartbeat_preserved=True quarantined=[]
+ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 27.899s
+
+OK
+EXIT=0
