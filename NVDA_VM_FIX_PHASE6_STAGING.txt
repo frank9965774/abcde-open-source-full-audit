@@ -1,0 +1,64 @@
+# Phase6 Architecture
+判定 PARTIAL PASS（隔离 STAGING）。
+```
+collector(read-only, formal unchanged) -> latest.json
+  -> 4 StrategyWorker(compute only, no DB) --UDS IPC--> Single Writer --serial txn--> 4 independent DBs
+supervisor(formal, unchanged) ; watchdog 15m unchanged
+```
+Writer 唯一 DB 写者；四库独立；worker-version 绑定；fail-closed。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Writer
+判定 PASS（隔离）。staging/writer/writer.py：flock 唯一实例、启动验证四 DB/schema/account/integrity、安全门/手续费断言、未知 version 拒绝、单库事务回滚、损坏拒绝、不自动建账户、不补造。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# IPC
+判定 PASS（隔离）。UDS only、无 TCP、目录 0700、socket 0600、SO_PEERCRED uid、长度上限 65536、队列 semaphore 128、字段 protocol_version/request_id/worker_id/version_id/message_type/event_sequence/event_timestamp/market_timestamp/payload/idempotency_key。未知类型/非法/过期交易/重复序列拒绝；断线重连查 ledger；无 DB fallback。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Idempotency
+判定 PASS（隔离）。CLAIMED 独立持久化；business+COMMITTED 同一 DB 事务；ACK 丢失返回原结果；CLAIMED 恢复为 RECOVERABLE 后同 key 安全重试；同 key 跨版本拒绝；payload hash 排除 request_id；审计 writer_audit。E/F/G 各 100/100。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Four Worker Isolation
+判定 PASS（隔离）。V36/V361/V362/V37A 独立 config/DB/资金/状态；worker 无 DB 连接；跨版本 100/100 拒绝；四 worker 同时 100 轮 400/400；一 worker 关闭其他继续。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Backup Restore
+判定 PASS（隔离）。SQLite Backup API；四库分别 100 次、共 400/400；SHA/integrity/account 核对；不跨版本恢复；禁普通复制运行中 DB 作为备份方法（恢复演练复制的是已完成备份文件）。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Failure Injection
+判定 PARTIAL PASS。A-J、O 见 test_raw.log：唯一 writer、ACK 丢失、SIGKILL 中途、worker 重发、损坏一库、锁定、磁盘满模拟、陈旧行情、socket 残留、正常退出。真实 VM/Cell 崩溃、真实磁盘满、盘中故障 NOT VERIFIED。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Performance
+判定 PARTIAL PASS（短时隔离）。1000 events，0.884s，67859/min；IPC avg 3.52ms p95 4.61 p99 5.50；DB write avg 0.51ms p99 0.82；RSS 24116->25908KB。长运行内存/日志增长 NOT VERIFIED。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Strategy Regression
+判定 PASS（合成行情隔离）。四版本 formal Engine vs StrategyWorker+Writer 信号序列一致，含 BUY/SELL；参数 KDJ9,3,3、TP0.15%、SL0.25%、90m、15:58、cooldown 0/3/5/0、J early V37A、资金 20000/20000/20000/18000、手续费 2.10/2.10/4.20。正式源码 SHA 见 manifest。真实盘中信号 NOT VERIFIED。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+# Test Report Phase6
+命令：timeout 600 python3 -m unittest -v tests.test_phase6；python3 tests/perf_phase6.py。结果 Ran 16 tests OK EXIT=0。A100 B100轮/400 C100 D100 E100 F100 G100 H100 I100 J400 K PASS L PASS M PASS N PASS O PASS。完整原始日志 test_raw.log。判定 PARTIAL PASS（隔离实现通过；跨 Cell/真实盘中/长运行/迁移 NOT VERIFIED）。证据：test_raw.log、reports/PERFORMANCE_RAW.json、reports/FORMAL_AFTER.json、源码 staging/。正式环境未修改、未部署、未迁移；SAFETY_GATE=BLOCKED；watchdog 15m 未改。跨 Cell、真实盘中、长运行、正式迁移 NOT VERIFIED。
+NVDA Phase6 STAGING manifest
+判定 PARTIAL PASS; NOT DEPLOYED; SAFETY_GATE=BLOCKED
+Formal PIDs 1962/2000/2001/2002/2003/2004 unchanged at baseline/after checks
+
+1131b28cab19ed319436d8695e83db9ea0fb642a69050c154d12bd8fd1d13b21  625  ARCHITECTURE_PHASE6.md
+7ce27fb746360771f3f50260749cd191dfdc253f9a5bf3cd7d74727bbb8d3ade  512  DATABASE_BACKUP_RESTORE.md
+dc13c9595e262e51a908086ae8f6fff19492ca90b834b8dc472c8230e852736d  48858  DIFF_PHASE6.patch
+78346ba69b1475cdffd3df78dd56ec337000f2b3f9fb64fb31149876f476d7d4  549  FAILURE_INJECTION_REPORT.md
+3690b942a0488334b7e7aae2553c24c2a8f58e7472688a4536e27ee9fe258c3e  480  FOUR_WORKER_ISOLATION.md
+f099cc1278213ad4e536b7ecca9115d635be4283159631fda58ecef093927b6e  549  IDEMPOTENCY_RECOVERY.md
+facc891d87875799c05e17802799347e53e7439bdc28331bd74c54c83a46bb3b  643  IPC_PROTOCOL.md
+2a530854e7292ef36789a69984418380cb30ab1e92a2133fb2ff77b1f672e3cb  480  PERFORMANCE_REPORT.md
+9f425ea68fd2d24930083c983e527a3c26209a2e83ac65660a42b308779a6cdf  617  STRATEGY_REGRESSION_REPORT.md
+bceb9b66c9390c9e7c8a72873eba721501b8e1208620053ad85725f85bf337fe  636  TEST_REPORT_PHASE6.md
+ed91a3745d92572042efb3fa7f90cd2d944118f5baf6c67deeaa68eb575fb3dc  510  WRITER_IMPLEMENTATION.md
+b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec  551  config/V36.json
+4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85  553  config/V361.json
+77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19  553  config/V362.json
+a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26  552  config/V37A.json
+3ddef1595c5b0fbeb9e8e65848846e6a55f72155c4096d8c940b19abe6da3220  8630  reports/BASELINE_FORMAL_READONLY.json
+3ddef1595c5b0fbeb9e8e65848846e6a55f72155c4096d8c940b19abe6da3220  8630  reports/FORMAL_AFTER.json
+bd731d1ec2829ee7542dd6b768566803f83364ecb65bb04a193d0ca1312db48f  4910  reports/FORMAL_STABLE_SHA_AFTER.json
+934b7b4a8b119c7ec210fa921d9729d2eb4c272bd2481856d45d57a06b7d54ce  588  reports/PERFORMANCE_RAW.json
+ef65177745cbb734326d6ec3b172c10a3cfdbe9141a1429a8419a3d68de93410  589  reports/perf_raw.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0  staging/common/__init__.py
+e4b4ab5251cc56d5d4d12485f21eb5854f45efce9ddc1f954a129c5977ddaca6  4116  staging/common/common.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0  staging/worker/__init__.py
+43179522ee6d9d95f0a7fe7f230ed7a64cf640abffd0d78e33a0f2b5f0164871  8693  staging/worker/worker.py
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0  staging/writer/__init__.py
+fbfadf59eada091fe8488ada64734ce8b1a065bd51465478c832131c50c98e3f  22890  staging/writer/writer.py
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  77824  test_dbs/V36/db.sqlite
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  77824  test_dbs/V361/db.sqlite
+d629b1f652db3fed3501b727df4bb80736c6c26d60da4bc31412e8e931c174af  77824  test_dbs/V362/db.sqlite
+f00f20f7daab65ab8c792d57b607061202b24b3aa253bc8dfc8398bcd0610b9a  77824  test_dbs/V37A/db.sqlite
+e9469e5f045ae111df8ab5085c83df9660e67aab9a8d7dc61d6a7395e328486d  4200  test_raw.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0  tests/__init__.py
+ee8b58929e1bb1710586c920c4c8f6caaa234a25850cc21be12a65943fa079e5  2093  tests/perf_phase6.py
+0bb417164b26b64317c68426666502f5524d2dfc257015de5f859d637d3d6d1e  15869  tests/test_phase6.py
