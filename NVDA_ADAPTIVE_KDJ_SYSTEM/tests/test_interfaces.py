@@ -103,3 +103,36 @@ def test_overfill_records_unchanged_then_legal():
     with pytest.raises(OverfillError): ex.add_fill(Fill(o.id, 100, 3))
     assert len(ex.fills(o.id)) == 1 and sum(f.fee for f in ex.fills(o.id)) == fee_before
     ex.add_fill(Fill(o.id, 100, 2)); assert o.status == OrderStatus.FILLED
+
+def test_stale_neg_inf_and_string():
+    assert bar(received_ts_utc_ms=float("-inf")).stale
+    assert bar(received_ts_utc_ms="1000000").stale
+
+@pytest.mark.parametrize("bad", [-1, float("inf"), float("-inf"), "10", None, float("nan"), 0])
+def test_order_qty_rejected(bad):
+    with pytest.raises((ValueError, TypeError)):
+        Order("NVDA", Side.BUY, bad, 100, "bad-qty")
+
+@pytest.mark.parametrize("bad", [-1, float("inf"), float("-inf"), "10", None, float("nan"), 0])
+def test_fill_qty_rejected_integrity(bad):
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, f"bad-fill-{bad}"))
+    ex.add_fill(Fill(o.id, 100, 4))
+    before = [(f.id, f.qty, f.fee) for f in ex.fills(o.id)]
+    with pytest.raises((ValueError, TypeError)):
+        ex.add_fill(Fill(o.id, 100, bad))
+    assert o.status == OrderStatus.PARTIALLY_FILLED
+    assert o.filled_qty == 4
+    assert [(f.id, f.qty, f.fee) for f in ex.fills(o.id)] == before
+    assert round(sum(f.fee for f in ex.fills(o.id)), 2) == round(2.10 * 4 / 10, 2)
+
+def test_overfill_full_integrity():
+    ex = SimExecution(); o = ex.submit(Order("NVDA", Side.BUY, 10, 100, "ov-full"))
+    ex.add_fill(Fill(o.id, 100, 6))
+    before = [(f.id, f.qty, f.fee) for f in ex.fills(o.id)]
+    with pytest.raises(OverfillError):
+        ex.add_fill(Fill(o.id, 100, 5))
+    assert o.status == OrderStatus.PARTIALLY_FILLED and o.filled_qty == 6
+    assert [(f.id, f.qty, f.fee) for f in ex.fills(o.id)] == before
+    ex.add_fill(Fill(o.id, 100, 4))
+    assert o.status == OrderStatus.FILLED
+    assert round(sum(f.fee for f in ex.fills(o.id)), 2) == 2.10
