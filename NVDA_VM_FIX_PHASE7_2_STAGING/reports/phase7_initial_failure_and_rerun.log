@@ -1,0 +1,131 @@
+$ timeout 900 python3 -u -m unittest -v tests.test_phase7 tests.test_phase6_regression
+test_A_identity_isolation (tests.test_phase7.Phase7IdentityRetry.test_A_identity_isolation) ... A identity workers=4/4 writer_uid=61001 worker_uids={'V36': 61011, 'V361': 61012, 'V362': 61013, 'V37A': 61014} db=0600 writer-owned sockets=0660 per-version-group details={"V36": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "ALLOWED", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V36 claimed=V361 peer_uid=61011 peer_gid=61011"}}, "V361": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "ALLOWED", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V361 claimed=V36 peer_uid=61012 peer_gid=61012"}}, "V362": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "ALLOWED", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V362 claimed=V36 peer_uid=61013 peer_gid=61013"}}, "V37A": {"V36:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V36/db.sqlite'", "V36:sqlite_write": "DENIED:OperationalError:unable to open database file", "V36:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V361:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V361/db.sqlite'", "V361:sqlite_write": "DENIED:OperationalError:unable to open database file", "V361:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V362:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V362/db.sqlite'", "V362:sqlite_write": "DENIED:OperationalError:unable to open database file", "V362:socket_connect": "DENIED:PermissionError:[Errno 13] Permission denied", "V37A:append": "DENIED:PermissionError:[Errno 13] Permission denied: '/tmp/phase7-lb8uide5/test_dbs/V37A/db.sqlite'", "V37A:sqlite_write": "DENIED:OperationalError:unable to open database file", "V37A:socket_connect": "ALLOWED", "impersonate_other_version": {"ok": false, "status": "REJECTED", "code": "ENDPOINT_VERSION_BINDING", "detail": "endpoint=V37A claimed=V36 peer_uid=61014 peer_gid=61014"}}}
+ok
+test_B_impersonation_100 (tests.test_phase7.Phase7IdentityRetry.test_B_impersonation_100) ... B impersonation_rejected=100/100 peer_uid=61011
+ok
+test_C_worker_restart_pending_before_writer_20 (tests.test_phase7.Phase7IdentityRetry.test_C_worker_restart_pending_before_writer_20) ... C worker_restart_persisted_pending_recovery=20/20
+ok
+test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_D_ack_loss_worker_sigkill_writer_restart_exact_tick_100) ... D ack_loss_worker_SIGKILL_writer_restart_exact_original_TICK one_order_one_fill_one_cash_change=100/100
+ok
+test_E_writer_restart_exact_tick_100 (tests.test_phase7.Phase7IdentityRetry.test_E_writer_restart_exact_tick_100) ... E writer_restart_exact_original_TICK=100/100
+ok
+test_F_simultaneous_crash_25 (tests.test_phase7.Phase7IdentityRetry.test_F_simultaneous_crash_25) ... F worker_writer_simultaneous_crash_exact_recovery=25/25
+ok
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... writer_crash_workers_paused_no_db_fallback=4/4 recovered_exact=4/4
+ok
+test_G_full_regression_random_walk_240_each (tests.test_phase7.Phase7Regression.test_G_full_regression_random_walk_240_each) ... G V36 synthetic_walk240 ticks=240 orders=12 fills=12 trades=6 account=(20000.0, 20073.552690912937, 73.55269091292307) full_table_diff=0
+G V361 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20167.299774331583, 167.29977433157322) full_table_diff=0
+G V362 synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(20000.0, 20182.934222029497, 182.93422202948193) full_table_diff=0
+G V37A synthetic_walk240 ticks=240 orders=10 fills=10 trades=5 account=(18000.0, 18152.470027743482, 152.4700277434644) full_table_diff=0
+ok
+test_G_targeted_exits_cooldown_stale_gap (tests.test_phase7.Phase7Regression.test_G_targeted_exits_cooldown_stale_gap) ... G targeted V36 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V36 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V36 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V36 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V361 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V361 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V361 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V362 stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V362 max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V362 stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A take_profit signal=SELL reason=TAKE_PROFIT_+0.15% orders=1 trades=1 full_table_diff=0
+G targeted V37A stop_loss signal=SELL reason=STOP_LOSS_-0.25% orders=1 trades=1 full_table_diff=0
+G targeted V37A max_hold signal=SELL reason=MAX_HOLD_90M orders=1 trades=1 full_table_diff=0
+G targeted V37A stale_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_exit signal= reason= orders=0 trades=0 full_table_diff=0
+G targeted V36 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V361 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V362 preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A preclose_1558 signal=SELL reason=PRECLOSE_15:58_ET orders=1 trades=1 full_table_diff=0
+G targeted V37A j_early_exit signal=SELL reason=J_EARLY_EXIT orders=1 trades=1 full_table_diff=0
+G targeted V361 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V362 cooldown_void signal=GOLDEN_IN_COOLDOWN_VOID reason=cooldown signal void, no catch-up orders=0 trades=0 full_table_diff=0
+G targeted V36 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V36 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V361 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V361 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V362 stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V362 gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted V37A stale_no_buy signal=GOLDEN_NO_FILL reason=stale_or_discontinuous_market orders=0 trades=0 full_table_diff=0
+G targeted V37A gap_no_buy signal=GOLDEN_NO_FILL reason=DATA_GAP:missing_minutes diff=120s at 1798449810->1798449930 orders=0 trades=0 full_table_diff=0
+G targeted_cases=35 all_full_table_diff=0
+ok
+test_H_backup_restore_full_state (tests.test_phase7.Phase7Regression.test_H_backup_restore_full_state) ... H V36 backup_sha=b67974a1ca519129b6e9a44bca27486a2f7cbb4a38cfb3e7de9f5f4681e2b114 integrity=ok full_state_equal=1
+H V361 backup_sha=794601d9fa96c286f95bff2f114d6c23e06e45edb5a691c05554b0a247dd8583 integrity=ok full_state_equal=1
+H V362 backup_sha=db4f315e347462545c4544ed5a93e0feb2e8be707fab53aecf3d80f5dd0deb5e integrity=ok full_state_equal=1
+H V37A backup_sha=1834a98e28ce5da70c1d315578ea3b3247076b582be66c5195fbda28d6bcb214 integrity=ok full_state_equal=1
+H backup_restore_full_state=4/4 cross_version_restore_api=NONE
+ok
+test_I_long_run_synthetic_390min_x4 (tests.test_phase7.Phase7Regression.test_I_long_run_synthetic_390min_x4) ... I SYNTHETIC_ACCELERATED 390min_x4 events=1560 elapsed_sec=116.39 events_per_min_wall=804.2 writer_['VmRSS:\t   23996 kB'] summary={'V36': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20208.89301659409, 208.89301659407124), 'integrity': 'ok'}, 'V361': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20216.108385413077, 216.10838541305185), 'integrity': 'ok'}, 'V362': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (20000.0, 20237.140020308674, 237.1400203086573), 'integrity': 'ok'}, 'V37A': {'positions': 7, 'sim_orders': 14, 'sim_fills': 14, 'trades': 7, 'second_records': 390, 'account': (18000.0, 18162.690672786215, 162.69067278619045), 'integrity': 'ok'}} real_duration=NOT_VERIFIED real_market=NOT_VERIFIED
+ok
+test_A_writer_unique_100 (tests.test_phase6_regression.Phase6.test_A_writer_unique_100) ... A writer_unique rejected=100/100
+ok
+test_B_four_workers_100_rounds (tests.test_phase6_regression.Phase6.test_B_four_workers_100_rounds) ... B four_workers ok=400/400 rounds=100
+ok
+test_C_cross_version_100 (tests.test_phase6_regression.Phase6.test_C_cross_version_100) ... C cross_version rejected=100/100
+ok
+test_D_idempotent_duplicate_100 (tests.test_phase6_regression.Phase6.test_D_idempotent_duplicate_100) ... D duplicate original=100/100 orders=1
+ok
+test_E_ack_loss_100 (tests.test_phase6_regression.Phase6.test_E_ack_loss_100) ... E ack_loss recovered_original_no_duplicate=100/100
+ok
+test_F_sigkill_mid_txn_100 (tests.test_phase6_regression.Phase6.test_F_sigkill_mid_txn_100) ... F sigkill_mid_txn rollback_then_retry_once=100/100
+ok
+test_G_worker_crash_resend_100 (tests.test_phase6_regression.Phase6.test_G_worker_crash_resend_100) ... G worker_crash_resend=100/100
+ok
+test_H_isolation_100 (tests.test_phase6_regression.Phase6.test_H_isolation_100) ... H isolation=100/100
+ok
+test_I_corrupt_one_protects_others_100 (tests.test_phase6_regression.Phase6.test_I_corrupt_one_protects_others_100) ... I corrupt_one_reject_others_intact=100/100
+ok
+test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each) ... J backup_restore=400/400 (100 each)
+ok
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... ERROR
+test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked) ... L locked_first_ok=False code=DB_ERROR_FAIL_CLOSED retry_ok=True
+L disk_full_simulated_max_page_count=True integrity=ok
+ok
+test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed) ... M stale_buy_rejected=True stale_record_ok=True orders=0
+ok
+test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression) ... N V36 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V361 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V362 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V37A formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20
+ok
+test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards) ... guards missing_account_no_autoinit=PASS safety_gate=PASS
+ok
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... O normal_exit=PASS socket_residual_replaced=PASS one_worker_close_others_ok=PASS
+ok
+
+======================================================================
+ERROR: test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/tests/test_phase6_regression.py", line 135, in test_K_socket_permissions_illegal
+    bad2=msg("V99",0,worker="worker-v36"); r=cl.request_raw(bad2); self.assertEqual(r["code"],"UNKNOWN_VERSION")
+                                             ^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py", line 139, in request_raw
+    return self._as_worker("request",msg)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_STAGING/staging/worker/worker.py", line 79, in _as_worker
+    if not out["ok"]:raise ConnectionError(out["error"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionError: ValueError('outbox version mismatch')
+
+----------------------------------------------------------------------
+Ran 27 tests in 463.516s
+
+FAILED (errors=1)
+EXIT=1
+$ timeout 120 python3 -u -m unittest -v tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal  # rerun after fix; initial full-run ERROR retained above
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... K socket_permissions=runtime711/V36sock660 illegal_rejected=PASS
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.295s
+
+OK
+EXIT=0

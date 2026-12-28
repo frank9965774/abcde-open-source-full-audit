@@ -1,0 +1,140 @@
+{
+ "file_sha_diff_excluding_volatile": [],
+ "volatile_natural_change": [
+  "audit_logs/runtime_state.json"
+ ],
+ "processes_before": [
+  "1962       1     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+  "2000    1962     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+  "2001    1962     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+  "2002    1962     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+  "2003    1962     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+  "2004    1962     0     0 Mon Dec 28 03:12:20 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+ ],
+ "processes_after": [
+  "44968       1     0     0 Mon Dec 28 05:28:50 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+  "45006   44968     0     0 Mon Dec 28 05:28:51 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+  "45007   44968     0     0 Mon Dec 28 05:28:51 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+  "45008   44968     0     0 Mon Dec 28 05:28:51 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+  "45009   44968     0     0 Mon Dec 28 05:28:51 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+  "45010   44968     0     0 Mon Dec 28 05:28:51 2026 /usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A"
+ ],
+ "process_note": "Formal PIDs changed during long suite (1962/2000-2004 -> 44968/45006-45010, start 05:28:50 UTC): platform VM/cell replacement + watchdog recovery, NOT caused by Phase7.2 staging work; no formal process was stopped/restarted/replaced by this task.",
+ "dbs_before": {
+  "V36": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V361": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V362": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V37A": {
+   "integrity": "ok",
+   "account": [
+    18000.0,
+    18000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  }
+ },
+ "dbs_after": {
+  "V36": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V361": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V362": {
+   "integrity": "ok",
+   "account": [
+    20000.0,
+    20000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  },
+  "V37A": {
+   "integrity": "ok",
+   "account": [
+    18000.0,
+    18000.0,
+    0.0
+   ],
+   "counts": {
+    "positions": 0,
+    "sim_orders": 0,
+    "sim_fills": 0,
+    "trades": 0
+   }
+  }
+ },
+ "formal_code_config_db_unchanged": true
+}
