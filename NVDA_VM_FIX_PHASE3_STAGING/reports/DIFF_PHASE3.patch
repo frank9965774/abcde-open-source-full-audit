@@ -1,0 +1,1133 @@
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/common_market_data/market_collector.py NVDA_VM_FIX_PHASE3_STAGING/common_market_data/market_collector.py
+--- NVDA_VM_FIX_PHASE2_STAGING/common_market_data/market_collector.py	2026-12-28 02:40:33.670382131 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/common_market_data/market_collector.py	2026-12-28 03:16:46.011557398 +0000
+@@ -12,6 +12,7 @@
+ from latest_io import write_json_atomic
+ from readonly_api import readonly_call as call  # whitelist: quotes/candlesticks only
+ from data_gap import check_bars
++from market_freshness import compute_fresh
+ root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+ bars=[]; last_ts=0; events=[]
+ 
+@@ -83,6 +84,9 @@
+             if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+             continuity,bars,gap_reason=evaluate_quote(bars,price,mts,now,last_ts)
+             data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
++            # Phase3 unified freshness: written for observability; consumers
++            # (engine/preopen) MUST recompute via compute_fresh, never trust it.
++            data["fresh"],data["fresh_reason"]=compute_fresh(data,now)
+             write_json_atomic(out/"latest.json",data)
+             snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+             last_ts=max(last_ts,mts)
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/launch/daily_preopen.py NVDA_VM_FIX_PHASE3_STAGING/launch/daily_preopen.py
+--- NVDA_VM_FIX_PHASE2_STAGING/launch/daily_preopen.py	2026-12-28 02:40:44.351657169 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/launch/daily_preopen.py	2026-12-28 03:17:31.702934488 +0000
+@@ -2,9 +2,11 @@
+ """Daily preopen self-check/warmup. Read-only market, local sim only.
+ SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Never resets formal state/DB/funds.
+ Phases (America/New_York): 09:15 health, 09:20 warmup, 09:25 e2e(temp DB), 09:29 ready, 09:30 no restart."""
+-import json,os,sqlite3,subprocess,sys,time
++import fcntl,json,os,sqlite3,subprocess,sys,time,uuid
+ from datetime import datetime
+ from pathlib import Path
++sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
++from market_freshness import compute_fresh
+ from zoneinfo import ZoneInfo
+ ROOT=Path(__file__).resolve().parent.parent
+ ET=ZoneInfo("America/New_York")
+@@ -15,65 +17,135 @@
+ PHASE_ET={"health":(9,15),"warmup":(9,20),"e2e":(9,25),"ready":(9,29)}
+ PHASE_WINDOW_MIN=10
+ def ledger_path(root=None): return (root or ROOT)/"audit_logs"/"preopen_stage_ledger.jsonl"
+-def ledger_seen(phase,day,root=None):
++def _ledger_lock(root=None):
++    lp=ledger_path(root); lp.parent.mkdir(parents=True,exist_ok=True)
++    lf=open(str(lp)+".lock","a+"); fcntl.flock(lf,fcntl.LOCK_EX); return lf
++def _ledger_read(root=None):
++    rows=[]
+     try:
+         for line in ledger_path(root).read_text().splitlines():
+-            r=json.loads(line)
+-            if r.get("phase")==phase and r.get("et_date")==day and r.get("result") in ("EXECUTED","EXPIRED_NOT_RUN"):
+-                return r
+-    except Exception: pass
+-    return None
+-def ledger_record(rec,root=None):
++            if line.strip(): rows.append(json.loads(line))
++    except FileNotFoundError: pass
++    return rows
++def _ledger_append_locked(rec,root=None):
+     lp=ledger_path(root); lp.parent.mkdir(parents=True,exist_ok=True)
+     with open(lp,"a") as f: f.write(json.dumps(rec)+"\n"); f.flush(); os.fsync(f.fileno())
+-def phase_decision(phase,now_et,root=None):
+-    """Return (action, reason): EXECUTE / DUPLICATE_SKIP / EXPIRED_NOT_RUN / MANUAL."""
+-    if phase not in PHASE_ET: return "EXECUTE","manual_or_unknown_phase"
++    dfd=os.open(lp.parent,os.O_DIRECTORY)
++    try: os.fsync(dfd)
++    finally: os.close(dfd)
++def ledger_seen(phase,day,root=None):
++    for r in _ledger_read(root):
++        if r.get("phase")==phase and r.get("et_date")==day and r.get("result") in ("CLAIMED","EXECUTED","FAILED","EXPIRED_NOT_RUN"):
++            return r
++    return None
++def ledger_record(rec,root=None):
++    lf=_ledger_lock(root)
++    try: _ledger_append_locked(rec,root)
++    finally: fcntl.flock(lf,fcntl.LOCK_UN); lf.close()
++def _decision_locked(phase,now_et,root=None):
++    if phase not in PHASE_ET: return "EXECUTE","manual_or_unknown_phase",None
+     day=now_et.date().isoformat()
+-    seen=ledger_seen(phase,day,root)
+-    if seen: return "DUPLICATE_SKIP",f"already_{seen.get('result')}_at_{seen.get('et_time')}"
++    rows=[r for r in _ledger_read(root) if r.get("phase")==phase and r.get("et_date")==day]
++    finals=[r for r in rows if r.get("result") in ("EXECUTED","FAILED","EXPIRED_NOT_RUN")]
++    if finals:
++        seen=finals[-1]
++        return "DUPLICATE_SKIP",f"already_{seen.get('result')}_at_{seen.get('et_time')}",seen
++    claims=[r for r in rows if r.get("result")=="CLAIMED"]
++    if claims:
++        seen=claims[-1]
++        return "CRASHED_CLAIMED_NOT_EXECUTED",f"claim {seen.get('claim_id')} at {seen.get('et_time')} never finalized; auditable, no blind re-execute",seen
+     h,m=PHASE_ET[phase]; sched=now_et.replace(hour=h,minute=m,second=0,microsecond=0)
+     late_min=(now_et-sched).total_seconds()/60
+     if late_min>PHASE_WINDOW_MIN:
+-        return "EXPIRED_NOT_RUN",f"late_by_{late_min:.0f}min_window_{PHASE_WINDOW_MIN}min_no_blind_catchup"
++        return "EXPIRED_NOT_RUN",f"late_by_{late_min:.0f}min_window_{PHASE_WINDOW_MIN}min_no_blind_catchup",None
+     if late_min<-PHASE_WINDOW_MIN:
+-        return "EXPIRED_NOT_RUN",f"early_by_{-late_min:.0f}min_not_scheduled_window"
+-    return "EXECUTE",f"within_window_late_{late_min:.1f}min"
++        return "EXPIRED_NOT_RUN",f"early_by_{-late_min:.0f}min_not_scheduled_window",None
++    return "EXECUTE",f"within_window_late_{late_min:.1f}min",None
++def phase_decision(phase,now_et,root=None):
++    """Read-only decision (compat). Execution MUST use claim_phase()."""
++    action,why,_=_decision_locked(phase,now_et,root)
++    return action,why
++def claim_phase(phase,now_et,root=None):
++    """Atomic claim under ledger flock: decision + CLAIMED append are one
++    critical section, so two concurrent callers cannot both pass.
++    Returns (action, reason, claim_id). EXECUTE only with a claim_id;
++    caller must finalize_claim(EXECUTED/FAILED). Crash after claim leaves
++    CLAIMED (auditable) and blocks blind re-execution."""
++    lf=_ledger_lock(root)
++    try:
++        action,why,seen=_decision_locked(phase,now_et,root)
++        day=now_et.date().isoformat()
++        if action=="EXECUTE" and phase in PHASE_ET:
++            claim_id=uuid.uuid4().hex
++            _ledger_append_locked({"phase":phase,"et_date":day,"et_time":now_et.isoformat(),
++                "result":"CLAIMED","claim_id":claim_id,"pid":os.getpid(),"reason":why,
++                "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"},root)
++            return action,why,claim_id
++        if action=="EXPIRED_NOT_RUN":
++            _ledger_append_locked({"phase":phase,"et_date":day,"et_time":now_et.isoformat(),
++                "result":"EXPIRED_NOT_RUN","reason":why,
++                "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"},root)
++        return action,why,None
++    finally:
++        fcntl.flock(lf,fcntl.LOCK_UN); lf.close()
++def finalize_claim(phase,now_et,claim_id,result,root=None,extra=None):
++    """Append EXECUTED/FAILED for a prior claim, under the same flock.
++    Failure is recorded FAILED, never disguised as EXECUTED."""
++    assert result in ("EXECUTED","FAILED")
++    lf=_ledger_lock(root)
++    try:
++        rec={"phase":phase,"et_date":now_et.date().isoformat(),"et_time":now_et.isoformat(),
++             "result":result,"claim_id":claim_id,
++             "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"}
++        if extra: rec.update(extra)
++        _ledger_append_locked(rec,root)
++        return rec
++    finally:
++        fcntl.flock(lf,fcntl.LOCK_UN); lf.close()
+ def trading_day(d): return d.weekday()<5 and d.isoformat() not in HOLIDAYS
+ def pid_alive(pf):
+     try:
+         pid=int(Path(pf).read_text().strip()); os.kill(pid,0); return pid
+     except Exception: return None
+-def check_version(v,latest):
++def check_version(v,latest,now=None,root=None):
++    root=root or ROOT; now=time.time() if now is None else now
+     r={"version":v,"checks":{},"ready":False}
+-    cfg=json.loads((ROOT/v/"config.json").read_text())
++    cfg=json.loads((root/v/"config.json").read_text())
+     r["checks"]["safety"]=cfg.get("safety_gate")=="BLOCKED" and cfg.get("broker_orders")=="FORBIDDEN"
+     r["checks"]["fees"]=cfg.get("fee_buy_usd")==2.1 and cfg.get("fee_sell_usd")==2.1 and cfg.get("fee_round_trip_usd")==4.2
+-    r["pid"]=pid_alive(ROOT/"supervisor"/f"{v}.pid")
++    r["pid"]=pid_alive(root/"supervisor"/f"{v}.pid")
++    # 09:29 truthfulness: pid file alone is not proof; verify /proc cmdline
++    # is exactly this root's worker for this version (identity, not pidfile).
++    r["checks"]["process_identity"]=False
++    if r["pid"]:
++        try:
++            cmd=[x.decode(errors="replace") for x in Path(f"/proc/{r['pid']}/cmdline").read_bytes().split(b"\0") if x]
++            r["checks"]["process_identity"]=(cmd==[sys.executable,str(root/"supervisor"/"worker.py"),v])
++        except Exception: pass
+     r["checks"]["process"]=r["pid"] is not None
+     try:
+-        hb=json.loads((ROOT/v/"heartbeat.json").read_text()); r["heartbeat_age_s"]=round(time.time()-float(hb["ts"]),1)
++        hb=json.loads((root/v/"heartbeat.json").read_text()); r["heartbeat_age_s"]=round(now-float(hb["ts"]),1)
+         r["checks"]["heartbeat"]=r["heartbeat_age_s"]<60
+         res=hb.get("result") or {}; r["kdj"]={k:res.get(k) for k in ("k","d","j","fresh","data_gap")}
+     except Exception as e: r["checks"]["heartbeat"]=False; r["heartbeat_error"]=str(e)
+     try:
+-        db=sqlite3.connect(f"file:{ROOT/v/'db.sqlite'}?mode=ro",uri=True,timeout=5)
++        db=sqlite3.connect(f"file:{root/v/'db.sqlite'}?mode=ro",uri=True,timeout=5)
+         r["db_integrity"]=db.execute("PRAGMA integrity_check").fetchone()[0]
+         r["second_records"]=db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0]
+         r["minute_records"]=db.execute("SELECT COUNT(*) FROM minute_records").fetchone()[0]
+         r["checks"]["db"]=r["db_integrity"]=="ok"; db.close()
+     except Exception as e: r["checks"]["db"]=False; r["db_error"]=str(e)
+-    r["checks"]["market_fresh"]=bool(latest.get("fresh")) and latest.get("continuity")=="OK"
++    fresh_ok,fresh_reason=compute_fresh(latest,now)  # Phase3: recompute, never trust stored fresh
++    r["checks"]["market_fresh"]=fresh_ok; r["fresh_reason"]=fresh_reason
+     r["ready"]=all(r["checks"].values())
+     return r
+-def main():
++def _main_claimed():
+     phase=sys.argv[1] if len(sys.argv)>1 else "manual"
+     now=datetime.now(ET); today=now.date()
+-    action,why=phase_decision(phase,now)
++    action,why,claim_id=claim_phase(phase,now)
+     if action!="EXECUTE":
+         rec={"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
+              "result":action,"reason":why,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"}
+-        if action=="EXPIRED_NOT_RUN": ledger_record(rec)
+         print(json.dumps(rec,indent=1)); return
+     latest={}
+     try: latest=json.loads((ROOT/"common_market_data"/"latest.json").read_text())
+@@ -94,8 +166,22 @@
+     fn.write_text(json.dumps(out,indent=1,ensure_ascii=False))
+     with open(ROOT/"audit_logs"/"daily_preopen.log","a") as f:
+         f.write(json.dumps({"et":out["et_time"],"phase":phase,"status":{v["version"]:v["status"] for v in out["versions"]}})+"\n")
+-    ledger_record({"phase":phase,"et_date":today.isoformat(),"et_time":now.isoformat(),
+-                   "result":"EXECUTED","status":{v["version"]:v["status"] for v in out["versions"]},
+-                   "safety_gate":"BLOCKED","broker_orders":"FORBIDDEN"})
++    if claim_id:
++        finalize_claim(phase,now,claim_id,"EXECUTED",
++                       extra={"status":{v["version"]:v["status"] for v in out["versions"]}})
+     print(json.dumps(out,indent=1,ensure_ascii=False)); print("WROTE",fn)
++def main():
++    # Crash/failure after claim: finalize FAILED (never EXECUTED), re-raise.
++    phase=sys.argv[1] if len(sys.argv)>1 else "manual"
++    try:
++        _main_claimed()
++    except Exception as e:
++        try:
++            now=datetime.now(ET)
++            for r in reversed(_ledger_read()):
++                if r.get("phase")==phase and r.get("et_date")==now.date().isoformat() and r.get("result")=="CLAIMED":
++                    finalize_claim(phase,now,r.get("claim_id"),"FAILED",
++                                   extra={"error":f"{type(e).__name__}: {e}"}); break
++        except Exception: pass
++        raise
+ if __name__=="__main__": main()
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/db_fencing.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/db_fencing.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/db_fencing.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/db_fencing.py	2026-12-28 03:16:31.717571123 +0000
+@@ -0,0 +1,61 @@
++"""Transactional DB-level epoch fencing (Phase3 STAGING, not deployed).
++
++SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN.
++
++The fencing claim lives INSIDE each version DB (state key 'fencing_epoch'),
++so it is covered by the same SQLite transaction as the business writes:
++- Writer opens BEGIN IMMEDIATE (SQLite reserved lock serializes writers on
++  this DB file), then claim_epoch_in_txn() compares stored epoch/owner.
++- Stored epoch > mine, or equal epoch with different owner => refuse;
++  caller rolls back, nothing is written.
++- Stored epoch < mine (or absent) => claim is updated in the SAME
++  transaction as the writes; claim + writes commit or roll back together.
++- Final COMMIT additionally runs under the lease mutex commit_guard()
++  (lease_fencing.py), so a lease takeover cannot interleave between the
++  last identity check and COMMIT.
++
++This is stronger than checking a JSON epoch before the tick (Phase2 flaw:
++takeover between check and commit). Residual limit NOT VERIFIED: SQLite
++lock coherence if two cells concurrently mount the same persistent volume
++is platform-dependent; if locks are not coherent across cells, neither
++BEGIN IMMEDIATE nor flock can be proven to serialize cross-cell writers
++from inside the guest. Deployment remains BLOCKED pending that proof.
++"""
++import json, time
++
++class FencingRefused(Exception):
++    pass
++
++STATE_KEY = "fencing_epoch"
++
++def read_claim(db):
++    r = db.execute("SELECT v FROM state WHERE k=?", (STATE_KEY,)).fetchone()
++    if not r:
++        return None
++    try:
++        return json.loads(r[0])
++    except Exception as e:
++        raise FencingRefused(f"fencing_claim_unreadable {e} stay_BLOCKED")
++
++def claim_epoch_in_txn(db, epoch, owner_instance_id, boot_id, now=None):
++    """Must be called inside BEGIN IMMEDIATE. Raises FencingRefused."""
++    if epoch is None or not owner_instance_id:
++        raise FencingRefused("fencing_identity_missing stay_BLOCKED")
++    cur = read_claim(db)
++    if cur is not None:
++        cur_epoch = int(cur.get("epoch", -1))
++        if cur_epoch > int(epoch):
++            raise FencingRefused(
++                f"db_fencing_old_epoch epoch_mine={epoch} db_epoch={cur_epoch} "
++                f"db_owner={cur.get('owner_instance_id')} rollback stay_BLOCKED")
++        if cur_epoch == int(epoch) and cur.get("owner_instance_id") != owner_instance_id:
++            raise FencingRefused(
++                f"db_fencing_same_epoch_other_owner epoch={epoch} "
++                f"db_owner={cur.get('owner_instance_id')} rollback stay_BLOCKED")
++        if cur_epoch == int(epoch):
++            return cur  # already claimed by me; no write needed
++    rec = {"epoch": int(epoch), "owner_instance_id": owner_instance_id,
++           "boot_id": boot_id, "claimed_ts": time.time() if now is None else now,
++           "safety_gate": "BLOCKED", "broker_orders": "FORBIDDEN"}
++    db.execute("INSERT OR REPLACE INTO state VALUES(?,?)", (STATE_KEY, json.dumps(rec)))
++    return rec
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/engine.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/engine.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/engine.py	2026-12-28 02:40:44.350776600 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/engine.py	2026-12-28 03:16:42.231591839 +0000
+@@ -8,6 +8,8 @@
+ from market_time import is_preclose
+ from data_gap import check_bars
+ from db_guard import guard_existing_db, DbGuardError
++from db_fencing import claim_epoch_in_txn, FencingRefused
++from market_freshness import compute_fresh
+ def kdj(bars):
+     k=d=50.0; j=50.0
+     for i,b in enumerate(bars):
+@@ -41,9 +43,12 @@
+         # account/schema mismatch stops startup (DbGuardError, stay BLOCKED).
+         # Migrations only via db_guard.migrate_with_backup (backup+verify+report).
+         self.db_guard_info=guard_existing_db(self.dir/"db.sqlite", expected_initial=self.cfg["budget_usd"])
+-        self.db=sqlite3.connect(self.dir/"db.sqlite"); self.db.row_factory=sqlite3.Row
+-        # fencing epoch (optional; supervisor sets env). Checked before writes in tick.
++        self.db=sqlite3.connect(self.dir/"db.sqlite",timeout=10); self.db.row_factory=sqlite3.Row; self.db.isolation_level=None  # Phase3: explicit BEGIN IMMEDIATE/COMMIT only
++        # Phase3 fencing identity (supervisor sets env). Epoch alone is NOT
++        # enough: owner_instance_id + boot_id required, else writes refused.
+         self.fencing_epoch=int(os.environ["NVDA_FENCING_EPOCH"]) if os.environ.get("NVDA_FENCING_EPOCH") else None
++        self.fencing_owner=os.environ.get("NVDA_FENCING_OWNER") or None
++        self.fencing_boot=os.environ.get("NVDA_FENCING_BOOT") or None
+         assert abs(self.cfg.get("fee_buy_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_sell_usd",0)-2.1)<1e-9 and abs(self.cfg.get("fee_round_trip_usd",0)-4.2)<1e-9, "fee config must be buy 2.10 + sell 2.10 = 4.20"
+         # account existence/initial already verified by guard; never insert/reset here.
+         acct=self.db.execute("SELECT initial,cash,realized FROM account WHERE id=1").fetchone()
+@@ -56,11 +61,7 @@
+           (self.version,now,market.get("market_ts"),price,k,d,j,event_type,reason,oid,fid))
+     def log(self,msg):
+         with open(self.dir/"runtime.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {msg}\n")
+-    def tick(self,market,now=None):
+-        if self.fencing_epoch is not None:
+-            from lease_fencing import WriteLease
+-            if not WriteLease(self.root).check_fencing(self.fencing_epoch):
+-                return {"ok":False,"reason":"fencing_epoch_stale_writer_refused_BLOCKED","fresh":False,"signal":""}
++    def _tick_txn(self,market,now):
+         now=now or time.time(); bars=market.get("bars") or []; price=float(market.get("price") or 0)
+         if len(bars)<9 or price<=0: return {"ok":False,"reason":"insufficient_bars"}
+         k,d,j=kdj(bars); prev=self.get("prev_kd"); wait=self.get("wait_reset",False)
+@@ -68,7 +69,7 @@
+         golden=bool(prev and prev[0]<=prev[1] and k>d); death=bool(prev and prev[0]>=prev[1] and k<d)
+         received=float(market.get("received_ts") or market.get("market_ts") or 0)
+         gap_ok,gap_reason=check_bars(bars)
+-        fresh=gap_ok and market.get("continuity")=="OK" and abs(now-float(market.get("market_ts") or 0))<=120 and abs(now-received)<=10
++        fresh=gap_ok and compute_fresh(market,now)[0]
+         prev_fresh=self.get("prev_fresh")
+         if prev_fresh is not False and not fresh: self.event(now,market,price,k,d,j,"MARKET_STALE",str(market.get("continuity"))+" "+gap_reason)
+         elif prev_fresh is False and fresh: self.event(now,market,price,k,d,j,"MARKET_RECOVERED","continuity OK and timestamps fresh")
+@@ -150,5 +151,45 @@
+           (now,market.get("market_ts"),price,k,d,j,prev[0] if prev else None,prev[1] if prev else None,int(golden),int(death),signal,reason,int(fresh),int(not gap_ok),pos["qty"] if pos else 0,cash,equity,market.get("continuity")))
+         if self.get("last_equity_minute")!=minute:
+             self.db.execute("INSERT INTO equity_curve VALUES(?,?,?,?)",(now,equity,cash,unreal)); self.set("last_equity_minute",minute)
+-        self.db.commit()
+         return {"ok":True,"k":k,"d":d,"j":j,"golden":golden,"signal":signal,"reason":reason,"fresh":fresh,"data_gap":not gap_ok,"gap_reason":gap_reason,"equity":equity,"pos_qty":pos["qty"] if pos else 0}
++
++    def _guarded_write_txn(self, fn, before_commit_hook=None):
++        """BEGIN IMMEDIATE -> in-DB epoch claim -> fn() writes ->
++        lease commit_guard (mutex held) -> COMMIT. Any fencing failure
++        rolls back the whole transaction; funds/history untouched."""
++        self.db.execute("BEGIN IMMEDIATE")
++        try:
++            if self.fencing_epoch is not None:
++                claim_epoch_in_txn(self.db,self.fencing_epoch,self.fencing_owner,self.fencing_boot)
++            result=fn()
++            if isinstance(result,dict) and result.get("reason")=="insufficient_bars":
++                self.db.execute("ROLLBACK"); return result
++            if before_commit_hook is not None:
++                before_commit_hook()
++            if self.fencing_epoch is not None:
++                from lease_fencing import WriteLease, LeaseRefused
++                lease=WriteLease(self.root,owner_instance_id=self.fencing_owner)
++                lease.boot_id=self.fencing_boot; lease.epoch=self.fencing_epoch
++                with lease.commit_guard():
++                    self.db.execute("COMMIT")
++            else:
++                self.db.execute("COMMIT")
++            return result
++        except Exception:
++            try: self.db.execute("ROLLBACK")
++            except Exception: pass
++            raise
++    def tick(self,market,now=None,before_commit_hook=None):
++        try:
++            return self._guarded_write_txn(lambda: self._tick_txn(market,now),before_commit_hook)
++        except Exception as e:
++            from lease_fencing import LeaseRefused
++            if isinstance(e,(FencingRefused,LeaseRefused)):
++                return {"ok":False,"reason":f"fencing_refused_rolled_back_BLOCKED:{e}","fresh":False,"signal":""}
++            raise
++    def record_restart_event(self,now=None):
++        now=now or time.time()
++        def _w():
++            self.event(now,{},0,0,0,0,"PROCESS_RESTART",f"worker start pid={os.getpid()}")
++            return {"ok":True}
++        return self._guarded_write_txn(_w)
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/lease_fencing.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/lease_fencing.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/lease_fencing.py	2026-12-28 02:40:19.532952597 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/lease_fencing.py	2026-12-28 03:17:08.721346326 +0000
+@@ -1,30 +1,40 @@
+-"""Cross-cell/VM write lease with epoch fencing (STAGING candidate, not deployed).
++"""Cross-cell/VM write lease with epoch fencing (Phase3 STAGING, not deployed).
+ 
+ SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN. Local simulation only.
+ 
+-Design (honest limits):
+-- Lease record lives on the persistent volume (workspace), so it survives cell
+-  replacement. It carries owner boot_id, pid, epoch (monotonic), heartbeat ts,
+-  expiry. Acquisition uses O_CREAT|O_EXCL for first creation and atomic
+-  compare-and-swap via rename under a short flock on the lease file itself.
+-  flock here only serializes the *lease update* on one filesystem; it is NOT
+-  claimed to fence a writer in another cell by itself.
+-- Fencing: every DB write path must present the current epoch; a writer whose
+-  epoch != lease epoch (stale owner from a previous cell) is refused. This is
+-  what stops an old instance that somehow survived from writing after a new
+-  instance took over.
+-- Takeover rule: a new instance may take over ONLY if (a) no lease exists,
+-  (b) lease is expired AND heartbeat is stale beyond expiry, or (c) same
+-  boot_id (same cell restart). If lease is live, or lease state cannot be
+-  read/verified, acquisition FAILS and caller must stay BLOCKED (fail-closed).
+-  PID files are never used as liveness proof.
+-- Residual risk NOT solved here: if two cells share the persistent volume
+-  concurrently and the old owner keeps heartbeating, new owner is refused
+-  (safe, but no progress). If clock skew makes expiry wrong, takeover could
+-  be early/late; expiry is therefore conservative (default 180s) and fencing
+-  epoch still protects writes after takeover.
++Phase3 fixes vs Phase2:
++- Every lease mutation (acquire / heartbeat / release) AND the engine's
++  final commit verification run under the SAME lease mutex (flock on
++  write_lease.lock). Heartbeat can no longer race acquire: read-check-write
++  is one critical section, so an old heartbeat cannot overwrite a new epoch
++  and an expired lease cannot be silently renewed.
++- Each WriteLease instance has a unique owner_instance_id (uuid). Identity
++  is (owner_instance_id, boot_id, epoch); PID is recorded for audit only and
++  is NEVER used as liveness/identity proof.
++- Same boot_id does NOT grant takeover. A second supervisor on the same boot
++  while the lease is live is refused and must not change the epoch. Same-boot
++  takeover is allowed only when (a) the lease is released/expired with stale
++  heartbeat (old instance exited), or (b) the caller proves local exclusion:
++  it already holds the local supervisor flock AND a /proc scan shows no other
++  supervisor process for this root (startup_guard). The proof is recorded.
++- heartbeat verifies owner_instance_id + boot_id + epoch under the mutex and
++  refuses (writing nothing) if taken over or expired. Caller must stop.
++- commit_guard(): engine holds the lease mutex across final identity check
++  + DB COMMIT, so a takeover cannot interleave between check and commit.
++  Combined with the in-DB epoch claim (db_fencing.py, BEGIN IMMEDIATE),
++  an old writer either commits fully before takeover or is rolled back.
++
++Honest limits (NOT VERIFIED): flock and SQLite locking coherence across two
++cells concurrently sharing the persistent volume depends on the platform's
++shared-storage semantics, which cannot be verified from inside the guest.
++If flock is not coherent across cells, cross-cell mutual exclusion is not
++guaranteed by this file alone; the in-DB epoch claim still serializes via
++SQLite locks on the same DB file, whose cross-cell coherence is likewise
++platform-dependent. Until verified on the real platform this stays
++PARTIAL / NOT VERIFIED and the system remains BLOCKED for deployment.
+ """
+-import json, os, time, fcntl
++import json, os, time, fcntl, uuid
++from contextlib import contextmanager
+ from pathlib import Path
+ 
+ LEASE_TTL_SEC = float(os.environ.get("NVDA_LEASE_TTL_SEC", "180"))
+@@ -39,14 +49,26 @@
+         return "unknown-boot"
+ 
+ class WriteLease:
+-    def __init__(self, root, owner="supervisor", ttl=LEASE_TTL_SEC):
++    def __init__(self, root, owner="supervisor", ttl=LEASE_TTL_SEC, owner_instance_id=None):
+         self.root = Path(root)
+         self.path = self.root / "audit_logs" / "write_lease.json"
++        self.lock_path = self.root / "audit_logs" / "write_lease.lock"
+         self.owner = owner
+         self.ttl = ttl
+         self.boot_id = current_boot_id()
++        self.owner_instance_id = owner_instance_id or uuid.uuid4().hex
+         self.epoch = None
+ 
++    @contextmanager
++    def _mutex(self):
++        self.path.parent.mkdir(parents=True, exist_ok=True)
++        with open(self.lock_path, "a+") as lf:
++            fcntl.flock(lf, fcntl.LOCK_EX)
++            try:
++                yield
++            finally:
++                fcntl.flock(lf, fcntl.LOCK_UN)
++
+     def _read(self):
+         try:
+             return json.loads(self.path.read_text())
+@@ -57,7 +79,7 @@
+ 
+     def _write_atomic(self, rec):
+         self.path.parent.mkdir(parents=True, exist_ok=True)
+-        tmp = self.path.with_suffix(f".json.tmp.{os.getpid()}")
++        tmp = self.path.with_suffix(f".json.tmp.{os.getpid()}.{self.owner_instance_id[:8]}")
+         with open(tmp, "w") as f:
+             f.write(json.dumps(rec)); f.flush(); os.fsync(f.fileno())
+         os.replace(tmp, self.path)
+@@ -65,57 +87,110 @@
+         try: os.fsync(dfd)
+         finally: os.close(dfd)
+ 
+-    def acquire(self, now=None):
+-        """Return epoch int, or raise LeaseRefused (caller stays BLOCKED)."""
++    def _is_live(self, cur, now):
++        return (not cur.get("released_ts")
++                and now <= float(cur.get("expires_at", 0))
++                and now - float(cur.get("heartbeat_ts", 0)) <= self.ttl)
++
++    def acquire(self, now=None, local_exclusion_proof=None):
+         now = time.time() if now is None else now
+-        self.path.parent.mkdir(parents=True, exist_ok=True)
+-        lock_path = self.path.with_suffix(".lock")
+-        with open(lock_path, "a+") as lf:
+-            fcntl.flock(lf, fcntl.LOCK_EX)
++        with self._mutex():
+             cur = self._read()
++            proof = None
+             if cur is not None:
++                if cur.get("owner_instance_id") == self.owner_instance_id and not cur.get("released_ts"):
++                    epoch = int(cur["epoch"])
++                    rec = dict(cur)
++                    rec.update({"heartbeat_ts": now, "expires_at": now + self.ttl,
++                                "released_ts": None})
++                    self._write_atomic(rec); self.epoch = epoch; return epoch
+                 same_boot = cur.get("boot_id") == self.boot_id
+-                expired = now > float(cur.get("expires_at", 0))
+-                hb_stale = now - float(cur.get("heartbeat_ts", 0)) > self.ttl
+-                if not same_boot and not (expired and hb_stale):
+-                    raise LeaseRefused(
+-                        f"lease_held_by_other_cell boot={cur.get('boot_id')} epoch={cur.get('epoch')} "
+-                        f"expires_at={cur.get('expires_at')} heartbeat_age={now-float(cur.get('heartbeat_ts',0)):.0f}s "
+-                        f"old_instance_isolation_not_confirmed stay_BLOCKED")
++                live = self._is_live(cur, now)
++                if live:
++                    if same_boot and local_exclusion_proof and \
++                            local_exclusion_proof.get("local_lock_held") and \
++                            local_exclusion_proof.get("other_supervisors") == 0 and \
++                            local_exclusion_proof.get("boot_id") == self.boot_id:
++                        proof = dict(local_exclusion_proof)
++                    elif same_boot:
++                        raise LeaseRefused(
++                            f"duplicate_same_boot_refused boot={self.boot_id} "
++                            f"epoch_unchanged={cur.get('epoch')} "
++                            f"owner_instance={cur.get('owner_instance_id')} stay_BLOCKED")
++                    else:
++                        raise LeaseRefused(
++                            f"lease_held_by_other_cell boot={cur.get('boot_id')} epoch={cur.get('epoch')} "
++                            f"expires_at={cur.get('expires_at')} heartbeat_age={now-float(cur.get('heartbeat_ts',0)):.0f}s "
++                            f"old_instance_isolation_not_confirmed stay_BLOCKED")
+                 epoch = int(cur.get("epoch", 0)) + 1
+             else:
+                 epoch = 1
+-            rec = {"owner": self.owner, "boot_id": self.boot_id, "pid": os.getpid(),
++            rec = {"owner": self.owner, "owner_instance_id": self.owner_instance_id,
++                   "boot_id": self.boot_id, "pid": os.getpid(),
+                    "epoch": epoch, "acquired_ts": now, "heartbeat_ts": now,
+                    "expires_at": now + self.ttl, "ttl_sec": self.ttl,
++                   "released_ts": None, "takeover_proof": proof,
+                    "safety_gate": "BLOCKED", "broker_orders": "FORBIDDEN"}
+             self._write_atomic(rec)
+             self.epoch = epoch
+             return epoch
+ 
++    def _verify_locked(self, cur, now=None):
++        if cur is None:
++            raise LeaseRefused("lease_missing_lost stay_BLOCKED")
++        if cur.get("owner_instance_id") != self.owner_instance_id or \
++                cur.get("boot_id") != self.boot_id or \
++                self.epoch is None or int(cur.get("epoch", -1)) != int(self.epoch):
++            raise LeaseRefused(
++                f"lease_lost mine_instance={self.owner_instance_id} mine_epoch={self.epoch} "
++                f"lease_owner={cur.get('owner_instance_id')} lease_boot={cur.get('boot_id')} "
++                f"lease_epoch={cur.get('epoch')} stay_BLOCKED")
++        if cur.get("released_ts"):
++            raise LeaseRefused("lease_released_lost stay_BLOCKED")
++        if now is not None and now > float(cur.get("expires_at", 0)):
++            raise LeaseRefused("lease_expired_not_renewable stay_BLOCKED")
++
+     def heartbeat(self, now=None):
+         now = time.time() if now is None else now
+         if self.epoch is None:
+             raise LeaseRefused("heartbeat_without_acquire stay_BLOCKED")
+-        cur = self._read()
+-        if cur is None or int(cur.get("epoch", -1)) != self.epoch or cur.get("boot_id") != self.boot_id:
+-            raise LeaseRefused(f"lease_lost epoch_mine={self.epoch} lease={cur} stay_BLOCKED")
+-        cur["heartbeat_ts"] = now
+-        cur["expires_at"] = now + self.ttl
+-        self._write_atomic(cur)
+-        return True
++        with self._mutex():
++            cur = self._read()
++            self._verify_locked(cur, now=now)
++            cur["heartbeat_ts"] = now
++            cur["expires_at"] = now + self.ttl
++            self._write_atomic(cur)
++            return True
++
++    @contextmanager
++    def commit_guard(self, now=None):
++        now = time.time() if now is None else now
++        if self.epoch is None:
++            raise LeaseRefused("commit_guard_without_acquire stay_BLOCKED")
++        with self._mutex():
++            cur = self._read()
++            self._verify_locked(cur, now=now)
++            yield cur
+ 
+-    def check_fencing(self, epoch):
+-        """True only if presented epoch is the current lease epoch."""
++    def check_fencing(self, epoch, owner_instance_id=None, boot_id=None):
+         cur = self._read()
+-        return bool(cur and int(cur.get("epoch", -1)) == int(epoch))
++        if not cur or int(cur.get("epoch", -1)) != int(epoch):
++            return False
++        if owner_instance_id is not None and cur.get("owner_instance_id") != owner_instance_id:
++            return False
++        if boot_id is not None and cur.get("boot_id") != boot_id:
++            return False
++        return not cur.get("released_ts")
+ 
+     def release(self):
+-        cur = self._read()
+-        if cur and self.epoch is not None and int(cur.get("epoch", -1)) == self.epoch:
+-            cur["heartbeat_ts"] = 0
+-            cur["expires_at"] = 0
+-            cur["released_ts"] = time.time()
+-            self._write_atomic(cur)
+-            return True
+-        return False
++        with self._mutex():
++            cur = self._read()
++            if cur and self.epoch is not None and \
++                    cur.get("owner_instance_id") == self.owner_instance_id and \
++                    int(cur.get("epoch", -1)) == int(self.epoch):
++                cur["heartbeat_ts"] = 0
++                cur["expires_at"] = 0
++                cur["released_ts"] = time.time()
++                self._write_atomic(cur)
++                return True
++            return False
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/market_freshness.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/market_freshness.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/market_freshness.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/market_freshness.py	2026-12-28 03:16:31.717661348 +0000
+@@ -0,0 +1,37 @@
++"""Unified market freshness definition (Phase3 STAGING, not deployed).
++
++SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN.
++
++Single definition used by collector (writes fresh), engine (fill gate) and
++daily_preopen (READY gate). fresh is ALWAYS recomputed from real market
++time, received time and continuity; a stored 'fresh' field is never
++trusted on its own (Phase2 bug: preopen read latest.get('fresh') which
++collector never wrote). Stale / market-closed data is never fresh.
++"""
++MAX_MARKET_AGE_SEC = 120
++MAX_RECEIVED_AGE_SEC = 10
++MAX_FUTURE_SKEW_SEC = 30
++
++def compute_fresh(latest, now):
++    """Return (fresh_bool, reason). latest: dict with market_ts,
++    received_ts, continuity. now: epoch seconds."""
++    if not isinstance(latest, dict):
++        return False, "latest_not_dict"
++    if latest.get("continuity") != "OK":
++        return False, f"continuity={latest.get('continuity')}"
++    try:
++        market_ts = float(latest.get("market_ts") or 0)
++        received_ts = float(latest.get("received_ts") or 0)
++    except (TypeError, ValueError):
++        return False, "timestamp_not_numeric"
++    if market_ts <= 0 or received_ts <= 0:
++        return False, "timestamp_missing"
++    market_age = now - market_ts
++    received_age = now - received_ts
++    if market_age < -MAX_FUTURE_SKEW_SEC or received_age < -MAX_FUTURE_SKEW_SEC:
++        return False, f"timestamp_future market_age={market_age:.0f}s received_age={received_age:.0f}s"
++    if market_age > MAX_MARKET_AGE_SEC:
++        return False, f"market_stale age={market_age:.0f}s limit={MAX_MARKET_AGE_SEC}s"
++    if received_age > MAX_RECEIVED_AGE_SEC:
++        return False, f"received_stale age={received_age:.0f}s limit={MAX_RECEIVED_AGE_SEC}s"
++    return True, "OK"
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/startup_guard.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/startup_guard.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/startup_guard.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/startup_guard.py	2026-12-28 03:16:31.717760077 +0000
+@@ -0,0 +1,105 @@
++"""Supervisor startup ordering guard (Phase3 STAGING, not deployed).
++
++SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN.
++
++Phase2 flaw: lease.acquire() ran BEFORE the local supervisor flock, so a
++duplicate supervisor on the same boot incremented the epoch, then exited
++on the local lock, breaking the real supervisor's heartbeat.
++
++Phase3 order (mandatory):
++1. Acquire local supervisor flock (non-blocking). Duplicate on this boot
++   exits 75 here, BEFORE touching the lease: epoch unchanged, running
++   instance unaffected.
++2. Scan /proc for other supervisor processes of THIS root (exact cmdline,
++   pid+starttime identity; PID files never trusted). If another supervisor
++   exists, refuse before lease.
++3. Only then acquire the cross-VM lease, passing local-exclusion proof
++   (lock held + zero other supervisors + boot_id) so a same-boot restart
++   after the old instance truly exited can take over without waiting for
++   lease expiry, while a still-running duplicate can never take over.
++"""
++import fcntl, os, sys
++from pathlib import Path
++sys.path.insert(0, str(Path(__file__).parent))
++from lease_fencing import WriteLease, LeaseRefused, current_boot_id
++
++EXIT_DUPLICATE = 75
++
++class DuplicateSupervisor(Exception):
++    pass
++
++def _proc_identity(pid):
++    try:
++        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
++        cmd = [p.decode(errors="replace") for p in raw.split(b"\0") if p]
++        stat = Path(f"/proc/{pid}/stat").read_text()
++        fields = stat[stat.rindex(")")+2:].split()
++        return int(fields[1]), int(fields[19]), cmd, fields[0]
++    except Exception:
++        return None
++
++def find_other_supervisors(root):
++    root = Path(root)
++    want = [sys.executable, str(root / "supervisor" / "supervisor.py")]
++    found = []
++    for entry in Path("/proc").iterdir():
++        if not entry.name.isdigit():
++            continue
++        pid = int(entry.name)
++        if pid == os.getpid():
++            continue
++        ident = _proc_identity(pid)
++        if ident and ident[2] == want and ident[3] != "Z":
++            found.append({"pid": pid, "ppid": ident[0], "starttime": ident[1]})
++    return found
++
++class StartupGuard:
++    """Holds local lock fd for process lifetime; owns the lease."""
++    def __init__(self, root):
++        self.root = Path(root)
++        self.lockf = None
++        self.lease = None
++        self.epoch = None
++
++    def acquire(self, now=None):
++        # Step 1: local duplicate competition FIRST.
++        lock_path = self.root / "supervisor" / "supervisor.lock"
++        lock_path.parent.mkdir(parents=True, exist_ok=True)
++        self.lockf = open(lock_path, "a+")
++        try:
++            fcntl.flock(self.lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except OSError:
++            self.lockf.close(); self.lockf = None
++            raise DuplicateSupervisor(
++                "duplicate_supervisor_local_lock_held exit=75 lease_not_touched epoch_unchanged")
++        # Step 2: no other supervisor process for this root on this boot.
++        others = find_other_supervisors(self.root)
++        if others:
++            self.release_local()
++            raise DuplicateSupervisor(
++                f"other_supervisor_running {others} exit=75 lease_not_touched")
++        # Step 3: cross-VM lease with local-exclusion proof.
++        proof = {"local_lock_held": True, "other_supervisors": 0,
++                 "boot_id": current_boot_id(), "pid": os.getpid()}
++        self.lease = WriteLease(self.root)
++        try:
++            self.epoch = self.lease.acquire(now=now, local_exclusion_proof=proof)
++        except LeaseRefused:
++            self.release_local()
++            raise
++        os.environ["NVDA_FENCING_EPOCH"] = str(self.epoch)
++        os.environ["NVDA_FENCING_OWNER"] = self.lease.owner_instance_id
++        os.environ["NVDA_FENCING_BOOT"] = self.lease.boot_id
++        return self.epoch
++
++    def release_local(self):
++        if self.lockf is not None:
++            try: fcntl.flock(self.lockf, fcntl.LOCK_UN)
++            except Exception: pass
++            self.lockf.close(); self.lockf = None
++
++    def release_all(self):
++        if self.lease is not None:
++            try: self.lease.release()
++            except Exception: pass
++        self.release_local()
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/supervisor.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/supervisor.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/supervisor.py	2026-12-28 02:40:44.351287606 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/supervisor.py	2026-12-28 03:16:35.576583814 +0000
+@@ -32,21 +32,24 @@
+         (root/"audit_logs").mkdir(parents=True,exist_ok=True)
+         with open(root/"audit_logs"/"supervisor_events.log","a") as f: f.write(line+"\n")
+     except Exception as e: print(f"EVENT_LOG_ERROR {e}",flush=True)
+-# STAGING Phase2: cross-cell write lease + fencing. Refusal => exit 75, stay BLOCKED,
+-# no components started. flock below is only same-filesystem duplicate guard.
+-from lease_fencing import WriteLease, LeaseRefused
+-lease=WriteLease(root)
++# STAGING Phase3 startup order (P0-1 fix): local duplicate competition FIRST
++# (flock + /proc scan), cross-VM lease SECOND. A duplicate on this boot exits
++# 75 before touching the lease, so the running instance epoch/heartbeat are
++# never disturbed. Lease refusal => exit 75, stay BLOCKED, nothing started.
++from lease_fencing import LeaseRefused
++from startup_guard import StartupGuard, DuplicateSupervisor
++guard=StartupGuard(root)
+ try:
+-    FENCING_EPOCH=lease.acquire()
+-    os.environ["NVDA_FENCING_EPOCH"]=str(FENCING_EPOCH)
++    FENCING_EPOCH=guard.acquire()
++    lease=guard.lease
++    event(f"STARTUP_GUARD_OK epoch={FENCING_EPOCH} owner_instance={lease.owner_instance_id} boot={lease.boot_id}")
++except DuplicateSupervisor as e:
++    event(f"SUPERVISOR_DUPLICATE_REFUSED pid={os.getpid()} {e} no_components_started")
++    sys.exit(EXIT_DUPLICATE)
+ except LeaseRefused as e:
+     print(f"LEASE_REFUSED {e} no_components_started exit={75}",flush=True)
+     sys.exit(75)
+-lockf=open(root/"supervisor"/"supervisor.lock","a+")
+-try: fcntl.flock(lockf,fcntl.LOCK_EX|fcntl.LOCK_NB)
+-except OSError:
+-    event(f"SUPERVISOR_DUPLICATE_REFUSED pid={os.getpid()} exit={EXIT_DUPLICATE} no_components_started")
+-    sys.exit(EXIT_DUPLICATE)
++lockf=guard.lockf
+ def write_pid_atomic(path,pid):
+     tmp=path.with_suffix(path.suffix+f".tmp.{os.getpid()}")
+     with open(tmp,"w") as f: f.write(str(pid)); f.flush(); os.fsync(f.fileno())
+@@ -176,8 +179,7 @@
+ signal.signal(signal.SIGTERM,on_term); signal.signal(signal.SIGINT,on_term)
+ if not reconcile_orphans():
+     cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+-    try: fcntl.flock(lockf,fcntl.LOCK_UN)
+-    finally: lockf.close()
++    guard.release_all()
+     sys.exit(EXIT_DUPLICATE)
+ start("collector")
+ for v in WORKERS: start(v)
+@@ -250,6 +252,5 @@
+         print(f"EXITED {name} pid={p.pid} rc={p.returncode}",flush=True)
+         cleanup_pid(root/"supervisor"/f"{name}.pid",p.pid)
+ cleanup_pid(root/"supervisor"/"supervisor.pid",os.getpid())
+-try: fcntl.flock(lockf,fcntl.LOCK_UN)
+-finally: lockf.close()
+-print("SUPERVISOR_STOPPED lock_released",flush=True)
++guard.release_all()
++print("SUPERVISOR_STOPPED lock_released lease_released",flush=True)
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/supervisor/worker.py NVDA_VM_FIX_PHASE3_STAGING/supervisor/worker.py
+--- NVDA_VM_FIX_PHASE2_STAGING/supervisor/worker.py	2026-12-28 02:32:25.991022562 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/supervisor/worker.py	2026-12-28 03:16:46.008608518 +0000
+@@ -6,8 +6,8 @@
+ root=Path(__file__).resolve().parent.parent; version=sys.argv[1]
+ eng=Engine(root,version); eng.log(f"START pid={os.getpid()}")
+ try:
+-    eng.event(time.time(),{},0,0,0,0,"PROCESS_RESTART",f"worker start pid={os.getpid()}"); eng.db.commit()
+-except Exception as e: eng.log(f"RESTART_EVENT_ERROR {e}")
++    eng.record_restart_event()  # Phase3: same DB fencing txn as tick writes
++except Exception as e: eng.log(f"RESTART_EVENT_ERROR {e} stay_BLOCKED")
+ while True:
+     try:
+         m=read_latest(root/"common_market_data"/"latest.json")
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/tests/simulate_vm_replacement.py NVDA_VM_FIX_PHASE3_STAGING/tests/simulate_vm_replacement.py
+--- NVDA_VM_FIX_PHASE2_STAGING/tests/simulate_vm_replacement.py	2026-12-28 02:41:18.744788215 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/tests/simulate_vm_replacement.py	2026-12-28 03:17:03.287790608 +0000
+@@ -41,7 +41,8 @@
+         mts=t0+25*60+10
+         cont,out_bars,reason=evaluate_quote(bars,105.0,mts,mts+1,t0+11*60)
+         out.append(f"post_interrupt_market continuity={cont} bars={len(out_bars)} reason={reason}")
+-        new.heartbeat()  # real-time heartbeat: lease live for concurrency check
++        new.release(); ep3=new.acquire()  # real-clock live lease for concurrency check
++        out.append(f"real_clock_reacquire epoch={ep3}")
+         # concurrent duplicate supervisor processes (isolated): both try lease
+         code = ("import sys; sys.path.insert(0,%r);"
+                 "from lease_fencing import WriteLease,LeaseRefused;"
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/tests/test_phase2_staging.py NVDA_VM_FIX_PHASE3_STAGING/tests/test_phase2_staging.py
+--- NVDA_VM_FIX_PHASE2_STAGING/tests/test_phase2_staging.py	2026-12-28 02:41:05.481008172 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/tests/test_phase2_staging.py	2026-12-28 03:17:03.287247739 +0000
+@@ -92,10 +92,16 @@
+             with self.assertRaises(LeaseRefused):
+                 a.heartbeat(now=1201)
+     def test_same_boot_restart(self):
++        # Phase3 P0-1: same boot live lease REFUSES duplicate (epoch unchanged);
++        # takeover only with local-exclusion proof (old instance truly exited).
+         with tempfile.TemporaryDirectory() as td:
+             a = WriteLease(td); a.boot_id = "boot-A"; a.acquire(now=1000)
+             b = WriteLease(td); b.boot_id = "boot-A"
+-            self.assertEqual(b.acquire(now=1010), 2)
++            with self.assertRaises(LeaseRefused):
++                b.acquire(now=1010)
++            self.assertTrue(a.check_fencing(1, a.owner_instance_id, "boot-A"))
++            proof = {"local_lock_held": True, "other_supervisors": 0, "boot_id": "boot-A"}
++            self.assertEqual(b.acquire(now=1010, local_exclusion_proof=proof), 2)
+     def test_unreadable_lease_refused(self):
+         with tempfile.TemporaryDirectory() as td:
+             p = Path(td)/"audit_logs"; p.mkdir(); (p/"write_lease.json").write_text("{broken")
+diff -ruN '--exclude=__pycache__' '--exclude=reports' '--exclude=audit_logs' NVDA_VM_FIX_PHASE2_STAGING/tests/test_phase3_staging.py NVDA_VM_FIX_PHASE3_STAGING/tests/test_phase3_staging.py
+--- NVDA_VM_FIX_PHASE2_STAGING/tests/test_phase3_staging.py	1970-01-01 00:00:00.000000000 +0000
++++ NVDA_VM_FIX_PHASE3_STAGING/tests/test_phase3_staging.py	2026-12-28 03:17:25.561262756 +0000
+@@ -0,0 +1,242 @@
++"""Phase3 STAGING专项 tests. Isolated temp roots/fake processes only.
++Never touches formal NVDA_EXPERIMENT_V1. SAFETY_GATE=BLOCKED."""
++import json, os, sqlite3, subprocess, sys, tempfile, threading, time, unittest
++from datetime import datetime
++from pathlib import Path
++from zoneinfo import ZoneInfo
++ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(ROOT/"supervisor")); sys.path.insert(0, str(ROOT/"launch"))
++sys.path.insert(0, str(ROOT/"common_market_data"))
++from lease_fencing import WriteLease, LeaseRefused
++from startup_guard import StartupGuard, DuplicateSupervisor
++from db_fencing import claim_epoch_in_txn, FencingRefused, read_claim
++from market_freshness import compute_fresh
++from engine import Engine, SCHEMA
++import daily_preopen as pre
++from tests.test_phase2_staging import make_version, bars
++
++ET = ZoneInfo("America/New_York")
++
++def lease_rec(root):
++    return json.loads((Path(root)/"audit_logs"/"write_lease.json").read_text())
++
++class TestSameBootDuplicate(unittest.TestCase):
++    def test_01_same_boot_two_supervisors_simultaneous(self):
++        # Two processes race StartupGuard on same root/boot: exactly one wins,
++        # loser exits duplicate BEFORE lease; epoch stays 1.
++        with tempfile.TemporaryDirectory() as td:
++            code = ("import sys,time; sys.path.insert(0,%r);"
++                    "from startup_guard import StartupGuard,DuplicateSupervisor;"
++                    "g=StartupGuard(%r)\n"
++                    "try:\n print('ACQUIRED',g.acquire(),flush=True); time.sleep(3)\n"
++                    "except DuplicateSupervisor as e:\n print('DUPLICATE',e,flush=True); sys.exit(75)\n"
++                    % (str(ROOT/"supervisor"), td))
++            ps = [subprocess.Popen([sys.executable,"-c",code],stdout=subprocess.PIPE,text=True)
++                  for _ in range(2)]
++            outs = [p.communicate(timeout=30)[0] for p in ps]
++            self.assertEqual(sum("ACQUIRED" in o for o in outs), 1, outs)
++            self.assertEqual(sum("DUPLICATE" in o for o in outs), 1, outs)
++            self.assertEqual(lease_rec(td)["epoch"], 1)
++
++    def test_02_duplicate_while_running_refused_epoch_unchanged(self):
++        with tempfile.TemporaryDirectory() as td:
++            g = StartupGuard(td); ep = g.acquire()
++            dup = WriteLease(td); dup.boot_id = g.lease.boot_id  # same boot
++            with self.assertRaises(LeaseRefused):
++                dup.acquire()  # no local-exclusion proof: still-running duplicate
++            self.assertEqual(lease_rec(td)["epoch"], ep)
++            g.release_all()
++
++    def test_03_original_heartbeat_valid_after_duplicate_rejected(self):
++        with tempfile.TemporaryDirectory() as td:
++            g = StartupGuard(td); ep = g.acquire()
++            dup = WriteLease(td); dup.boot_id = g.lease.boot_id
++            with self.assertRaises(LeaseRefused):
++                dup.acquire()
++            self.assertTrue(g.lease.heartbeat())  # original unaffected
++            self.assertEqual(lease_rec(td)["epoch"], ep)
++            self.assertEqual(lease_rec(td)["owner_instance_id"], g.lease.owner_instance_id)
++            g.release_all()
++
++    def test_same_boot_restart_after_exit_with_proof(self):
++        with tempfile.TemporaryDirectory() as td:
++            g = StartupGuard(td); ep1 = g.acquire(); g.release_all()  # old exited
++            g2 = StartupGuard(td); ep2 = g2.acquire()
++            self.assertEqual(ep2, ep1+1); g2.release_all()
++
++class TestHeartbeatAcquireRace(unittest.TestCase):
++    def test_04_heartbeat_and_acquire_simultaneous(self):
++        with tempfile.TemporaryDirectory() as td:
++            a = WriteLease(td, ttl=60); a.boot_id="boot-A"; a.acquire(now=1000)
++            b = WriteLease(td, ttl=60); b.boot_id="boot-B"
++            results = {}
++            def hb():
++                try: a.heartbeat(now=1050); results["hb"]="ok"
++                except LeaseRefused as e: results["hb"]=f"refused:{e}"
++            def acq():
++                try: results["acq"]=b.acquire(now=1200)  # after expiry
++                except LeaseRefused as e: results["acq"]=f"refused:{e}"
++            ts=[threading.Thread(target=hb),threading.Thread(target=acq)]
++            [t.start() for t in ts]; [t.join() for t in ts]
++            rec = lease_rec(td)
++            # Serialized by same mutex: final owner is B epoch2, or A renewed
++            # first (expiry 1110) then B at 1200 still takes over epoch2.
++            self.assertEqual(rec["epoch"], 2)
++            self.assertEqual(rec["owner_instance_id"], b.owner_instance_id)
++
++    def test_05_old_heartbeat_cannot_overwrite_new_epoch(self):
++        with tempfile.TemporaryDirectory() as td:
++            a = WriteLease(td, ttl=60); a.boot_id="boot-A"; a.acquire(now=1000)
++            b = WriteLease(td, ttl=60); b.boot_id="boot-B"; b.acquire(now=1200)
++            with self.assertRaises(LeaseRefused):
++                a.heartbeat(now=1201)
++            rec = lease_rec(td)
++            self.assertEqual(rec["epoch"], 2)
++            self.assertEqual(rec["owner_instance_id"], b.owner_instance_id)
++            self.assertEqual(rec["heartbeat_ts"], 1200)
++
++    def test_expired_heartbeat_not_renewed(self):
++        with tempfile.TemporaryDirectory() as td:
++            a = WriteLease(td, ttl=60); a.boot_id="boot-A"; a.acquire(now=1000)
++            with self.assertRaises(LeaseRefused):
++                a.heartbeat(now=2000)  # expired: no silent renewal
++            self.assertEqual(lease_rec(td)["heartbeat_ts"], 1000)
++
++class TestDbFencing(unittest.TestCase):
++    def _engine(self, td, version, budget, epoch, owner, boot="boot-A"):
++        os.environ["NVDA_FENCING_EPOCH"]=str(epoch)
++        os.environ["NVDA_FENCING_OWNER"]=owner
++        os.environ["NVDA_FENCING_BOOT"]=boot
++        return Engine(td, version)
++    def _market(self, now):
++        b = bars(int(now//60*60)-11*60, 12)
++        return {"bars":b,"price":100.0,"market_ts":now,"received_ts":now,
++                "continuity":"OK","source":"test"}
++    def tearDown(self):
++        for k in ("NVDA_FENCING_EPOCH","NVDA_FENCING_OWNER","NVDA_FENCING_BOOT"):
++            os.environ.pop(k, None)
++
++    def test_06_takeover_mid_transaction_rolls_back(self):
++        with tempfile.TemporaryDirectory() as td:
++            make_version(td,"V36",20000)
++            # lease epoch1 owner A live
++            a = WriteLease(td, ttl=60); a.boot_id="boot-A"; a.acquire(now=time.time())
++            eng = self._engine(td,"V36",20000,1,a.owner_instance_id,"boot-A")
++            now = time.time()
++            def takeover():
++                # lease expires and B takes over mid-tick, before commit
++                b = WriteLease(td, ttl=60); b.boot_id="boot-B"
++                b.acquire(now=time.time()+3600)
++            r = eng.tick(self._market(now), now=now, before_commit_hook=takeover)
++            self.assertFalse(r["ok"]); self.assertIn("fencing_refused_rolled_back", r["reason"])
++            self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0],0)
++            self.assertEqual(eng.db.execute("SELECT cash FROM account").fetchone()[0],20000.0)
++            eng.db.close()
++
++    def test_07_old_epoch_commit_rejected(self):
++        with tempfile.TemporaryDirectory() as td:
++            make_version(td,"V36",20000)
++            a = WriteLease(td); a.boot_id="boot-A"; a.acquire()
++            eng_new = self._engine(td,"V36",20000,2,"owner-B","boot-B")
++            # seed DB claim epoch2 via a tick? lease file is epoch1/A, commit_guard
++            # would refuse. Seed claim directly in txn (simulates B committed).
++            eng_new.db.execute("BEGIN IMMEDIATE")
++            claim_epoch_in_txn(eng_new.db,2,"owner-B","boot-B")
++            eng_new.db.execute("COMMIT"); eng_new.db.close()
++            eng_old = self._engine(td,"V36",20000,1,a.owner_instance_id,"boot-A")
++            r = eng_old.tick(self._market(time.time()))
++            self.assertFalse(r["ok"]); self.assertIn("fencing_refused",r["reason"])
++            self.assertEqual(eng_old.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0],0)
++            eng_old.db.close()
++
++    def test_08_four_dbs_old_writer_fencing(self):
++        budgets={"V36":20000,"V361":20000,"V362":20000,"V37A":18000}
++        with tempfile.TemporaryDirectory() as td:
++            a = WriteLease(td); a.boot_id="boot-A"; a.acquire()
++            for v,budget in budgets.items():
++                make_version(td,v,budget)
++                eng_new = self._engine(td,v,budget,5,"owner-new","boot-B")
++                eng_new.db.execute("BEGIN IMMEDIATE")
++                claim_epoch_in_txn(eng_new.db,5,"owner-new","boot-B")
++                eng_new.db.execute("COMMIT"); eng_new.db.close()
++                eng_old = self._engine(td,v,budget,4,a.owner_instance_id,"boot-A")
++                r = eng_old.tick(self._market(time.time()))
++                self.assertFalse(r["ok"], v)
++                self.assertEqual(eng_old.db.execute("SELECT initial,cash FROM account").fetchone()[:],(float(budget),float(budget)))
++                self.assertEqual(eng_old.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0],0)
++                eng_old.db.close()
++
++    def test_valid_owner_tick_commits_with_claim(self):
++        with tempfile.TemporaryDirectory() as td:
++            make_version(td,"V36",20000)
++            a = WriteLease(td); a.boot_id="boot-A"; ep=a.acquire()
++            eng = self._engine(td,"V36",20000,ep,a.owner_instance_id,"boot-A")
++            r = eng.tick(self._market(time.time()))
++            self.assertTrue(r["ok"], r)
++            self.assertEqual(read_claim(eng.db)["epoch"], ep)
++            self.assertEqual(eng.db.execute("SELECT COUNT(*) FROM second_records").fetchone()[0],1)
++            eng.db.close()
++
++class TestPreopenFresh(unittest.TestCase):
++    def test_09_collector_latest_into_preopen(self):
++        # Real collector latest.json shape (Phase3 writes fresh, but preopen
++        # must recompute; also test legacy shape without fresh field).
++        now = time.time()
++        for latest in (
++            {"symbol":"NVDA","price":100,"market_ts":now,"received_ts":now,
++             "continuity":"OK","data_quality":"OK","fresh":True},
++            {"symbol":"NVDA","price":100,"market_ts":now,"received_ts":now,
++             "continuity":"OK","data_quality":"OK"},  # no fresh field (Phase2 bug)
++        ):
++            self.assertTrue(compute_fresh(latest,now)[0])
++            with tempfile.TemporaryDirectory() as td:
++                make_version(td,"V36",20000)
++                r = pre.check_version("V36",latest,now=now,root=Path(td))
++                self.assertTrue(r["checks"]["market_fresh"], r)
++                self.assertFalse(r["ready"])  # no real worker process in temp root
++    def test_10_market_closed_cannot_ready(self):
++        now = time.time()
++        stale = {"price":141.83,"market_ts":now-86400,"received_ts":now,
++                 "continuity":"STALE_OR_MARKET_CLOSED","fresh":True}  # lying fresh ignored
++        self.assertFalse(compute_fresh(stale,now)[0])
++        with tempfile.TemporaryDirectory() as td:
++            for v,b in [("V36",20000),("V361",20000),("V362",20000),("V37A",18000)]:
++                make_version(td,v,b)
++                r = pre.check_version(v,stale,now=now,root=Path(td))
++                self.assertFalse(r["checks"]["market_fresh"], v)
++                self.assertFalse(r["ready"], v)
++
++class TestPreopenLedgerConcurrency(unittest.TestCase):
++    def test_11_two_preopen_same_phase_concurrent(self):
++        with tempfile.TemporaryDirectory() as td:
++            code = ("import sys; sys.path.insert(0,%r); sys.path.insert(0,%r);"
++                    "from datetime import datetime; from zoneinfo import ZoneInfo;"
++                    "from pathlib import Path; import daily_preopen as pre;"
++                    "now=datetime(2026,12,28,9,29,30,tzinfo=ZoneInfo('America/New_York'));"
++                    "print(pre.claim_phase('ready',now,Path(%r))[0])"
++                    % (str(ROOT/"launch"), str(ROOT/"supervisor"), td))
++            ps=[subprocess.Popen([sys.executable,"-c",code],stdout=subprocess.PIPE,text=True) for _ in range(2)]
++            outs=[p.communicate(timeout=30)[0].strip() for p in ps]
++            self.assertEqual(sorted(outs), ["CRASHED_CLAIMED_NOT_EXECUTED","EXECUTE"], outs)
++    def test_12_crash_after_claim_recovery_auditable(self):
++        with tempfile.TemporaryDirectory() as td:
++            root=Path(td); now=datetime(2026,12,28,9,29,30,tzinfo=ET)
++            action,why,claim_id = pre.claim_phase("ready",now,root)
++            self.assertEqual(action,"EXECUTE"); self.assertTrue(claim_id)
++            # crash: no finalize. Next caller must not blindly re-execute.
++            action2,why2,_ = pre.claim_phase("ready",now,root)
++            self.assertEqual(action2,"CRASHED_CLAIMED_NOT_EXECUTED")
++            rows=pre._ledger_read(root)
++            self.assertEqual([r["result"] for r in rows],["CLAIMED"])  # not EXECUTED
++            # failure finalize is FAILED, never EXECUTED
++            pre.finalize_claim("ready",now,claim_id,"FAILED",root,extra={"error":"simulated crash"})
++            self.assertEqual(pre._ledger_read(root)[-1]["result"],"FAILED")
++            self.assertEqual(pre.claim_phase("ready",now,root)[0],"DUPLICATE_SKIP")
++    def test_expired_phase_no_blind_catchup(self):
++        with tempfile.TemporaryDirectory() as td:
++            late=datetime(2026,12,28,11,0,tzinfo=ET)
++            self.assertEqual(pre.claim_phase("health",late,Path(td))[0],"EXPIRED_NOT_RUN")
++            self.assertEqual(pre.claim_phase("health",late,Path(td))[0],"DUPLICATE_SKIP")
++
++if __name__=="__main__":
++    unittest.main(verbosity=2)
