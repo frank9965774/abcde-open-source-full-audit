@@ -26,3 +26,13 @@ Order.id=uuid4 hex，提交时幂等键client_order_id查重，重复提交返�
 market_data/interfaces.py（字段/枚举/校验）、docs/INTERFACE_ARCHITECTURE.md（同步）、tests/test_interfaces.py（新增）。不改其他模块。
 ## 风险兼容
 字段改名ts_utc->ts_utc_ms破坏现有引用（当前无生产引用，仅测试）；枚举替换字符串需同步策略层接口（未实现，影响小）。
+
+## 补充（实施前最后准备）
+### PARTIALLY_FILLED 状态转换
+NEW -> PARTIALLY_FILLED（部分成交）-> FILLED（全部成交）；NEW/PARTIALLY_FILLED -> CANCELLED；NEW -> REJECTED。终态 FILLED/CANCELLED/REJECTED 不可再转换。
+### 手续费订单级固定
+每笔买入订单2.10、卖出订单2.10，多次Fill不重复收。Fill级盈亏按成交数量比例分摊，最后一笔承担舍入差额，合计严格2.10/边、往返4.20。无成交订单费用0。
+### OHLC与STALE
+拒绝NaN/Infinity等非有限价格；验证Low<=Open<=High、Low<=Close<=High。STALE：接收时间戳-数据源时间戳>5秒标记stale，不确认信号。
+### 测试清单补充
+PARTIALLY_FILLED转换合法/非法、部分成交手续费分摊合计2.10、最后一笔舍入、无成交费用0、Infinity拒绝、Open/Close越界拒绝、STALE标记。

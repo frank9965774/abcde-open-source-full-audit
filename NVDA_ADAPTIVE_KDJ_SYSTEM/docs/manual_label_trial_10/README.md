@@ -7,3 +7,5 @@
 - DROP_BOUNCE 急跌反弹：先明显急跌，后明显反弹
 - UNKNOWN 无法可靠判断
 confidence人工填0-1，reason写判断理由，ambiguous填yes/no。
+
+替换记录：样本74与77重叠25根，已替换为127（不同交易日，与其余9张无重叠，seed20261228）。旧sample_74保留审计。
