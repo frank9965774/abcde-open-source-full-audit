@@ -1,0 +1,102 @@
+INITIAL FAILURE RUN (unmodified Phase7.2 code + new final tests) 2026-12-28T05:46:20+00:00
+test_1_correct_identity_accepted (tests.test_phase7_2_final.IdentityUnit.test_1_correct_identity_accepted) ... ERROR
+test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected) ... ERROR
+test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected) ... ERROR
+test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected) ... ERROR
+test_5_no_heartbeat_in_grace_not_healthy (tests.test_phase7_2_final.IdentityUnit.test_5_no_heartbeat_in_grace_not_healthy) ... ERROR
+test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start) ... ERROR
+test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery) ... ERROR
+test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate) ... ERROR
+
+======================================================================
+ERROR: test_1_correct_identity_accepted (tests.test_phase7_2_final.IdentityUnit.test_1_correct_identity_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 47, in test_1_correct_identity_accepted
+    now, info, hb, proc = base_case()
+                          ^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 38, in base_case
+    "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
+               ^^^^^^^^^^^^^^^^
+AttributeError: module 'launcher' has no attribute 'BOOT_ID'
+
+======================================================================
+ERROR: test_2_wrong_gid_rejected (tests.test_phase7_2_final.IdentityUnit.test_2_wrong_gid_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 52, in test_2_wrong_gid_rejected
+    now, info, hb, proc = base_case(); hb["gid"] = 99999
+                          ^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 38, in base_case
+    "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
+               ^^^^^^^^^^^^^^^^
+AttributeError: module 'launcher' has no attribute 'BOOT_ID'
+
+======================================================================
+ERROR: test_3_wrong_ppid_rejected (tests.test_phase7_2_final.IdentityUnit.test_3_wrong_ppid_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 59, in test_3_wrong_ppid_rejected
+    now, info, hb, proc = base_case(); hb["ppid"] = 222
+                          ^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 38, in base_case
+    "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
+               ^^^^^^^^^^^^^^^^
+AttributeError: module 'launcher' has no attribute 'BOOT_ID'
+
+======================================================================
+ERROR: test_4_old_heartbeat_and_pid_reuse_rejected (tests.test_phase7_2_final.IdentityUnit.test_4_old_heartbeat_and_pid_reuse_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 66, in test_4_old_heartbeat_and_pid_reuse_rejected
+    now, info, hb, proc = base_case(); hb["generation_id"] = "gen-OLD"
+                          ^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 38, in base_case
+    "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
+               ^^^^^^^^^^^^^^^^
+AttributeError: module 'launcher' has no attribute 'BOOT_ID'
+
+======================================================================
+ERROR: test_5_no_heartbeat_in_grace_not_healthy (tests.test_phase7_2_final.IdentityUnit.test_5_no_heartbeat_in_grace_not_healthy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 77, in test_5_no_heartbeat_in_grace_not_healthy
+    now, info, hb, proc = base_case()  # started_at == now: inside old 3s grace
+                          ^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 38, in base_case
+    "boot_id": launcher.BOOT_ID, "version": "V36", "ts": now}
+               ^^^^^^^^^^^^^^^^
+AttributeError: module 'launcher' has no attribute 'BOOT_ID'
+
+======================================================================
+ERROR: test_6_stale_heartbeat_quarantined_before_start (tests.test_phase7_2_final.Integration.test_6_stale_heartbeat_quarantined_before_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 100, in test_6_stale_heartbeat_quarantined_before_start
+    self.assertNotEqual(info["generation_id"], "gen-STALE")
+                        ~~~~^^^^^^^^^^^^^^^^^
+KeyError: 'generation_id'
+
+======================================================================
+ERROR: test_7_tampered_gid_unhealthy_isolation_then_recovery (tests.test_phase7_2_final.Integration.test_7_tampered_gid_unhealthy_isolation_then_recovery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 119, in test_7_tampered_gid_unhealthy_isolation_then_recovery
+    print(f"7 tampered_gid V36={st['V36']['health']} reasons={st['V36']['health_reasons']} others={[st[v]['health'] for v in VERSIONS[1:]]}")
+                                                              ~~~~~~~~~^^^^^^^^^^^^^^^^^^
+KeyError: 'health_reasons'
+
+======================================================================
+ERROR: test_8_supervisor_restart_outbox_exact_no_duplicate (tests.test_phase7_2_final.Integration.test_8_supervisor_restart_outbox_exact_no_duplicate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_FINAL_STAGING/tests/test_phase7_2_final.py", line 145, in test_8_supervisor_restart_outbox_exact_no_duplicate
+    print(f"8 supervisor_restart recovered={rec['recovered']} duplicate={rec['response'].get('duplicate')} orders={c['sim_orders']} fills={c['sim_fills']} positions={c['positions']} cash={c['account']}")
+                                                                         ~~~^^^^^^^^^^^^
+KeyError: 'response'
+
+----------------------------------------------------------------------
+Ran 8 tests in 7.337s
+
+FAILED (errors=8)
+EXIT=1
