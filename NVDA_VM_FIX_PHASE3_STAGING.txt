@@ -1,0 +1,156 @@
+NVDA VM FIX Phase3 STAGING MANIFEST (not deployed)
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN
+Baseline: NVDA_VM_FIX_PHASE2_STAGING  Candidate: NVDA_VM_FIX_PHASE3_STAGING
+Tests: 40 tests OK EXIT=0; simulate_vm_replacement RESULT PASS EXIT=0
+Formal dir NVDA_EXPERIMENT_V1 source SHA before/after: UNCHANGED (98 files checked)
+Formal six processes still running, not stopped.
+
+file | phase2_sha256 | phase3_sha256 | status
+V36/config.json | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | b67380849399ae24dd4336066a56aedb45d6e28ab1b1ff854edf18c81fc351ec | UNCHANGED
+V361/config.json | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | 4d2a45b827a3566ad703e12c05d98f9dc8a743d6a179f9d1af1d0eff15eaed85 | UNCHANGED
+V362/config.json | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | 77fdaabbe4e54a0b933c6605b8150abcfa792e8ee9542593ad18803234c9ea19 | UNCHANGED
+V37A/config.json | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | a8be79cb7824d789e17197529559c16ae1f84ca5f82dc03c7ee131a56f43dc26 | UNCHANGED
+common_market_data/market_collector.py | 055b8f34d4fafbeb0a74d1508c31247299d718cca38d2a7040ce0be591982048 | 4cc03c7e7934149aed1d5ee7dcc8ed05a2106c897aa4f0056198bb79973d01cd | MODIFIED
+launch/daily_preopen.py | 2bd44903d17723984eb0c86658c3dcdd3970ea8b2dd7a4746a433a53e9332033 | c7bf4b41109f269c1bda2fa8cbe9655893fed48eeadde58c78e27ea5ac1477a3 | MODIFIED
+launch/desired_state.json | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | c522e787cda3669249db32f798ec1b95fe890a8f0e85db73d560eb18761a4532 | UNCHANGED
+launch/nvda-experiment.service | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | 1f344f8f79cfb022e8a554cd9e80ccf636e592c55e05f8cb64b07121b3e899b6 | UNCHANGED
+launch/nvda-preopen-0915.service | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | 07d2d947a0becd85d23d6a6ea3ae4e0c22f839e11dfca436339deacddbaaa5d8 | UNCHANGED
+launch/nvda-preopen-0915.timer | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | 91e384d571212e05b74bf49b89c945f00892db917d7f95d7933739bdfa9ffa86 | UNCHANGED
+launch/nvda-preopen-0920.service | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | cf37e8f837448cf0569b8b0b79dd20b39bf33788342b43260d2c8b3d84b87d58 | UNCHANGED
+launch/nvda-preopen-0920.timer | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | 9b29c1973abab6543e90260550cca74065ea697ccbbe67641521478ded202aa2 | UNCHANGED
+launch/nvda-preopen-0925.service | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | f3837a65533e6d7060b32875d431f54bcc33e8766f85ee00ec23639ae1685e81 | UNCHANGED
+launch/nvda-preopen-0925.timer | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | b9fc57cae4a44c1012073e0ab9140912632f031f9fe73e8197351be1a5448bb4 | UNCHANGED
+launch/nvda-preopen-0929.service | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | d9ae637637181d50c58d66de06239a595010323b7d809a60ec431ec6e8503418 | UNCHANGED
+launch/nvda-preopen-0929.timer | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | 0313f4ce0a4d77240401505aa328af4e434042748d5cc004f940d9b785c7abf1 | UNCHANGED
+launch/restart.sh | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | e77cc334f4cce9f3ac3d414bf00e5fd1f44e4b6bfff7b976da6aec0abdbf25a7 | UNCHANGED
+launch/restore_systemd.sh | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | 184376da1ec83ea3c2d4aa37f1f6469f0e2034b57ef5a212a7c55ef66dbd04e8 | UNCHANGED
+launch/start.sh | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | 0b27caf89be3c9145c8f263720161e132fa8ecfd45c35a47d3b89405a44770a6 | UNCHANGED
+launch/status.sh | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | d010d76cf40831f679bb7484ed82403e8b1375522bdf50a21c4f649cd1c4c625 | UNCHANGED
+launch/stop.sh | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | 3608894b4e05dd6a8634d4259dc2bfbfb32cde2220a00ae44efdc8646817f9c3 | UNCHANGED
+launch/watchdog.sh | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | 2f6b84872c4ef6ef7de0b014ad7f9ad1af9c54a3ccf68cd879e09a2f05f16a7f | UNCHANGED
+reports/DIFF_PHASE3.patch | ABSENT | 22c180c0994e6d073b60d9c3c837ae24c28ae94f3e85fe67867be2ffb7fa926c | NEW
+reports/FIX_NOTES_PHASE3.md | ABSENT | 030e47a059a6e03122cc2927ef642a8c4cb1486303de427df332e68d9f1c1c36 | NEW
+reports/TEST_REPORT_PHASE3.md | ABSENT | 47498aa9ed77f382ffc7d6821624233c679a33ad2ff4951bf9efa3b1b7d97545 | NEW
+reports/test_raw.log | 65fa3d5d510a827be324cce6eae8cae7ef213223eb199b222f89e3cd8707f106 | ab2ee909f7e32ab3798418035d8d2504b00db4e0c4467b64470361cc42dddf74 | MODIFIED
+supervisor/data_gap.py | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | 953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350 | UNCHANGED
+supervisor/db_fencing.py | ABSENT | b312d638049dc072ef5efb8af164dc666eec46cb3c05e3b8f1609d3be06f2656 | NEW
+supervisor/db_guard.py | 2bfa38cc9cdfa73b482f3bc481fa217c69f7d4e887cd3a12481e822bb2f5f63c | 2bfa38cc9cdfa73b482f3bc481fa217c69f7d4e887cd3a12481e822bb2f5f63c | UNCHANGED
+supervisor/engine.py | cef4bf9a68e1fd7485762ec46c00e2b1a767ec74afb6e584fdd8577eeba37e52 | bffd628f529a7118737a5d5e05aec2c91677f45c66afd102148bf8690a979b81 | MODIFIED
+supervisor/latest_io.py | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | 493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde | UNCHANGED
+supervisor/lease_fencing.py | 250c154f244fad71969cc0c6887f7d85eb88b5378bc481fbd35bf406c83a8f12 | a092d0f6db7b7b1bea2c2b6268ae361815ca9ce2f3fa2cecd873abfaf25b9f4b | MODIFIED
+supervisor/market_freshness.py | ABSENT | 9b321a4ecfb7fb874d940cedfe0bb414dcde57318bf27ffa9822f2f9bfc3a99c | NEW
+supervisor/market_time.py | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | 936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c | UNCHANGED
+supervisor/readonly_api.py | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d | UNCHANGED
+supervisor/startup_guard.py | ABSENT | e7711dc8498d7241ed0448556998a68fd123e8c5abc0231e36ec01cf65d24625 | NEW
+supervisor/supervisor.py | 196fd540e7bc33234b2af3c136c9f66bf622e7e0240299b3758e9be01451e78e | 64b335a036b5cfbebddadcfab5d9199eac1836a0d9ad944d2179b5a7cdc5b8f2 | MODIFIED
+supervisor/worker.py | bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044 | a875261229eddfe14533c3529e7aa67f9241912060e45faf4d4216f4fb5f99c0 | MODIFIED
+tests/simulate_vm_replacement.py | 663de040ae13ed8fd52ac3f4d0eaf5e52ca1fd52540af0cc6b13bdfefa02c47a | 0eadde3e013bd711209b2fac4e22f18235327194476794474ce76ede62f79354 | MODIFIED
+tests/test_phase2_staging.py | 27cebdd01c71517766212a5c6604f455d44e91b9426babd30cb452e07aded1d0 | 3d6499c50c99bce4cbda715bd8c6c8411eda52f7a8e690bf6fb6d9a8e2701060 | MODIFIED
+tests/test_phase3_staging.py | ABSENT | 21eb27c3e3bad1ddfbe57f20bedc3e4451a426caabd879ae943e763222671c9e | NEW
+
+
+# NVDA VM FIX Phase3 STAGING 修复说明（未部署）
+
+SAFETY_GATE=BLOCKED broker_orders=FORBIDDEN。只在 NVDA_VM_FIX_PHASE3_STAGING
+隔离目录修复；正式目录 NVDA_EXPERIMENT_V1 未修改、六进程未停、策略/资金/
+正式 DB 未改、未连券商、watchdog 15 分钟频率未改、未处理缩短恢复延迟。
+等待 ChatGPT 第三轮独立审计，禁止自行部署。
+
+## P0-1 同 boot_id 重复 supervisor 错误接管 — PARTIAL PASS（离线）
+- 新增 supervisor/startup_guard.py：启动顺序改为 本机 flock（非阻塞）
+  -> /proc 精确 cmdline 扫描其他 supervisor -> 跨 VM lease。
+  重复实例在第一步 exit 75，根本不触碰 lease，epoch 不变，正常实例
+  heartbeat 不受影响（test_01/02/03）。
+- lease 身份改为 (owner_instance_id uuid, boot_id, epoch)；PID 只记录审计，
+  不作存活/身份证明。同 boot 活租约无条件接管已删除：无本地排除证明
+  一律拒绝；证明 = 持本机锁 + /proc 零其他 supervisor + boot 匹配，
+  证明写入租约 takeover_proof。旧实例真退出（释放/过期+心跳陈旧，或
+  本地排除证明）才可接管 epoch+1。
+- supervisor.py 改用 StartupGuard，env 注入 epoch/owner/boot 给 worker；
+  有序停止 release lease。
+- NOT VERIFIED：真实 cell 上 systemd 重启路径、跨 cell flock 一致性。
+
+## P0-2 lease heartbeat/acquire 并发覆盖 — PARTIAL PASS（离线）
+- acquire/heartbeat/release/commit_guard 全部同一 lease mutex
+  (write_lease.lock flock) 内 read-check-write 原子临界区。
+- heartbeat 校验 owner_instance_id+boot_id+epoch，过期不续期，被接管
+  写零字节拒绝（test_04/05、expired heartbeat）。
+- DB 层事务 fencing 见 P0-3，不再只靠 JSON epoch 宣称 fencing。
+- NOT VERIFIED：两 cell 并发共享持久卷时 flock/SQLite 锁一致性
+  guest 内无法证明；若平台锁不一致，跨 cell 互斥不保证。保持 BLOCKED，
+  不假装解决。
+
+## P0-3 Engine DB 写入 fencing — PARTIAL PASS（离线）
+- 新增 supervisor/db_fencing.py：fencing claim 存每库 state 表，
+  BEGIN IMMEDIATE 内 claim_epoch_in_txn 校验/更新，与业务写同事务。
+  旧 epoch、同 epoch 异 owner 一律拒绝并回滚。
+- engine tick 全事务化：BEGIN IMMEDIATE -> claim -> 策略写 ->
+  lease commit_guard（持 lease mutex 复核身份）-> COMMIT。
+  接管发生在事务中途时 commit_guard 拒绝并回滚（test_06）；
+  旧 epoch 提交被拒（test_07）；四库分别验证（test_08）。
+  worker PROCESS_RESTART 事件走同一 guarded 事务。
+- 策略交易逻辑未改（KDJ/金叉/止盈止损/冷却/J 退出参数与代码路径不变，
+  仅事务包裹与 fresh 计算统一）；资金历史回滚不丢失已测。
+- NOT VERIFIED：真实双 cell 并发写、真实盘中成交链路。
+
+## P1-4 盘前 READY fresh 字段 — PASS（离线）
+- 新增 supervisor/market_freshness.py 统一定义 compute_fresh：
+  continuity=OK + market_ts 年龄<=120s + received 年龄<=10s + 未来偏移
+  限制。collector 写入 fresh/fresh_reason 仅供观测；engine 与
+  daily_preopen 一律重算，永不信任存储 fresh。休市陈旧永不 fresh，
+  即使 fresh=true 造假也被忽略（test_09/10，四版本 NOT READY）。
+- check_version 增加 root/now 参数与 process_identity：pid 文件不作
+  证明，/proc cmdline 必须精确等于本 root worker+版本，09:29 真实反映。
+
+## P1-5 盘前账本并发 — PASS（离线）
+- claim_phase：ledger flock 内 decision+CLAIMED append 原子完成，
+  同日同阶段并发只有一个 EXECUTE（test_11 双进程）。
+- finalize_claim：EXECUTED/FAILED 同锁追加；失败记 FAILED 不伪装；
+  claim 后崩溃留 CLAIMED 可审计，后续 CRASHED_CLAIMED_NOT_EXECUTED
+  不盲目重跑（test_12）；过期 EXPIRED_NOT_RUN 不补跑。
+- main 异常自动 finalize FAILED 后重抛。
+
+## 修改文件清单
+新增：supervisor/startup_guard.py、supervisor/db_fencing.py、
+supervisor/market_freshness.py、tests/test_phase3_staging.py、reports/*
+修改：supervisor/lease_fencing.py、supervisor/supervisor.py、
+supervisor/engine.py、supervisor/worker.py、
+common_market_data/market_collector.py、launch/daily_preopen.py、
+tests/test_phase2_staging.py（same-boot 规则更新）、
+tests/simulate_vm_replacement.py（真实时钟租约）
+未改：四版本 config、9 unit、restore/start/stop/restart/status/watchdog、
+db_guard/data_gap/latest_io/market_time/readonly_api。
+完整 diff：reports/DIFF_PHASE3.patch（相对 Phase2）。
+
+
+# Phase3 测试报告（隔离 STAGING，实际执行）
+
+命令：timeout 180 python3 -m unittest -v tests.test_phase3_staging tests.test_phase2_staging
+结果：Ran 40 tests OK，EXIT=0（Phase3 新增 16 + Phase2 回归 24）
+命令：python3 tests/simulate_vm_replacement.py
+结果：RESULT PASS，EXIT=0
+原始日志：reports/test_raw.log
+
+12 项专项映射：
+1 同 boot 两 supervisor 同时启动 PASS test_01（双进程一胜一 duplicate，epoch=1）
+2 原运行重复启动 PASS test_02（拒绝 epoch 不变）
+3 第二被拒后原 heartbeat 有效 PASS test_03
+4 heartbeat 与 acquire 同时 PASS test_04（同 mutex 串行，最终 epoch2/B）
+5 旧 heartbeat 不覆盖新 epoch PASS test_05
+6 lease 接管在 DB 事务中途 PASS test_06（回滚，0 second_records，资金不变）
+7 旧 epoch 事务提交被拒 PASS test_07
+8 四库旧 writer fencing PASS test_08（V36/V361/V362/V37A）
+9 collector 原始 latest 传盘前 PASS test_09（含无 fresh 旧形状）
+10 休市不能 READY PASS test_10（四版本，造假 fresh 被忽略）
+11 两盘前进程同阶段 PASS test_11（一 EXECUTE 一 CRASHED_CLAIMED）
+12 盘前中途崩溃恢复 PASS test_12（CLAIMED 可审计、不重跑、FAILED 不伪装）
+
+判定汇总：
+P0-1 PARTIAL PASS（离线；真实 systemd/cell 路径 NOT VERIFIED）
+P0-2 PARTIAL PASS（离线；跨 cell flock/SQLite 锁一致性 NOT VERIFIED）
+P0-3 PARTIAL PASS（离线；真实双 cell 并发/盘中成交 NOT VERIFIED）
+P1-4 PASS（离线）
+P1-5 PASS（离线）
+SAFETY_GATE BLOCKED PASS（config+代码+测试）
+恢复延迟：本轮不处理，未改 15 分钟 watchdog，NOT VERIFIED 不变。
+正式目录未改：见 MANIFEST_PHASE3.txt SHA 前后对照。
