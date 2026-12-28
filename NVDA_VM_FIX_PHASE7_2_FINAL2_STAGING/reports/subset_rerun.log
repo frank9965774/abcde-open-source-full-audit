@@ -1,0 +1,102 @@
+FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart) ... FAIL
+test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover) ... FAIL
+test_J_backup_restore_100_each (tests.test_phase6_regression.Phase6.test_J_backup_restore_100_each) ... J backup_restore=400/400 (100 each)
+ok
+test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal) ... FAIL
+test_L_disk_full_and_locked (tests.test_phase6_regression.Phase6.test_L_disk_full_and_locked) ... L locked_first_ok=False code=DB_ERROR_FAIL_CLOSED retry_ok=True
+L disk_full_simulated_max_page_count=True integrity=ok
+ok
+test_M_stale_gap_closed (tests.test_phase6_regression.Phase6.test_M_stale_gap_closed) ... M stale_buy_rejected=True stale_record_ok=True orders=0
+ok
+test_N_strategy_regression (tests.test_phase6_regression.Phase6.test_N_strategy_regression) ... FORMAL_SOURCE_MANIFEST {'supervisor_dir': '/home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor', 'files': {'data_gap.py': '953331150c8637e8bd537e74b710603b76e93748d6a7f081c58fedbedba66350', 'engine.py': '8ea5184f6d4492f9e9347cae63865e0b5a88a046028cc1cc21be19aef3eaf2c6', 'latest_io.py': '493dcb9f5d3ee0f8de73905ae8095cacb1d5d38bbbf9ac52944ac3074c197fde', 'market_time.py': '936055c54e391974ab496ebfa4470698b5ed08fed483b74d9c472302b185a19c', 'readonly_api.py': 'f4bea2bf8a24636e9af0ede2f68c01d4ff73a8ab3d94b33e2d543f26070fe37d', 'supervisor.py': '71915b6cc7bbacf1740cadbcc4ffa7e63d3fa0878e76e32fe5ef2787db678074', 'worker.py': 'bff44d756bbdb751b9e9a6c38c8700797b69c032e63903e33ad5472ad921b044'}}
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 130674 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py:229: ResourceWarning: unclosed file <_io.FileIO name=3 mode='rb' closefd=True>
+  c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 130689 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py:229: ResourceWarning: unclosed file <_io.FileIO name=4 mode='rb' closefd=True>
+  c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.12/subprocess.py:1127: ResourceWarning: subprocess 130748 is still running
+  _warn("subprocess %s is still running" % self.pid,
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/staging/writer/writer.py:229: ResourceWarning: unclosed file <_io.FileIO name=5 mode='rb' closefd=True>
+  c.execute(f"UPDATE trades SET {col}=? WHERE {col} IS NULL AND exit_ts+?<=?",(price,mins*60,now))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+N V36 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V361 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V362 formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N V37A formal_vs_worker_signals=[('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('BUY', 'BUY'), ('SELL', 'SELL'), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', ''), ('', '')]
+N strategy_regression signals_equal=PASS fees=2.10/2.10/4.20
+ok
+test_writer_guards (tests.test_phase6_regression.Phase6.test_writer_guards) ... guards missing_account_no_autoinit=PASS safety_gate=PASS
+ok
+test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix) ... FAIL
+
+======================================================================
+FAIL: test_2_long_lived_daemons_real_ipc_and_restart (tests.test_phase7_1.Phase71.test_2_long_lived_daemons_real_ipc_and_restart)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_1.py", line 46, in test_2_long_lived_daemons_real_ipc_and_restart
+    root=make_root();w,_=start_writer(root);clients={v:WorkerClient(root,v,timeout=5) for v in VERSIONS}
+                         ^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7_1.py", line 13, in start_writer
+    p=start_supervisor(root,env_extra);return p,registry(root)["writer"]["ready"]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py", line 9, in start_supervisor
+    line=p.stdout.readline(); assert "SUPERVISOR_READY" in line,line
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Traceback (most recent call last):
+
+
+======================================================================
+FAIL: test_writer_crash_all_workers_pause_then_recover (tests.test_phase7.Phase7IdentityRetry.test_writer_crash_all_workers_pause_then_recover)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7.py", line 122, in test_writer_crash_all_workers_pause_then_recover
+    root=make_root();w=start_writer(root);clients={v:WorkerClient(root,v,timeout=1) for v in VERSIONS}
+                       ^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase7.py", line 18, in start_writer
+    return start_supervisor(root,env_extra)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py", line 9, in start_supervisor
+    line=p.stdout.readline(); assert "SUPERVISOR_READY" in line,line
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Traceback (most recent call last):
+
+
+======================================================================
+FAIL: test_K_socket_permissions_illegal (tests.test_phase6_regression.Phase6.test_K_socket_permissions_illegal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase6_regression.py", line 128, in test_K_socket_permissions_illegal
+    root=make_root(); srv=start_supervisor(root)
+                          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py", line 9, in start_supervisor
+    line=p.stdout.readline(); assert "SUPERVISOR_READY" in line,line
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Traceback (most recent call last):
+
+
+======================================================================
+FAIL: test_O_fault_recovery_matrix (tests.test_phase6_regression.Phase6Faults.test_O_fault_recovery_matrix)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/test_phase6_regression.py", line 199, in test_O_fault_recovery_matrix
+    root=make_root(); srv=start_supervisor(root)
+                          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/NVDA_VM_FIX_PHASE7_2_STAGING/tests/supervisor_fixture.py", line 9, in start_supervisor
+    line=p.stdout.readline(); assert "SUPERVISOR_READY" in line,line
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Traceback (most recent call last):
+
+
+----------------------------------------------------------------------
+Ran 9 tests in 99.510s
+
+FAILED (failures=4)
