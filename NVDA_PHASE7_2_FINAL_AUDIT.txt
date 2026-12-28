@@ -1,0 +1,62 @@
+# 数据缺口报告
+2026-12-28 13:13:53-13:28:51 CST四版各缺898.2-898.4秒second_records，及对应minute_records/heartbeat/collector行情。休市时段market_ts停留在1798135200，缺失为本地记录与行情轮询，非真实成交数据；不得伪造/合成回填，已明确data_not_backfilled。
+历史同类缺口(DB实测): 01:28-01:42Z 851.7s、01:48-01:58Z 576.5s、02:14-02:28Z 809.9s、02:45-02:57Z 736.4s、02:59-03:12Z 771.1s、05:13-05:28Z 898.3s。均为watchdog 15分钟周期恢复延迟，盘中发生将同样缺失，真实盘中影响NOT VERIFIED。
+判定: 缺口记录PASS，数据完整性PARTIAL，恢复延迟FAIL（架构限制，watchdog频率按指令不改）。
+# GID身份验证
+- Writer入口: SO_PEERCRED取uid+gid，process()同时校验peer_uid与peer_gid版本绑定，错误GID拒绝 PEER_GID_VERSION_BINDING。PASS
+- Worker heartbeat.json含gid，writer_heartbeat.json含gid。字段存在 PASS
+- Supervisor _check_health: healthy=alive and age<=3 and hb.pid==info.pid and hb.uid==exp_uid。未校验hb.gid、未读/proc/PID/status、未校验ppid。registry gid为期望常量直接写入status，非实测比对。FAIL/PARTIAL
+- drop_privileges(7.1): real/effective/saved UID/GID+groups+capabilities全验，PASS（STAGING证据）
+- 正式进程: 六进程UID/GID均为0/0（/proc实测），无身份隔离，正式部署BLOCKED。
+判定: STAGING数据面PASS，Supervisor监控面PARTIAL，正式BLOCKED。
+建议: _check_health增加hb.gid==exp_gid且hb.ppid==supervisor pid，spawn前删除旧heartbeat，取消或缩短3秒宽限。
+# Phase 7.2 独立验收补充审计
+日期 2026-12-28，只读审计，未修改正式/STAGING归档，未部署。
+## 判定
+- Supervisor心跳身份验证: PARTIAL（验PID+UID+ts，未验GID，见GID报告）
+- WorkerClient只连Supervisor管理Worker: PASS（STAGING源码+测试证据）
+- 重复Worker/孤儿/重复Writer: PASS（STAGING实测进程恒6；正式当前六进程各1）
+- 旧心跳误认新进程: PARTIAL（PID+新鲜度双重防误认；启动3秒宽限期例外）
+- Supervisor重启Outbox/待确认TICK完整: PASS（STAGING测试证据，持久Outbox）
+- 正式VM中断恢复: PARTIAL（恢复成功，15分钟缺口永久存在）
+- 正式部署: BLOCKED / NOT DEPLOYED；SAFETY_GATE=BLOCKED
+- 跨Cell/真实盘中/平台回收原因: NOT VERIFIED
+## A项逐条
+1. UID+GID: Writer对Worker连接SO_PEERCRED同时验uid+gid（writer.py:77-85,310,327 PEER_GID_VERSION_BINDING）；Supervisor心跳只验pid+uid+age（launcher.py _check_health），registry的gid为期望常量未与heartbeat/proc比对。结论PARTIAL。
+2. /proc vs heartbeat vs status: STAGING测试日志TOPOLOGY/PROC记录PID/PPID/UID/GID一致（supervisor2087 writer2088 uid/gid61001 workers61011-14）；heartbeat.json含pid/ppid/uid/gid/ts，writer_heartbeat含pid/uid/gid/ts；supervisor_status含pid/ppid/uid/gid/started_at/restarts/health/heartbeat_pid。字段齐全但Supervisor未消费heartbeat gid/ppid。
+3. PID/PPID/UID/GID/启动时间: registry记录齐全，测试证据一致 PASS。
+4. WorkerClient: 无subprocess/Popen/_ensure_daemon，只连control UDS，无Supervisor时BLOCKED零创建 PASS。
+5. 重复/孤儿: STAGING进程恒6，Supervisor SIGKILL后PDEATHSIG孤儿=[] PASS；正式当前44968/45006-45010各1，PPID链正确。
+6. 旧心跳: hb pid必须等于当前info pid且age<=3s，旧心跳pid不同/ts陈旧双重拒绝；但spawn后3秒内healthy宽限（launcher: if not healthy and alive and started<3s: healthy=True）期间不验心跳，且spawn不清除旧heartbeat文件。PID复用+3秒内旧文件理论误认窗口极小但存在。PARTIAL。
+7. Outbox: 每版独立持久Outbox，发送前落盘，Supervisor重启后exact重发，Phase7 D/E 100/100。PASS（STAGING）。
+8. 发现问题只记录，未改正式。
+## 未解决
+Supervisor心跳补GID+PPID校验、启动宽限期收紧/spawn清旧心跳、跨Cell、真实盘中、正式systemd身份部署、平台回收原因、watchdog 15分钟恢复延迟。
+# 进程重复审计
+STAGING: Supervisor唯一管理者，1 Writer+4 Worker+1 Supervisor=6，10000请求期间恒6，WorkerClient零spawn，Supervisor SIGKILL孤儿=[]。PASS
+正式当前(2026-12-28 13:37 CST只读): supervisor44968(PPID1) collector45006 workers45007-45010(PPID44968)各1，无重复无孤儿，UID/GID 0/0。PASS（单Cell当前快照）
+双Writer风险: 正式无Writer（未部署）；STAGING flock唯一实例。跨Cell双写 NOT VERIFIED（Phase4）。
+VM恢复后: restore case=A单次启动，无重复启动证据，signal_events每版仅1条PROCESS_RESTART(pid45007-45010)。PASS
+# 正式VM中断事故报告 2026-12-28
+## 时间线(CST)
+- 13:13:20 新cell开机(uptime -s 05:13:20Z)，boot 3c00777c-56fd-4dd4-90b6-741508db23ae，前boot 84ca5bc7-c88e-4074-90bc-de4abf62f5b2
+- 13:13:53 四版second_records最后一条(05:13:53Z)，旧六进程(1962/2000-2004)停止
+- 13:13:53-13:28:51 中断898.3秒(约15分钟)，无秒级/分钟/心跳记录
+- 13:28:50 watchdog restore开始，CELL_REPLACED+GAP记录(data_not_backfilled)
+- 13:28:51 supervisor44968+collector45006+workers45007-45010启动，second_records恢复，signal_events PROCESS_RESTART
+- 13:28:52 restore_done case=A
+注: recovery.log GAP from字段为上次restore时间(03:12:20Z)非最后心跳，实际缺口以DB second_records为准898秒。日志口径缺陷记录在案。
+## 原因
+/为overlay upperdir=/run/hatch/overlay/upper fsync=volatile，/etc/systemd/system在易失层，cell替换后9 unit丢失；/home/hatch为btrfs持久卷，workspace/DB/canonical unit保留。平台回收触发原因guest内不可见 NOT VERIFIED。
+## watchdog恢复
+restore_systemd.sh SHA校验9 unit后安装；实测/etc与launch源9文件SHA逐一一致（见SHA清单附录/审计日志）；service+4 timer enabled/active，下次14:15/14:20/14:25/14:29Z=22:15/22:20/22:25/22:29 CST，Persistent=false。
+## 数据对比
+四库integrity ok，资金20000/20000/20000/18000，positions/sim_orders/sim_fills/trades=0，fresh=1记录0，signal非空0；历史未清零，中断前后仅新增PROCESS_RESTART与恢复后second/minute记录。无重复启动/孤儿/双Writer。
+## 安全
+latest.json continuity=STALE_OR_MARKET_CLOSED fresh=false，engine fresh门阻断买卖（engine.py:65,92,111），无模拟成交未伪造。SAFETY_GATE=BLOCKED。
+判定: 恢复PARTIAL PASS，缺口永久存在，今晚timer触发条件就绪但真实开盘NOT VERIFIED。
+d3d8a0c957874e4c38e63adfcc33ae88f3510b316c96c12d792c0e64ede9f09b  DATA_GAP_REPORT.md
+6d536b953b15c47be3bbc67cdd1d1eac6d5004ba58c3825620b4a567f9b03d51  GID_IDENTITY_VERIFICATION.md
+34763508c1b8037f7bdd0d40dff413f54171cc342770bec358fb69206faac6b6  PHASE7_2_FINAL_AUDIT.md
+18c72f7dd8260267810132d81356db8171b1e2356a480d94c307615608be0d08  PROCESS_DUPLICATE_AUDIT.md
+f62cbeb2e5c0fa5d547c34193d3f536231cab831f09026d8b7794dea849d39d2  VM_OUTAGE_INCIDENT_REPORT.md
