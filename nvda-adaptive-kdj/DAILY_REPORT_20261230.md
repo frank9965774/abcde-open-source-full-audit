@@ -23,3 +23,34 @@
   滑点n=0,P8 BLOCKED_HUMAN,待独立审计,NOT DEPLOYABLE。
   全量530 passed(573.32s)。
 - ENG第十六轮独立审计PASS(P3范围): 探针32/32,manifest重算47/47 drift={},定向25 passed,全量530未独立复跑;无P0/P1/P2。holdout 0/13,滑点n=0,P8 BLOCKED_HUMAN,NOT DEPLOYABLE。
+- ENG第十七轮 P3残余整改: ENOTDIR分类lstat翻转根除(探针打开
+  O_NOFOLLOW|O_NONBLOCK不带O_DIRECTORY,symlink ELOOP/文件fifo
+  fstat分类,不查事后lstat,探针fd即钉住目录),_acquire_anchor
+  failures改必填不再静默,best-effort文案修正(仅文案);持锁后
+  按名操作残余保留披露未根治。+13测试,定向68 passed,全量543
+  passed(583.74s),重冻结47文件manifest 2b7784f0 drift={}。
+  holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN 0/100,
+  待独立审计,NOT DEPLOYABLE。
+- ENG第十七轮 P3残余整改: ENOTDIR lstat标签翻转根除(探针打开
+  O_NOFOLLOW|O_NONBLOCK,ELOOP判symlink/fstat判文件fifo,不查事后
+  lstat),_acquire_anchor failures改必填消除静默,best-effort文案
+  修正;持锁后按名操作保留披露。+13测试,全量543 passed
+  (583.74s),重冻结47文件manifest 2b7784f0 drift={}。独立审计
+  PASS(P3范围,探针51/52,定向28 passed,全量未独立复跑),无
+  P0/P1/P2。holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN,
+  NOT DEPLOYABLE。
+- ENG第十八轮 P3残余(1): 持锁后claim/anchor/result/tmp
+  操作全钉目录fd(dir_fd+O_NOFOLLOW),双目录换symlink/真实
+  目录victim零写入零删除;残余换lock/硬链接victim/输入按名
+  读取/设备节点NOT VERIFIED保留披露。+10测试,全量553
+  passed(757.02s),重冻结47文件manifest 1e7ffb27 drift={}。
+  holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN 0/100,
+  待独立审计,NOT DEPLOYABLE。
+- ENG第十八轮独立审计PARTIAL(P3范围): 无P0/P1/P2,探针8/9
+  核心声称实证,manifest重算47/47=1e7ffb27 drift={},定向
+  23 passed,全量553未独立复跑。新P3未披露残余: holdout
+  入口缺失时result-exists同步仍按名写in-dir claim,植入
+  symlink可覆写victim claim名文件(同uid+预置前提,不破
+  one-shot);"全部钉住/零写入"需加缺失目录分支限定。
+  下一轮修分支+措辞后复审。holdout 0/13,滑点n=0,P8
+  BLOCKED_HUMAN,NOT DEPLOYABLE。
