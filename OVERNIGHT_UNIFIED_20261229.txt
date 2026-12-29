@@ -1,0 +1,1184 @@
+
+================================================================================
+FILE: UNIFIED_DEMO_RUNNER/paper_mirror.py bytes=21211 sha256=f9e24371df89bcb4a8e7604b39fe9a5f5d06b74e2b1cc3fe195fcdb6fe437465
+================================================================================
+#!/usr/bin/env python3
+"""UNIFIED DEMO RUNNER - four versions, one coordinator, Demo only.
+frank 2026-12-29: V36/V361/V362/V37A unified independent channel.
+Only lb_papertrading; formal SAFETY_GATE stays BLOCKED, no live orders.
+
+Round 3: the eight round-2 safety modules are integrated into the
+main signal flow (not side modules):
+  safety.quota        SharedSellQuota   - shared sellable pool, reserved=0
+  safety.atomic_lock  AtomicLock        - in-process + cross-process flock
+  safety.reservation  ReservationManager- sell qty reserved before order
+  safety.partial_fill apply_fill        - held moves by executed qty only
+  safety.timeout      FillTimeoutMachine- fill confirmation state machine
+  safety.recovery     recover/save_state- restart recovery, corrupt=blocked
+  safety.reconcile    reconcile         - 4-version held vs broker
+  safety.v37a_guard   decision          - all four versions allowed, unknown rejected
+
+Fail-closed BLOCKED (st['blocked']=True, no further orders until
+manual reconcile + reconcile_and_unblock) on: position mismatch,
+unknown order status, insufficient sellable quantity, corrupt state,
+unknown reservations after restart, submit/poll network failure,
+fill timeout. Mock tests do NOT verify real Longbridge behaviour;
+real partial-fill status strings etc. remain UNVERIFIED.
+"""
+import sqlite3, json, time, sys, os, copy
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from safety.quota import SharedSellQuota
+from safety.atomic_lock import AtomicLock
+from safety.reservation import ReservationManager, ReservationError
+from safety.partial_fill import apply_fill, TERMINAL as TERMINAL_STATUSES
+from safety.timeout import FillTimeoutMachine
+from safety.recovery import recover, save_state
+from safety.reconcile import reconcile
+from safety.v37a_guard import decision as guard_decision
+
+VERSIONS = ['V36', 'V361', 'V362', 'V37A']
+MIRROR = {'V36', 'V361', 'V362', 'V37A'}  # unified: all four order via this one coordinator
+BUDGET = {'V36': 20000, 'V361': 20000, 'V362': 20000, 'V37A': 18000}
+STATE = os.environ.get('PAPER_MIRROR_STATE',
+    '/home/hatch/workspace/UNIFIED_DEMO_RUNNER/unified_state.json')
+LOG = os.environ.get('PAPER_MIRROR_LOG',
+    '/home/hatch/workspace/UNIFIED_DEMO_RUNNER/unified.log')
+LOCK_PATH = os.environ.get('PAPER_MIRROR_LOCK') or None
+RESERVED_LEFTOVER_QTY = 0  # unified channel: no external runner, no reserved leftover
+FILL_POLL_TIMEOUT_S = float(os.environ.get('PAPER_MIRROR_FILL_TIMEOUT', '30'))
+FILL_POLL_INTERVAL_S = float(os.environ.get('PAPER_MIRROR_FILL_INTERVAL', '2'))
+KNOWN_PENDING_STATUSES = {'NewStatus', 'WaitToNew', 'PendingStatus',
+                          'PartiallyFilledStatus', 'WaitToReplace',
+                          'PendingReplaceStatus', 'WaitToCancel',
+                          'PendingCancelStatus'}
+
+
+# --- Session-aware order body (2026-12-29 frank: overnight params = regular) ---
+# REGULAR: market order as before. OVERNIGHT: limit + outside_rth=OVERNIGHT
+# (verified 1-share Demo fill 2026-12-29 10:41 CST). PRE/POST: limit +
+# outside_rth=ANY_TIME. Limit buffer 0.10% from signal price so the order
+# is marketable; strategy params (KDJ/TP/SL/cooldown/J) unchanged.
+LIMIT_BUFFER_PCT = float(os.environ.get('PAPER_MIRROR_LIMIT_BUFFER', '0.001'))
+
+def session_at(ts=None):
+    from datetime import time as _t
+    dt = datetime.fromtimestamp(ts or time.time(), ZoneInfo('America/New_York'))
+    t, wd = dt.time(), dt.weekday()
+    if t >= _t(20, 0):
+        return 'OVERNIGHT' if wd in (6, 0, 1, 2, 3) else 'CLOSED'
+    if t < _t(4, 0):
+        return 'OVERNIGHT' if wd in (0, 1, 2, 3, 4) else 'CLOSED'
+    if wd >= 5:
+        return 'CLOSED'
+    if t < _t(9, 30):
+        return 'PRE'
+    if t < _t(16, 0):
+        return 'REGULAR'
+    return 'POST'
+
+def build_order_body(side, qty, price, ts=None):
+    sess = session_at(ts)
+    body = {'symbol': 'NVDA.US',
+            'side': 'Buy' if side == 'BUY' else 'Sell',
+            'submitted_quantity': str(int(qty)), 'time_in_force': 'Day'}
+    if sess == 'REGULAR':
+        body['order_type'] = 'MO'
+        return body, sess
+    if not price or float(price) <= 0:
+        return None, sess
+    buf = LIMIT_BUFFER_PCT
+    limit = float(price) * (1 + buf) if side == 'BUY' else float(price) * (1 - buf)
+    body['order_type'] = 'LO'
+    body['submitted_price'] = f'{limit:.2f}'
+    body['outside_rth'] = 'OVERNIGHT' if sess == 'OVERNIGHT' else 'ANY_TIME'
+    return body, sess
+
+
+def refresh_reserved():
+    return 0  # unified: V37A held is inside this state, nothing external
+
+def log(*a):
+    s = datetime.now(ZoneInfo('Asia/Shanghai')).isoformat() + ' ' + \
+        ' '.join(str(x) for x in a)
+    print(s, flush=True)
+    try:
+        with open(LOG, 'a') as f:
+            f.write(s + '\n')
+    except OSError:
+        pass
+    return s
+
+
+def alert(*a):
+    return log('ALERT', *a)
+
+
+def decide_sell_qty(held, local_qty):
+    held = int(held or 0)
+    local_qty = int(local_qty or 0)
+    if held <= 0:
+        return 0
+    return min(held, local_qty) if local_qty > 0 else held
+
+
+def broker_snapshot(stock_resp):
+    lst = ((stock_resp or {}).get('data') or {}).get('list') or []
+    if not lst:
+        return None
+    avail = qty = None
+    for info in lst[0].get('stock_info') or []:
+        if info.get('symbol') == 'NVDA.US':
+            avail = int(float(info.get('available_quantity') or 0))
+            raw_q = info.get('quantity')
+            qty = int(float(raw_q)) if raw_q is not None else avail
+    if avail is None:
+        avail = qty = 0
+    return {'channel': lst[0].get('account_channel'),
+            'quantity': qty, 'available': avail}
+
+
+def available_sellable(stock_resp, reserved=RESERVED_LEFTOVER_QTY):
+    snap = broker_snapshot(stock_resp)
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        return None
+    return SharedSellQuota(snap['available'], reserved).pool
+
+
+def confirm_fill(call_fn, lb_order_id, timeout_s=None, interval_s=None,
+                 sleep_fn=time.sleep, now_fn=time.time):
+    if timeout_s is None:
+        timeout_s = FILL_POLL_TIMEOUT_S
+    if interval_s is None:
+        interval_s = FILL_POLL_INTERVAL_S
+    machine = FillTimeoutMachine(timeout_s=timeout_s, now_fn=now_fn)
+    deadline = now_fn() + timeout_s
+    while True:
+        try:
+            today = call_fn('/v1/trade/order/today')
+        except Exception as e:
+            alert('FILL_POLL_NETWORK_ERROR', lb_order_id, repr(e))
+            return 'UNKNOWN_STATUS', machine.last_executed, None
+        orders = ((today or {}).get('data') or {}).get('orders') or []
+        found = None
+        for o in orders:
+            if str(o.get('order_id')) == str(lb_order_id):
+                found = o
+                break
+        if found is not None:
+            status = found.get('status')
+            exec_qty = int(float(found.get('executed_quantity') or 0))
+            if status in TERMINAL_STATUSES:
+                machine.observe(status, exec_qty)
+                return status, exec_qty, found.get('executed_price')
+            if status not in KNOWN_PENDING_STATUSES:
+                alert('UNKNOWN_ORDER_STATUS', lb_order_id, status)
+                return 'UNKNOWN_STATUS', exec_qty, None
+            machine.observe(status, exec_qty)
+        if machine.state == 'TIMEOUT' or now_fn() >= deadline:
+            return 'TIMEOUT', machine.last_executed, None
+        sleep_fn(interval_s)
+
+
+def validate_state(st):
+    if not isinstance(st, dict):
+        return 'state not dict'
+    held = st.get('held')
+    if not isinstance(held, dict):
+        return 'held not dict'
+    for v in VERSIONS:
+        val = held.get(v, 0)
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or val < 0 or int(val) != val:
+            return f'held[{v}] invalid: {val!r}'
+    if not isinstance(st.get('processed', []), list):
+        return 'processed not list'
+    if not isinstance(st.get('reservations', {}), dict):
+        return 'reservations not dict'
+    for rid, r in (st.get('reservations') or {}).items():
+        if not isinstance(r, dict) or r.get('version') not in VERSIONS \
+                or not isinstance(r.get('qty'), (int, float)) \
+                or r.get('qty', 0) <= 0:
+            return f'reservation {rid} invalid'
+    return None
+
+
+def _block(st, reason):
+    st['blocked'] = True
+    st['block_reason'] = reason
+    alert('BLOCKED', reason)
+
+
+def process_signal(st, version, oid, side, reason, price, local_qty,
+                   call_fn, save_fn=lambda st: None):
+    with AtomicLock('paper_mirror_main', lock_path=LOCK_PATH):
+        return _process_signal_locked(st, version, oid, side, reason,
+                                      price, local_qty, call_fn, save_fn)
+
+
+def _process_signal_locked(st, version, oid, side, reason, price,
+                           local_qty, call_fn, save_fn):
+    mgr = ReservationManager()
+    mgr.load_active_snapshot(copy.deepcopy(st.get('reservations') or {})
+                             if isinstance(st, dict) else {})
+
+    def finish(rec):
+        st['reservations'] = mgr.snapshot()
+        save_fn(st)
+        return rec
+
+    def reject(error, blocked=False, **kw):
+        rec = {'version': version, 'local_order': oid, 'side': side,
+               'error': error, 'ts': time.time(), **kw}
+        if blocked:
+            rec['blocked'] = True
+            _block(st, error)
+        st.setdefault('mirrored', []).append(rec)
+        return finish(rec)
+
+    err = validate_state(st)
+    if err:
+        alert('STATE_CORRUPT', err, version, oid)
+        if isinstance(st, dict):
+            st['blocked'] = True
+            st['block_reason'] = 'BLOCKED_STATE_CORRUPT'
+            rec = {'version': version, 'local_order': oid, 'side': side,
+                   'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True,
+                   'detail': err, 'ts': time.time()}
+            st.setdefault('mirrored', []).append(rec)
+            return finish(rec)
+        return {'version': version, 'local_order': oid,
+                'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True}
+
+    if oid in st.get('processed', []):
+        log('DUPLICATE_SKIP', version, oid)
+        return {'version': version, 'local_order': oid, 'error': 'DUPLICATE'}
+    st.setdefault('processed', []).append(oid)
+    save_fn(st)
+
+    guard = guard_decision(version)
+    if guard != 'MIRROR_ALLOWED':
+        log(guard, version, oid, side, price, reason)
+        rec = {'version': version, 'local_order': oid, 'side': side,
+               'record_only': True, 'guard': guard, 'ts': time.time()}
+        st.setdefault('record_only', []).append(rec)
+        return finish(rec)
+
+    if st.get('blocked'):
+        return reject('BLOCKED', block_reason=st.get('block_reason'))
+
+    held = int(st.get('held', {}).get(version, 0))
+    rid = None
+    qty = 0
+
+    try:
+        stock = call_fn('/v1/asset/stock')
+    except Exception as e:
+        alert('BROKER_SNAPSHOT_NETWORK_ERROR', version, oid, repr(e))
+        return reject('BLOCKED_BROKER_UNKNOWN', blocked=True)
+    snap = broker_snapshot(stock)
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        alert('REJECTED not paper/unknown account', version, oid, side)
+        return reject('NOT_PAPER', blocked=True)
+
+    if side == 'SELL':
+        qty = decide_sell_qty(held, local_qty)
+        if qty <= 0:
+            alert('SELL_REJECTED held=0 or qty=0', version, oid,
+                  'held', held, 'local_qty', local_qty)
+            return reject('HELD_ZERO_SELL_REJECTED', blocked=True, held=held)
+        quota = SharedSellQuota(snap['available'], RESERVED_LEFTOVER_QTY)
+        for v in MIRROR:
+            if v != version:
+                quota.try_allocate(v, mgr.active_qty(v))
+        grant = quota.try_allocate(version, qty)
+        if grant < qty:
+            alert('SELL_REJECTED insufficient available', version, oid,
+                  'qty', qty, 'grant', grant, 'pool', quota.pool,
+                  'reserved', RESERVED_LEFTOVER_QTY)
+            return reject('INSUFFICIENT_AVAILABLE', blocked=True,
+                          qty=qty, sellable=quota.pool)
+        try:
+            rid = mgr.reserve(version, qty, held)
+        except ReservationError as e:
+            alert('RESERVATION_REJECTED', version, oid, repr(e))
+            return reject('BLOCKED_RESERVATION', blocked=True, detail=str(e))
+    else:
+        qty = int(local_qty) if local_qty else int(BUDGET[version] // price)
+        if qty <= 0:
+            alert('SKIP qty<=0', version, oid, side, qty)
+            return reject('QTY_ZERO')
+
+    rec_check = reconcile(st.get('held', {}), snap['quantity'],
+                          RESERVED_LEFTOVER_QTY)
+    if rec_check['status'] != 'OK':
+        alert('POSITION_MISMATCH', version, oid, rec_check)
+        if rid:
+            mgr.release(rid, 'position_mismatch')
+        return reject('BLOCKED_POSITION_MISMATCH', blocked=True,
+                      reconcile=rec_check)
+
+    body, sess = build_order_body(side, qty, price)
+    if body is None:
+        return reject('NO_PRICE_FOR_LIMIT_ORDER', blocked=True, session=sess)
+    log('ORDER_BODY', version, oid, sess, body)
+    try:
+        resp = call_fn('/v1/trade/order', body)
+    except Exception as e:
+        alert('ORDER_SUBMIT_NETWORK_ERROR outcome unknown',
+              version, oid, repr(e))
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        return reject('BLOCKED_ORDER_UNKNOWN', blocked=True, detail=repr(e))
+    log('ORDER', version, oid, side, qty, price, resp)
+    rec = {'version': version, 'local_order': oid, 'side': side,
+           'reason': reason, 'local_price': price, 'qty': qty,
+           'response': resp, 'ts': time.time()}
+    st.setdefault('mirrored', []).append(rec)
+    if (resp or {}).get('code') != 0:
+        alert('ORDER_REJECTED held unchanged', version, oid, resp)
+        if rid:
+            mgr.release(rid, 'order_rejected')
+        rec['error'] = 'ORDER_REJECTED'
+        return finish(rec)
+
+    lb_id = str(((resp.get('data') or {}).get('order_id', '')))
+    rec['lb_order_id'] = lb_id
+    status, exec_qty, exec_price = confirm_fill(call_fn, lb_id)
+    rec['lb_status'] = status
+    rec['executed_quantity'] = exec_qty
+    rec['executed_price'] = exec_price
+    if status == 'TIMEOUT':
+        alert('FILL_TIMEOUT held unchanged, manual reconcile needed',
+              version, oid, lb_id, 'exec_so_far', exec_qty)
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        rec['error'] = 'FILL_TIMEOUT'
+        rec['blocked'] = True
+        _block(st, 'FILL_TIMEOUT')
+        return finish(rec)
+    if status == 'UNKNOWN_STATUS':
+        alert('UNKNOWN_ORDER_STATUS held unchanged', version, oid, lb_id)
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        rec['error'] = 'BLOCKED_UNKNOWN_ORDER_STATUS'
+        rec['blocked'] = True
+        _block(st, 'BLOCKED_UNKNOWN_ORDER_STATUS')
+        return finish(rec)
+
+    new_held, fill_alert = apply_fill(held, side, qty, exec_qty, status)
+    st.setdefault('held', {})[version] = new_held
+    if fill_alert:
+        alert(fill_alert, version, oid, 'exec', exec_qty, 'of', qty,
+              'status', status)
+        rec['fill_alert'] = fill_alert
+    if rid:
+        if exec_qty > 0:
+            mgr.commit(rid, exec_qty)
+        else:
+            mgr.release(rid, 'no_fill')
+    return finish(rec)
+
+
+def load_integrated_state(path):
+    st, unknown, warnings = recover(path, versions=tuple(VERSIONS))
+    st.setdefault('record_only', [])
+    if warnings:
+        st['blocked'] = True
+        st['block_reason'] = ';'.join(warnings)
+        alert('RECOVERY_BLOCKED', warnings, 'unknown', unknown)
+    return st, unknown, warnings
+
+
+def reconcile_and_unblock(st, call_fn):
+    if 'STATE_CORRUPT' in str(st.get('block_reason', '')):
+        return False, 'STATE_CORRUPT_MANUAL_FIX_REQUIRED'
+    if validate_state(st):
+        return False, 'STATE_INVALID'
+    unknown = [r for r in (st.get('reservations') or {}).values()
+               if r.get('state') in ('ACTIVE', 'UNKNOWN')]
+    if unknown:
+        return False, f'UNKNOWN_RESERVATIONS:{len(unknown)}'
+    try:
+        snap = broker_snapshot(call_fn('/v1/asset/stock'))
+    except Exception as e:
+        return False, f'BROKER_UNKNOWN:{e!r}'
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        return False, 'NOT_PAPER'
+    check = reconcile(st.get('held', {}), snap['quantity'],
+                      RESERVED_LEFTOVER_QTY)
+    if check['status'] != 'OK':
+        return False, f'POSITION_MISMATCH:{check}'
+    st['blocked'] = False
+    st.pop('block_reason', None)
+    log('UNBLOCKED after reconcile OK', check)
+    return True, 'OK'
+
+
+def rows(v):
+    c = sqlite3.connect(
+        f'file:/home/hatch/workspace/NVDA_EXPERIMENT_V1/{v}/db.sqlite?mode=ro',
+        uri=True, timeout=5)
+    try:
+        return c.execute(
+            'SELECT id,ts,side,reason,signal_price,status FROM sim_orders '
+            'ORDER BY ts').fetchall()
+    finally:
+        c.close()
+
+
+def fill_qty(v, oid):
+    c = sqlite3.connect(
+        f'file:/home/hatch/workspace/NVDA_EXPERIMENT_V1/{v}/db.sqlite?mode=ro',
+        uri=True, timeout=5)
+    try:
+        return c.execute(
+            'SELECT qty,price FROM sim_fills WHERE order_id=?',
+            (oid,)).fetchone()
+    finally:
+        c.close()
+
+
+def save(st):
+    save_state(STATE, st)
+
+
+def main():
+    global LOCK_PATH
+    if LOCK_PATH is None:
+        LOCK_PATH = STATE + '.lock'
+    sys.path.insert(0,
+        '/home/hatch/workspace/custom-connectors/custom.longbridge/bin')
+    from longbridge import call
+    end = datetime(2026, 12, 30, 5, 10,
+                   tzinfo=ZoneInfo('Asia/Shanghai')).timestamp()
+    existed = os.path.exists(STATE)
+    st, unknown, warnings = load_integrated_state(STATE)
+    if not existed:
+        for v in VERSIONS:
+            for r in rows(v):
+                st['processed'].append(r[0])
+        save(st)
+        log('INIT marked existing', len(st['processed']))
+    log('RESUME processed', len(st.get('processed', [])),
+        'held', st.get('held'), 'blocked', st.get('blocked'),
+        'warnings', warnings)
+    # Startup reconcile always: Demo position must equal sum(held)
+    try:
+        snap = broker_snapshot(call('/v1/asset/stock'))
+    except Exception as e:
+        snap = None; log('STARTUP_RECONCILE broker unknown', repr(e))
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        st['blocked'] = True; st['block_reason'] = 'NOT_PAPER_AT_STARTUP'
+        log('STARTUP_BLOCKED not paper', snap); save(st)
+    else:
+        check = reconcile(st.get('held', {}), snap['quantity'], 0)
+        log('STARTUP_RECONCILE', check)
+        if check['status'] != 'OK':
+            st['blocked'] = True; st['block_reason'] = 'BLOCKED_POSITION_MISMATCH_STARTUP'
+        elif st.get('blocked'):
+            ok, why = reconcile_and_unblock(st, call)
+            log('STARTUP_UNBLOCK', ok, why)
+        save(st)
+    log('READY unified four-version Demo channel held', st.get('held'),
+        'blocked', st.get('blocked'))
+    while time.time() < end:
+        try:
+            new = []
+            for v in VERSIONS:
+                for r in rows(v):
+                    if r[0] not in st['processed']:
+                        new.append((r[1], v, r))
+            new.sort()
+            signals = []
+            for _, v, r in new:
+                oid, ts, side, reason, price, status = r
+                fq = fill_qty(v, oid)
+                local_qty = int(fq[0]) if fq and fq[0] else 0
+                refresh_reserved()
+                if v in MIRROR and side == 'SELL' and int(st.get('held', {}).get(v, 0)) <= 0 and not st.get('blocked'):
+                    st.setdefault('processed', []).append(oid); save(st)
+                    log('SKIP_ALIGN', v, oid, 'sell held=0 waiting next golden cross reserved', RESERVED_LEFTOVER_QTY)
+                    continue
+                signals.append({'version': v, 'oid': oid, 'side': side,
+                                'reason': reason, 'price': price,
+                                'local_qty': local_qty})
+            if signals:
+                from fast_engine import process_batch
+                results = process_batch(st, signals, call, save)
+                for rec in results:
+                    log('FAST_RESULT', rec.get('version'), rec.get('local_order'),
+                        rec.get('side'), rec.get('qty'), rec.get('lb_status'),
+                        rec.get('executed_price'), rec.get('error'))
+        except Exception as e:
+            log('LOOP_ERR', repr(e))
+        try:
+            hb = os.path.join(os.path.dirname(os.path.abspath(STATE)), 'heartbeat.json')
+            with open(hb + '.tmp', 'w') as f:
+                json.dump({'pid': os.getpid(), 'ts': time.time(),
+                           'held': st.get('held'), 'blocked': st.get('blocked'),
+                           'processed': len(st.get('processed', []))}, f)
+            os.replace(hb + '.tmp', hb)
+        except OSError:
+            pass
+        time.sleep(1)
+    log('DONE held', st['held'], 'blocked', st.get('blocked'))
+
+
+if __name__ == '__main__':
+    main()
+
+================================================================================
+FILE: UNIFIED_DEMO_RUNNER/fast_engine.py bytes=15172 sha256=7f522c12de5d3d7b3a83a803e908dc842ffd39209bbdd9a9876bc0ca7b383495
+================================================================================
+#!/usr/bin/env python3
+"""FAST batch engine - unified four-version Demo channel.
+
+Speed changes vs serial paper_mirror.process_signal:
+1. One broker snapshot + one reconcile per 4-version batch
+   (was: GET /v1/asset/stock per version = 3 GETs).
+   Snapshot cached with TTL; refetch only on mismatch retry.
+2. Parallel submit via ThreadPoolExecutor (was: serial POSTs,
+   each blocking on fill confirmation before next version).
+3. Shared fill polling: one GET /v1/trade/order/today per poll
+   round for all orders, interval 0.3s (was: per-order polling,
+   2s interval, 3 separate today fetches per round).
+4. Local safety work (quota/reservation/dedupe/guard) stays
+   serial under lock - it is microseconds, not the bottleneck.
+
+Safety preserved: all four versions in one coordinator, held=0 sell reject,
+insufficient sellable BLOCKED, position mismatch BLOCKED
+(after refresh retries), unknown status/timeout BLOCKED,
+duplicate skip, non-paper BLOCKED. Mock only; real Longbridge
+latency/status strings UNVERIFIED until frank approves deploy.
+Connection reuse: current longbridge.call() uses urllib with a
+fresh opener per call (no keep-alive). Reuse needs http.client
+persistent connection + credential surrogate rework - NOT done
+here, evaluated in README_FAST.md.
+"""
+import copy, json, os, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paper_mirror as pm
+from safety.quota import SharedSellQuota
+from safety.reservation import ReservationManager, ReservationError
+from safety.partial_fill import apply_fill, TERMINAL as TERMINAL_STATUSES
+from safety.reconcile import reconcile
+from safety.v37a_guard import decision as guard_decision
+
+POLL_INTERVAL_S = float(os.environ.get('PAPER_MIRROR_FAST_POLL', '0.3'))
+SNAPSHOT_TTL_S = float(os.environ.get('PAPER_MIRROR_FAST_TTL', '2'))
+MISMATCH_RETRIES = 3
+MISMATCH_RETRY_SLEEP_S = 0.5
+# 429 guard (2026-12-29: LB code 429003, parallel POST interval
+# <0.02s rate-limited). Stagger submit starts >=0.05s apart and
+# retry explicit 429s with backoff, max 3 retries.
+STAGGER_S = max(0.05, float(os.environ.get('PAPER_MIRROR_STAGGER', '0.05')))
+RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_BACKOFF_S = (0.3, 0.6, 1.2)
+
+
+def _code_is_rate_limited(code):
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    return code == 429 or 429000 <= code < 430000
+
+
+def _is_rate_limited(resp=None, exc=None):
+    if exc is not None:
+        code = getattr(exc, 'code', None) or getattr(exc, 'status', None)
+        if _code_is_rate_limited(code) or '429' in str(exc):
+            return True
+    if isinstance(resp, dict):
+        # Real Longbridge wrapper format (2026-12-29 V362 reject):
+        # {"http_status": 429,
+        #  "body": "{\"code\":429003,\"message\":\"...\"}"}
+        if _code_is_rate_limited(resp.get('http_status')) \
+                or _code_is_rate_limited(resp.get('status')) \
+                or _code_is_rate_limited(resp.get('code')):
+            return True
+        body = resp.get('body')
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                body = None
+        if isinstance(body, dict) and _is_rate_limited(resp=body):
+            return True
+        msg = str(resp.get('message') or '').lower()
+        if '429' in msg or 'rate limit' in msg or 'too many' in msg:
+            return True
+    return False
+
+
+def _get_with_429_retry(call_fn, path, sleep_fn=time.sleep):
+    """GETs are idempotent: retry explicit 429s, max 3, backoff."""
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            resp = call_fn(path)
+        except Exception as e:
+            if _is_rate_limited(exc=e) and attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            raise
+        if _is_rate_limited(resp=resp) and attempt < RATE_LIMIT_RETRIES:
+            sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+            continue
+        return resp
+
+
+class SnapshotCache:
+    def __init__(self, call_fn, ttl_s=SNAPSHOT_TTL_S, now_fn=time.time):
+        self.call_fn, self.ttl_s, self.now_fn = call_fn, ttl_s, now_fn
+        self._snap, self._ts, self._lock = None, 0.0, threading.Lock()
+        self.fetches = 0
+
+    def get(self, force=False):
+        with self._lock:
+            if (not force and self._snap is not None
+                    and self.now_fn() - self._ts < self.ttl_s):
+                return self._snap
+            snap = pm.broker_snapshot(
+                _get_with_429_retry(self.call_fn, '/v1/asset/stock'))
+            self.fetches += 1
+            self._snap, self._ts = snap, self.now_fn()
+            return snap
+
+    def invalidate(self):
+        with self._lock:
+            self._snap = None
+
+
+def _prepare(st, signals, snap, mgr):
+    """Serial local safety checks. Returns (jobs, results).
+    jobs: dicts ready to submit. May set st blocked."""
+    jobs, results = [], []
+    quota = SharedSellQuota(snap['available'], pm.RESERVED_LEFTOVER_QTY)
+    for sig in signals:
+        version, oid, side = sig['version'], sig['oid'], sig['side']
+        local_qty, price = sig.get('local_qty', 0), sig.get('price', 0)
+        if oid in st.get('processed', []):
+            results.append({'version': version, 'local_order': oid,
+                            'error': 'DUPLICATE'})
+            continue
+        st.setdefault('processed', []).append(oid)
+        if guard_decision(version) != 'MIRROR_ALLOWED':
+            rec = {'version': version, 'local_order': oid, 'side': side,
+                   'record_only': True, 'ts': time.time()}
+            st.setdefault('record_only', []).append(rec)
+            results.append(rec)
+            continue
+        held = int(st.get('held', {}).get(version, 0))
+        rid = None
+        if side == 'SELL':
+            qty = pm.decide_sell_qty(held, local_qty)
+            if qty <= 0:
+                pm._block(st, 'HELD_ZERO_SELL_REJECTED')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'HELD_ZERO_SELL_REJECTED',
+                                'blocked': True})
+                continue
+            grant = quota.try_allocate(version, qty)
+            if grant < qty:
+                pm._block(st, 'INSUFFICIENT_AVAILABLE')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'INSUFFICIENT_AVAILABLE',
+                                'blocked': True})
+                continue
+            try:
+                rid = mgr.reserve(version, qty, held)
+            except ReservationError as e:
+                pm._block(st, 'BLOCKED_RESERVATION')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'BLOCKED_RESERVATION',
+                                'blocked': True, 'detail': str(e)})
+                continue
+        else:
+            qty = int(local_qty) if local_qty else int(pm.BUDGET[version] // price)
+            if qty <= 0:
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'QTY_ZERO'})
+                continue
+        jobs.append({'version': version, 'oid': oid, 'side': side,
+                     'qty': qty, 'held': held, 'rid': rid,
+                     'price': price, 'reason': sig.get('reason')})
+    return jobs, results
+
+
+def _submit_one(call_fn, job, delay_s=0.0, sleep_fn=time.sleep):
+    if delay_s > 0:
+        sleep_fn(delay_s)  # stagger parallel POST starts >=0.05s apart
+    job['submit_started_at'] = time.time()
+    body, sess = pm.build_order_body(job['side'], job['qty'], job.get('price'))
+    job['session'] = sess; job['order_body'] = body
+    if body is None:
+        return job, {'code': -1, 'message': 'NO_PRICE_FOR_LIMIT_ORDER'}, None
+    pm.log('ORDER_BODY', job['version'], job['oid'], sess, body)
+    # Explicit 429 = request rejected by rate limiter, not accepted,
+    # so retrying cannot duplicate the order. Max 3 retries, backoff.
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            resp = call_fn('/v1/trade/order', body)
+        except Exception as e:
+            if _is_rate_limited(exc=e) and attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            if _is_rate_limited(exc=e):
+                job['rate_limited'] = True
+                return job, {'code': 429, 'message': 'rate limited'}, None
+            return job, None, e
+        if _is_rate_limited(resp=resp):
+            if attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            job['rate_limited'] = True
+        job['submit_attempts'] = attempt + 1
+        return job, resp, None
+
+
+def _poll_all(call_fn, pending, timeout_s=30, interval_s=POLL_INTERVAL_S,
+              sleep_fn=time.sleep, now_fn=time.time):
+    """pending: {lb_id: job}. One today fetch per round for all."""
+    done = {}
+    deadline = now_fn() + timeout_s
+    while pending:
+        try:
+            today = _get_with_429_retry(call_fn, '/v1/trade/order/today',
+                                        sleep_fn=sleep_fn)
+        except Exception:
+            for lb_id in list(pending):
+                done[lb_id] = ('UNKNOWN_STATUS', 0, None)
+            break
+        orders = {str(o.get('order_id')): o for o in
+                  ((today or {}).get('data') or {}).get('orders') or []}
+        for lb_id in list(pending):
+            o = orders.get(lb_id)
+            if o is None:
+                continue
+            status = o.get('status')
+            exec_qty = int(float(o.get('executed_quantity') or 0))
+            if status in TERMINAL_STATUSES:
+                done[lb_id] = (status, exec_qty, o.get('executed_price'))
+                del pending[lb_id]
+            elif status not in pm.KNOWN_PENDING_STATUSES:
+                done[lb_id] = ('UNKNOWN_STATUS', exec_qty, None)
+                del pending[lb_id]
+        if not pending:
+            break
+        if now_fn() >= deadline:
+            for lb_id in list(pending):
+                done[lb_id] = ('TIMEOUT', 0, None)
+            break
+        sleep_fn(interval_s)
+    return done
+
+
+def process_batch(st, signals, call_fn, save_fn=lambda st: None,
+                  cache=None, sleep_fn=time.sleep):
+    """signals: list of dicts version/oid/side/price/local_qty/reason.
+    Returns list of result records."""
+    err = pm.validate_state(st)
+    if err:
+        if isinstance(st, dict):
+            st['blocked'] = True
+            st['block_reason'] = 'BLOCKED_STATE_CORRUPT'
+        return [{'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True}]
+    if st.get('blocked'):
+        return [{'error': 'BLOCKED', 'block_reason': st.get('block_reason')}]
+    cache = cache or SnapshotCache(call_fn)
+    mgr = ReservationManager()
+    mgr.load_active_snapshot(copy.deepcopy(st.get('reservations') or {}))
+
+    def finish(results):
+        st['reservations'] = mgr.snapshot()
+        save_fn(st)
+        return results
+
+    # one snapshot + reconcile, refresh-retry only on mismatch
+    snap = None
+    for attempt in range(MISMATCH_RETRIES + 1):
+        try:
+            snap = cache.get(force=attempt > 0)
+        except Exception as e:
+            pm._block(st, 'BLOCKED_BROKER_UNKNOWN')
+            return finish([{'error': 'BLOCKED_BROKER_UNKNOWN',
+                            'blocked': True, 'detail': repr(e)}])
+        if snap is None or snap['channel'] != 'lb_papertrading':
+            pm._block(st, 'NOT_PAPER')
+            return finish([{'error': 'NOT_PAPER', 'blocked': True}])
+        pm.refresh_reserved()
+        check = reconcile(st.get('held', {}), snap['quantity'],
+                          pm.RESERVED_LEFTOVER_QTY)
+        if check['status'] == 'OK':
+            break
+        if attempt < MISMATCH_RETRIES:
+            sleep_fn(MISMATCH_RETRY_SLEEP_S)
+            continue
+        pm._block(st, 'BLOCKED_POSITION_MISMATCH')
+        return finish([{'error': 'BLOCKED_POSITION_MISMATCH',
+                        'blocked': True, 'reconcile': check}])
+
+    jobs, results = _prepare(st, signals, snap, mgr)
+    save_fn(st)
+    if st.get('blocked') and not jobs:
+        return finish(results)
+    if not jobs:
+        return finish(results)
+
+    # parallel submit, starts staggered >=0.05s apart (429 guard)
+    with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+        submitted = list(ex.map(
+            lambda ij: _submit_one(call_fn, ij[1], delay_s=ij[0] * STAGGER_S,
+                                   sleep_fn=sleep_fn),
+            enumerate(jobs)))
+
+    pending, job_by_lb = {}, {}
+    for job, resp, exc in submitted:
+        rec = {'version': job['version'], 'local_order': job['oid'],
+               'side': job['side'], 'qty': job['qty'],
+               'local_price': job['price'], 'response': resp,
+               'ts': time.time()}
+        job['rec'] = rec
+        st.setdefault('mirrored', []).append(rec)
+        if exc is not None:
+            if job['rid']:
+                mgr._res[job['rid']]['state'] = 'UNKNOWN'
+            rec['error'] = 'BLOCKED_ORDER_UNKNOWN'
+            rec['blocked'] = True
+            pm._block(st, 'BLOCKED_ORDER_UNKNOWN')
+            results.append(rec)
+        elif (resp or {}).get('code') != 0:
+            if job['rid']:
+                mgr.release(job['rid'], 'order_rejected')
+            rec['error'] = 'RATE_LIMITED_429' if job.get('rate_limited') \
+                else 'ORDER_REJECTED'
+            rec['submit_attempts'] = job.get('submit_attempts')
+            results.append(rec)
+        else:
+            lb_id = str(((resp.get('data') or {}).get('order_id', '')))
+            rec['lb_order_id'] = lb_id
+            pending[lb_id] = job
+            job_by_lb[lb_id] = job
+
+    fills = _poll_all(call_fn, dict(pending), sleep_fn=sleep_fn) if pending else {}
+    for lb_id, job in job_by_lb.items():
+        status, exec_qty, exec_price = fills.get(lb_id, ('TIMEOUT', 0, None))
+        rec = job['rec']
+        rec['lb_status'] = status
+        rec['executed_quantity'] = exec_qty
+        rec['executed_price'] = exec_price
+        if status in ('TIMEOUT', 'UNKNOWN_STATUS'):
+            if job['rid']:
+                mgr._res[job['rid']]['state'] = 'UNKNOWN'
+            rec['error'] = 'FILL_TIMEOUT' if status == 'TIMEOUT' \
+                else 'BLOCKED_UNKNOWN_ORDER_STATUS'
+            rec['blocked'] = True
+            pm._block(st, rec['error'])
+        else:
+            new_held, fill_alert = apply_fill(job['held'], job['side'],
+                                              job['qty'], exec_qty, status)
+            st.setdefault('held', {})[job['version']] = new_held
+            if fill_alert:
+                rec['fill_alert'] = fill_alert
+            if job['rid']:
+                if exec_qty > 0:
+                    mgr.commit(job['rid'], exec_qty)
+                else:
+                    mgr.release(job['rid'], 'no_fill')
+        results.append(rec)
+    cache.invalidate()
+    return finish(results)
+
+================================================================================
+FILE: NVDA_EXPERIMENT_V1/common_market_data/market_collector.py bytes=7062 sha256=c7d6e18d237ef92cdc2efaad967a738f1d658da04872b7ccd5cad6d2a04126e9
+================================================================================
+"""Read-only Longbridge NVDA quote/candlesticks collector. No order endpoints.
+
+2026-12-29 frank: overnight session uses SAME strategy params as regular.
+Collector now session-aware: REGULAR uses candlesticks as before;
+OVERNIGHT/PRE/POST use over_night_quote/pre_market_quote/post_market_quote
+(candlesticks API returns regular bars only, verified 2026-12-29) and
+build real 1-minute bars from per-second quotes, persisted to
+extended_bars.json so a collector restart does not lose the warmup.
+No interpolation/backfill: a >2min quote gap stays DATA_GAP and the
+engine bans simulated fills until the recent window is continuous.
+Warmup disclosure: extended-session KDJ needs >=9 real 1m bars from
+collector start (or persisted bars) before any golden-cross fill.
+"""
+import sys,time,json,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/"supervisor"))
+from market_time import is_regular_session, seconds_to_session, session_at
+from latest_io import write_json_atomic
+from readonly_api import readonly_call as call  # whitelist: quotes/candlesticks only
+from data_gap import check_bars
+root=Path(__file__).resolve().parent.parent; out=root/"common_market_data"
+bars=[]; last_ts=0; events=[]
+EXT_FILE=out/"extended_bars.json"
+def _load_ext():
+    try:
+        d=json.loads(EXT_FILE.read_text())
+        b=d.get("bars") or []
+        # Only reuse if recent (same extended stretch, <15min old tail)
+        if b and time.time()-b[-1]["ts"]<900: return b[-400:], d.get("session")
+    except Exception: pass
+    return [], None
+ext_bars, ext_session=_load_ext()
+ext_last_cumvol=None
+def _save_ext():
+    try: write_json_atomic(EXT_FILE,{"session":ext_session,"bars":ext_bars[-400:]})
+    except Exception: pass
+def _last_snapshot_minute():
+    try:
+        lines=(out/"minute_snapshots.jsonl").read_text().strip().splitlines()
+        for line in reversed(lines):
+            r=json.loads(line)
+            if "minute_key" in r: return int(r["minute_key"])
+            if r.get("received_ts"): return int(float(r["received_ts"])//60)
+    except Exception: pass
+    return None
+last_snapshot_minute=_last_snapshot_minute()
+def snapshot_once(now,record):
+    """Append at most one snapshot per natural (received-time) minute, incl. after restart."""
+    global last_snapshot_minute
+    minute_key=int(now//60)
+    if last_snapshot_minute is not None and minute_key<=last_snapshot_minute: return False
+    record=dict(record); record["minute_key"]=minute_key; record["received_ts"]=now
+    record.setdefault("market_ts",None); record.setdefault("data_quality",record.get("continuity","UNKNOWN"))
+    with open(out/"minute_snapshots.jsonl","a") as f: f.write(json.dumps(record)+"\n"); f.flush(); os.fsync(f.fileno())
+    last_snapshot_minute=minute_key; return True
+def log(m):
+    with open(out/"collector.log","a") as f: f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {m}\n")
+SUBQUOTE={"OVERNIGHT":"over_night_quote","PRE":"pre_market_quote","POST":"post_market_quote"}
+log(f"START pid={os.getpid()} ext_bars_loaded={len(ext_bars)} ext_session={ext_session}")
+while True:
+    now=time.time(); session=session_at(now); in_session=is_regular_session(now)
+    try:
+        r=call("/v1/quote/quotes",{"symbol":["NVDA.US"]}); q=(r.get("data") or {}).get("secu_quote",[{}])[0]
+        if session in SUBQUOTE and isinstance(q.get(SUBQUOTE[session]),dict):
+            sq=q[SUBQUOTE[session]]
+            price=float(sq.get("last_done") or 0); mts=int(sq.get("timestamp") or 0); vol=float(sq.get("volume") or 0)
+        else:
+            price=float(q.get("last_done") or 0); mts=int(q.get("timestamp") or 0); vol=float(q.get("volume") or 0)
+        if session=="REGULAR":
+            if not bars or int(now)%15<2:
+                cr=call("/v1/quote/candlesticks",{"symbol":"NVDA.US","period":1,"count":390})
+                nb=[]
+                for c in (cr.get("data") or {}).get("candlesticks") or []:
+                    nb.append({"ts":int(c["timestamp"]),"o":float(c["open"]),"h":float(c["high"]),"l":float(c["low"]),"c":float(c["close"]),"v":float(c["volume"])})
+                if nb: bars=nb[-400:]
+            use_bars=bars
+        elif session in SUBQUOTE:
+            # Extended stretch: POST->OVERNIGHT->PRE is one continuous
+            # stretch; REGULAR break resets. Session label changes do
+            # not reset bars, a >15min tail gap does.
+            if ext_bars and now-ext_bars[-1]["ts"]>900:
+                ext_bars=[]; ext_last_cumvol=None; log("EXT_BARS_RESET tail_gap>900s")
+            ext_session=session
+            if price>0 and mts>0 and now-mts<=120:
+                minute=int(mts//60*60)
+                dv=0.0
+                if ext_last_cumvol is not None and vol>=ext_last_cumvol: dv=vol-ext_last_cumvol
+                ext_last_cumvol=vol
+                if ext_bars and ext_bars[-1]["ts"]==minute:
+                    b=ext_bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price); b["v"]=b.get("v",0)+dv
+                elif not ext_bars or minute>ext_bars[-1]["ts"]:
+                    ext_bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":dv})
+                    ext_bars=ext_bars[-400:]; _save_ext()
+            use_bars=ext_bars
+        else:
+            use_bars=bars
+        continuity="OK"
+        if mts<last_ts: continuity="TIMESTAMP_BACKWARD"
+        elif now-mts>120: continuity="STALE_OR_MARKET_CLOSED"
+        gaps=sum(1 for a,b in zip(use_bars,use_bars[1:]) if b["ts"]-a["ts"]>120)
+        if gaps: events.append({"ts":now,"type":"BAR_GAPS","count":gaps})
+        gap_ok,gap_reason=check_bars(use_bars)
+        if continuity=="OK" and not gap_ok: continuity="DATA_GAP"
+        if session=="REGULAR" and bars and price>0 and continuity=="OK":
+            minute=int(mts//60*60)
+            if bars[-1]["ts"]==minute:
+                b=bars[-1]; b["c"]=price; b["h"]=max(b["h"],price); b["l"]=min(b["l"],price)
+            elif minute>bars[-1]["ts"]:
+                bars.append({"ts":minute,"o":price,"h":price,"l":price,"c":price,"v":0})
+        data={"symbol":"NVDA","price":price,"market_ts":mts,"received_ts":now,"session":session,"source":"Longbridge /v1/quote/quotes + /v1/quote/candlesticks READ_ONLY","continuity":continuity,"data_quality":continuity,"gap_reason":gap_reason,"volume":vol,"bars":use_bars,"bar_gaps_gt2m":gaps,"events":events[-20:]}
+        write_json_atomic(out/"latest.json",data)
+        snapshot_once(now,{k:v for k,v in data.items() if k not in ("bars","events")})
+        last_ts=max(last_ts,mts)
+    except Exception as e:
+        log(f"ERROR {type(e).__name__}: {e} (disconnect; workers pause fills on stale)")
+        events.append({"ts":now,"type":"DISCONNECT","error":str(e)})
+        snapshot_once(now,{"symbol":"NVDA","price":None,"market_ts":last_ts or None,"source":"Longbridge READ_ONLY","continuity":"DISCONNECT","data_quality":"DISCONNECT","volume":None,"bar_gaps_gt2m":None,"error":f"{type(e).__name__}: {e}"})
+    time.sleep(1 if session!="CLOSED" else max(1,min(30,seconds_to_session(now))))
+
+================================================================================
+FILE: NVDA_EXPERIMENT_V1/supervisor/market_time.py bytes=1746 sha256=3c21e57652725731c1a5fc09364fbe4b1a5d3c5f8e38dd4fc85297ba4d48d003
+================================================================================
+"""US market clock helpers. America/New_York handles EST/EDT automatically:
+regular session 09:30-16:00 ET = 22:30-05:00 Beijing in winter,
+21:30-04:00 Beijing in summer. Preclose exit window starts 15:58 ET
+(04:58 Beijing winter / 03:58 Beijing summer), never hardcoded Beijing."""
+from datetime import datetime, time as dtime
+from zoneinfo import ZoneInfo
+ET = ZoneInfo("America/New_York")
+def et_datetime(ts):
+    return datetime.fromtimestamp(ts, ET)
+def is_regular_session(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(9, 30) <= dt.time() < dtime(16, 0)
+def is_preclose(ts):
+    dt = et_datetime(ts)
+    return dt.weekday() < 5 and dtime(15, 58) <= dt.time() < dtime(16, 0)
+def seconds_to_session(ts):
+    """Seconds until next weekday 09:29:50 ET (approx, for collector sleep cap)."""
+    dt = et_datetime(ts)
+    for add in range(0, 8):
+        from datetime import timedelta
+        cand = (dt + timedelta(days=add)).replace(hour=9, minute=29, second=50, microsecond=0)
+        if cand.weekday() < 5 and cand.timestamp() > ts:
+            return cand.timestamp() - ts
+    return 3600.0
+
+def session_at(ts):
+    """Tradable session (ET): OVERNIGHT 20:00-04:00 (Sun20:00-Fri04:00),
+    PRE 04:00-09:30, REGULAR 09:30-16:00, POST 16:00-20:00 Mon-Fri,
+    else CLOSED. frank 2026-12-29: overnight params = regular params."""
+    dt = et_datetime(ts); t = dt.time(); wd = dt.weekday()
+    if t >= dtime(20, 0):
+        return "OVERNIGHT" if wd in (6, 0, 1, 2, 3) else "CLOSED"
+    if t < dtime(4, 0):
+        return "OVERNIGHT" if wd in (0, 1, 2, 3, 4) else "CLOSED"
+    if wd >= 5:
+        return "CLOSED"
+    if t < dtime(9, 30):
+        return "PRE"
+    if t < dtime(16, 0):
+        return "REGULAR"
+    return "POST"
+
+================================================================================
+FILE: UNIFIED_DEMO_RUNNER_STAGING/tests/test_overnight.py bytes=1772 sha256=8926e90c4d442c44c700cfe28ada12933dc0e2930734830c2c466ec2e98b3336
+================================================================================
+import os,sys,unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+sys.path.insert(0,os.path.join(os.path.dirname(__file__),'..'))
+import paper_mirror as pm
+ET=ZoneInfo('America/New_York')
+def ts(y,m,d,H,M): return datetime(y,m,d,H,M,tzinfo=ET).timestamp()
+class Overnight(unittest.TestCase):
+    def test_sessions(self):
+        self.assertEqual(pm.session_at(ts(2026,12,28,21,41)),'OVERNIGHT') # Mon night
+        self.assertEqual(pm.session_at(ts(2026,12,29,2,0)),'OVERNIGHT')
+        self.assertEqual(pm.session_at(ts(2026,12,29,5,0)),'PRE')
+        self.assertEqual(pm.session_at(ts(2026,12,29,10,0)),'REGULAR')
+        self.assertEqual(pm.session_at(ts(2026,12,29,17,0)),'POST')
+        self.assertEqual(pm.session_at(ts(2026,12,26,12,0)),'CLOSED') # Sat
+    def test_overnight_body(self):
+        b,s=pm.build_order_body('BUY',140,142.15,ts(2026,12,28,21,41))
+        self.assertEqual((s,b['order_type'],b['outside_rth']),('OVERNIGHT','LO','OVERNIGHT'))
+        self.assertEqual(b['submitted_price'],'142.29')
+        b,s=pm.build_order_body('SELL',140,142.15,ts(2026,12,28,21,41))
+        self.assertEqual(b['submitted_price'],'142.01')
+    def test_regular_body_unchanged(self):
+        b,s=pm.build_order_body('BUY',140,142.15,ts(2026,12,29,10,0))
+        self.assertEqual(b,{'symbol':'NVDA.US','side':'Buy','submitted_quantity':'140','time_in_force':'Day','order_type':'MO'})
+    def test_pre_post_any_time(self):
+        for H in (5,17):
+            b,s=pm.build_order_body('BUY',10,100.0,ts(2026,12,29,H,0))
+            self.assertEqual(b['outside_rth'],'ANY_TIME')
+    def test_no_price_rejected(self):
+        b,s=pm.build_order_body('BUY',10,0,ts(2026,12,28,21,41)); self.assertIsNone(b)
+if __name__=='__main__': unittest.main(verbosity=2)
+
+================================================================================
+FILE: UNIFIED_DEMO_RUNNER_STAGING/tests/test_unified.py bytes=4911 sha256=fcb1b79f37f32101a4cacf1a4b06431a8dc1c52dac62700404237afd9424a176
+================================================================================
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ['PAPER_MIRROR_STATE']='/tmp/unified_test_state.json'
+os.environ['PAPER_MIRROR_LOG']='/tmp/unified_test.log'
+import paper_mirror as pm, fast_engine as fe
+
+def stock(qty, avail=None, channel='lb_papertrading'):
+    return {'code':0,'data':{'list':[{'account_channel':channel,'stock_info':[
+        {'symbol':'NVDA.US','quantity':str(qty),'available_quantity':str(qty if avail is None else avail)}]}]}}
+
+class FakeBroker:
+    def __init__(self, qty=0, channel='lb_papertrading', rate_limit_first=0):
+        self.qty=qty; self.channel=channel; self.orders={}; self.n=0
+        self.rate_limit_first=rate_limit_first; self.posts=0
+    def __call__(self, path, body=None):
+        if path=='/v1/asset/stock': return stock(self.qty, channel=self.channel)
+        if path=='/v1/trade/order':
+            self.posts+=1
+            if self.posts<=self.rate_limit_first:
+                return {'http_status':429,'body':'{"code":429003,"message":"rate limit"}'}
+            self.n+=1; oid=str(1000+self.n); q=int(body['submitted_quantity'])
+            self.qty += q if body['side']=='Buy' else -q
+            self.orders[oid]={'order_id':oid,'status':'FilledStatus','executed_quantity':str(q),'executed_price':'140.00'}
+            return {'code':0,'data':{'order_id':oid}}
+        if path=='/v1/trade/order/today':
+            return {'code':0,'data':{'orders':list(self.orders.values())}}
+        raise AssertionError(path)
+
+def fresh_state():
+    return {'held':{v:0 for v in pm.VERSIONS},'processed':[],'mirrored':[],'reservations':{},'blocked':False}
+def sig(v,side,qty,n=1):
+    return {'version':v,'oid':f'{v}-{side}-{n}','side':side,'reason':'TEST','price':140.0,'local_qty':qty}
+
+class Unified(unittest.TestCase):
+    def test_four_version_buy_one_batch(self):
+        st, br = fresh_state(), FakeBroker(0)
+        sigs=[sig('V36','BUY',140),sig('V361','BUY',140),sig('V362','BUY',140),sig('V37A','BUY',125)]
+        res=fe.process_batch(st,sigs,br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held'],{'V36':140,'V361':140,'V362':140,'V37A':125})
+        self.assertEqual(br.qty,545); self.assertFalse(st['blocked'])
+        self.assertTrue(all(r.get('lb_status')=='FilledStatus' for r in res))
+    def test_four_version_sell(self):
+        st=fresh_state(); st['held']={'V36':140,'V361':140,'V362':140,'V37A':125}
+        br=FakeBroker(545)
+        sigs=[sig(v,'SELL',st['held'][v],2) for v in pm.VERSIONS]
+        fe.process_batch(st,sigs,br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(sum(st['held'].values()),0); self.assertEqual(br.qty,0)
+    def test_held_zero_sell_rejected_no_order(self):
+        st,br=fresh_state(),FakeBroker(0)
+        res=fe.process_batch(st,[sig('V37A','SELL',125)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+        self.assertEqual(res[0]['error'],'HELD_ZERO_SELL_REJECTED')
+    def test_429_retry_real_format(self):
+        st,br=fresh_state(),FakeBroker(0,rate_limit_first=1)
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held']['V36'],140); self.assertEqual(br.posts,2)
+    def test_mismatch_blocked_no_order(self):
+        st,br=fresh_state(),FakeBroker(999)
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+    def test_non_paper_blocked(self):
+        st,br=fresh_state(),FakeBroker(0,channel='lb_live')
+        fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+    def test_duplicate_skip(self):
+        st,br=fresh_state(),FakeBroker(0)
+        fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        br.qty=140
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(res[0]['error'],'DUPLICATE'); self.assertEqual(br.posts,1)
+    def test_unknown_version_rejected(self):
+        from safety.v37a_guard import decision
+        self.assertEqual(decision('V99'),'UNKNOWN_VERSION_REJECT')
+        for v in pm.VERSIONS: self.assertEqual(decision(v),'MIRROR_ALLOWED')
+    def test_partial_sell_only_own_held(self):
+        st=fresh_state(); st['held']={'V36':140,'V361':0,'V362':0,'V37A':125}
+        br=FakeBroker(265)
+        fe.process_batch(st,[sig('V37A','SELL',125,3)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held'],{'V36':140,'V361':0,'V362':0,'V37A':0}); self.assertEqual(br.qty,140)
+
+if __name__=='__main__': unittest.main(verbosity=2)
+
+# --- overnight session tests appended 2026-12-29 (run separately below) ---
