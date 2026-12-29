@@ -1,0 +1,1300 @@
+NVDA四版统一独立通道整合代码 2026-12-29
+frank批准: V36/V361/V362/V37A同一coordinator, 只长桥Demo lb_papertrading, 正式SAFETY_GATE=BLOCKED, 不实盘
+备份: backups_unified_20261229_015437
+测试: 9 tests OK (四版同批买/卖, held0卖拒绝, 429真实格式重试, 对账不一致BLOCKED, 非Demo拒绝, 重复跳过, 未知版本拒绝, 只卖自己held)
+部署: UNIFIED_DEMO_RUNNER/paper_mirror.py PID运行中, READY held全0 blocked False, processed 254, Demo空仓无未完成单
+旧通道: paper_mirror三版+V37A runner已停用未运行, 防双发
+未改: 策略参数/资金/数据库/安全门; 收盘前禁新开仓修复未包含(等frank单独批准)
+
+
+===== UNIFIED_DEMO_RUNNER/paper_mirror.py sha256=ad6e9144afc9e5315d118c7b4f3789f74b572b7be890d4e36587b1240fe6697e bytes=19561 =====
+#!/usr/bin/env python3
+"""UNIFIED DEMO RUNNER - four versions, one coordinator, Demo only.
+frank 2026-12-29: V36/V361/V362/V37A unified independent channel.
+Only lb_papertrading; formal SAFETY_GATE stays BLOCKED, no live orders.
+
+Round 3: the eight round-2 safety modules are integrated into the
+main signal flow (not side modules):
+  safety.quota        SharedSellQuota   - shared sellable pool, reserved=0
+  safety.atomic_lock  AtomicLock        - in-process + cross-process flock
+  safety.reservation  ReservationManager- sell qty reserved before order
+  safety.partial_fill apply_fill        - held moves by executed qty only
+  safety.timeout      FillTimeoutMachine- fill confirmation state machine
+  safety.recovery     recover/save_state- restart recovery, corrupt=blocked
+  safety.reconcile    reconcile         - 4-version held vs broker
+  safety.v37a_guard   decision          - all four versions allowed, unknown rejected
+
+Fail-closed BLOCKED (st['blocked']=True, no further orders until
+manual reconcile + reconcile_and_unblock) on: position mismatch,
+unknown order status, insufficient sellable quantity, corrupt state,
+unknown reservations after restart, submit/poll network failure,
+fill timeout. Mock tests do NOT verify real Longbridge behaviour;
+real partial-fill status strings etc. remain UNVERIFIED.
+"""
+import sqlite3, json, time, sys, os, copy
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from safety.quota import SharedSellQuota
+from safety.atomic_lock import AtomicLock
+from safety.reservation import ReservationManager, ReservationError
+from safety.partial_fill import apply_fill, TERMINAL as TERMINAL_STATUSES
+from safety.timeout import FillTimeoutMachine
+from safety.recovery import recover, save_state
+from safety.reconcile import reconcile
+from safety.v37a_guard import decision as guard_decision
+
+VERSIONS = ['V36', 'V361', 'V362', 'V37A']
+MIRROR = {'V36', 'V361', 'V362', 'V37A'}  # unified: all four order via this one coordinator
+BUDGET = {'V36': 20000, 'V361': 20000, 'V362': 20000, 'V37A': 18000}
+STATE = os.environ.get('PAPER_MIRROR_STATE',
+    '/home/hatch/workspace/UNIFIED_DEMO_RUNNER/unified_state.json')
+LOG = os.environ.get('PAPER_MIRROR_LOG',
+    '/home/hatch/workspace/UNIFIED_DEMO_RUNNER/unified.log')
+LOCK_PATH = os.environ.get('PAPER_MIRROR_LOCK') or None
+RESERVED_LEFTOVER_QTY = 0  # unified channel: no external runner, no reserved leftover
+FILL_POLL_TIMEOUT_S = float(os.environ.get('PAPER_MIRROR_FILL_TIMEOUT', '30'))
+FILL_POLL_INTERVAL_S = float(os.environ.get('PAPER_MIRROR_FILL_INTERVAL', '2'))
+KNOWN_PENDING_STATUSES = {'NewStatus', 'WaitToNew', 'PendingStatus',
+                          'PartiallyFilledStatus', 'WaitToReplace',
+                          'PendingReplaceStatus', 'WaitToCancel',
+                          'PendingCancelStatus'}
+
+
+def refresh_reserved():
+    return 0  # unified: V37A held is inside this state, nothing external
+
+def log(*a):
+    s = datetime.now(ZoneInfo('Asia/Shanghai')).isoformat() + ' ' + \
+        ' '.join(str(x) for x in a)
+    print(s, flush=True)
+    try:
+        with open(LOG, 'a') as f:
+            f.write(s + '\n')
+    except OSError:
+        pass
+    return s
+
+
+def alert(*a):
+    return log('ALERT', *a)
+
+
+def decide_sell_qty(held, local_qty):
+    held = int(held or 0)
+    local_qty = int(local_qty or 0)
+    if held <= 0:
+        return 0
+    return min(held, local_qty) if local_qty > 0 else held
+
+
+def broker_snapshot(stock_resp):
+    lst = ((stock_resp or {}).get('data') or {}).get('list') or []
+    if not lst:
+        return None
+    avail = qty = None
+    for info in lst[0].get('stock_info') or []:
+        if info.get('symbol') == 'NVDA.US':
+            avail = int(float(info.get('available_quantity') or 0))
+            raw_q = info.get('quantity')
+            qty = int(float(raw_q)) if raw_q is not None else avail
+    if avail is None:
+        avail = qty = 0
+    return {'channel': lst[0].get('account_channel'),
+            'quantity': qty, 'available': avail}
+
+
+def available_sellable(stock_resp, reserved=RESERVED_LEFTOVER_QTY):
+    snap = broker_snapshot(stock_resp)
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        return None
+    return SharedSellQuota(snap['available'], reserved).pool
+
+
+def confirm_fill(call_fn, lb_order_id, timeout_s=None, interval_s=None,
+                 sleep_fn=time.sleep, now_fn=time.time):
+    if timeout_s is None:
+        timeout_s = FILL_POLL_TIMEOUT_S
+    if interval_s is None:
+        interval_s = FILL_POLL_INTERVAL_S
+    machine = FillTimeoutMachine(timeout_s=timeout_s, now_fn=now_fn)
+    deadline = now_fn() + timeout_s
+    while True:
+        try:
+            today = call_fn('/v1/trade/order/today')
+        except Exception as e:
+            alert('FILL_POLL_NETWORK_ERROR', lb_order_id, repr(e))
+            return 'UNKNOWN_STATUS', machine.last_executed, None
+        orders = ((today or {}).get('data') or {}).get('orders') or []
+        found = None
+        for o in orders:
+            if str(o.get('order_id')) == str(lb_order_id):
+                found = o
+                break
+        if found is not None:
+            status = found.get('status')
+            exec_qty = int(float(found.get('executed_quantity') or 0))
+            if status in TERMINAL_STATUSES:
+                machine.observe(status, exec_qty)
+                return status, exec_qty, found.get('executed_price')
+            if status not in KNOWN_PENDING_STATUSES:
+                alert('UNKNOWN_ORDER_STATUS', lb_order_id, status)
+                return 'UNKNOWN_STATUS', exec_qty, None
+            machine.observe(status, exec_qty)
+        if machine.state == 'TIMEOUT' or now_fn() >= deadline:
+            return 'TIMEOUT', machine.last_executed, None
+        sleep_fn(interval_s)
+
+
+def validate_state(st):
+    if not isinstance(st, dict):
+        return 'state not dict'
+    held = st.get('held')
+    if not isinstance(held, dict):
+        return 'held not dict'
+    for v in VERSIONS:
+        val = held.get(v, 0)
+        if isinstance(val, bool) or not isinstance(val, (int, float)) \
+                or val < 0 or int(val) != val:
+            return f'held[{v}] invalid: {val!r}'
+    if not isinstance(st.get('processed', []), list):
+        return 'processed not list'
+    if not isinstance(st.get('reservations', {}), dict):
+        return 'reservations not dict'
+    for rid, r in (st.get('reservations') or {}).items():
+        if not isinstance(r, dict) or r.get('version') not in VERSIONS \
+                or not isinstance(r.get('qty'), (int, float)) \
+                or r.get('qty', 0) <= 0:
+            return f'reservation {rid} invalid'
+    return None
+
+
+def _block(st, reason):
+    st['blocked'] = True
+    st['block_reason'] = reason
+    alert('BLOCKED', reason)
+
+
+def process_signal(st, version, oid, side, reason, price, local_qty,
+                   call_fn, save_fn=lambda st: None):
+    with AtomicLock('paper_mirror_main', lock_path=LOCK_PATH):
+        return _process_signal_locked(st, version, oid, side, reason,
+                                      price, local_qty, call_fn, save_fn)
+
+
+def _process_signal_locked(st, version, oid, side, reason, price,
+                           local_qty, call_fn, save_fn):
+    mgr = ReservationManager()
+    mgr.load_active_snapshot(copy.deepcopy(st.get('reservations') or {})
+                             if isinstance(st, dict) else {})
+
+    def finish(rec):
+        st['reservations'] = mgr.snapshot()
+        save_fn(st)
+        return rec
+
+    def reject(error, blocked=False, **kw):
+        rec = {'version': version, 'local_order': oid, 'side': side,
+               'error': error, 'ts': time.time(), **kw}
+        if blocked:
+            rec['blocked'] = True
+            _block(st, error)
+        st.setdefault('mirrored', []).append(rec)
+        return finish(rec)
+
+    err = validate_state(st)
+    if err:
+        alert('STATE_CORRUPT', err, version, oid)
+        if isinstance(st, dict):
+            st['blocked'] = True
+            st['block_reason'] = 'BLOCKED_STATE_CORRUPT'
+            rec = {'version': version, 'local_order': oid, 'side': side,
+                   'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True,
+                   'detail': err, 'ts': time.time()}
+            st.setdefault('mirrored', []).append(rec)
+            return finish(rec)
+        return {'version': version, 'local_order': oid,
+                'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True}
+
+    if oid in st.get('processed', []):
+        log('DUPLICATE_SKIP', version, oid)
+        return {'version': version, 'local_order': oid, 'error': 'DUPLICATE'}
+    st.setdefault('processed', []).append(oid)
+    save_fn(st)
+
+    guard = guard_decision(version)
+    if guard != 'MIRROR_ALLOWED':
+        log(guard, version, oid, side, price, reason)
+        rec = {'version': version, 'local_order': oid, 'side': side,
+               'record_only': True, 'guard': guard, 'ts': time.time()}
+        st.setdefault('record_only', []).append(rec)
+        return finish(rec)
+
+    if st.get('blocked'):
+        return reject('BLOCKED', block_reason=st.get('block_reason'))
+
+    held = int(st.get('held', {}).get(version, 0))
+    rid = None
+    qty = 0
+
+    try:
+        stock = call_fn('/v1/asset/stock')
+    except Exception as e:
+        alert('BROKER_SNAPSHOT_NETWORK_ERROR', version, oid, repr(e))
+        return reject('BLOCKED_BROKER_UNKNOWN', blocked=True)
+    snap = broker_snapshot(stock)
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        alert('REJECTED not paper/unknown account', version, oid, side)
+        return reject('NOT_PAPER', blocked=True)
+
+    if side == 'SELL':
+        qty = decide_sell_qty(held, local_qty)
+        if qty <= 0:
+            alert('SELL_REJECTED held=0 or qty=0', version, oid,
+                  'held', held, 'local_qty', local_qty)
+            return reject('HELD_ZERO_SELL_REJECTED', blocked=True, held=held)
+        quota = SharedSellQuota(snap['available'], RESERVED_LEFTOVER_QTY)
+        for v in MIRROR:
+            if v != version:
+                quota.try_allocate(v, mgr.active_qty(v))
+        grant = quota.try_allocate(version, qty)
+        if grant < qty:
+            alert('SELL_REJECTED insufficient available', version, oid,
+                  'qty', qty, 'grant', grant, 'pool', quota.pool,
+                  'reserved', RESERVED_LEFTOVER_QTY)
+            return reject('INSUFFICIENT_AVAILABLE', blocked=True,
+                          qty=qty, sellable=quota.pool)
+        try:
+            rid = mgr.reserve(version, qty, held)
+        except ReservationError as e:
+            alert('RESERVATION_REJECTED', version, oid, repr(e))
+            return reject('BLOCKED_RESERVATION', blocked=True, detail=str(e))
+    else:
+        qty = int(local_qty) if local_qty else int(BUDGET[version] // price)
+        if qty <= 0:
+            alert('SKIP qty<=0', version, oid, side, qty)
+            return reject('QTY_ZERO')
+
+    rec_check = reconcile(st.get('held', {}), snap['quantity'],
+                          RESERVED_LEFTOVER_QTY)
+    if rec_check['status'] != 'OK':
+        alert('POSITION_MISMATCH', version, oid, rec_check)
+        if rid:
+            mgr.release(rid, 'position_mismatch')
+        return reject('BLOCKED_POSITION_MISMATCH', blocked=True,
+                      reconcile=rec_check)
+
+    body = {'symbol': 'NVDA.US', 'order_type': 'MO',
+            'side': 'Buy' if side == 'BUY' else 'Sell',
+            'submitted_quantity': str(qty), 'time_in_force': 'Day'}
+    try:
+        resp = call_fn('/v1/trade/order', body)
+    except Exception as e:
+        alert('ORDER_SUBMIT_NETWORK_ERROR outcome unknown',
+              version, oid, repr(e))
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        return reject('BLOCKED_ORDER_UNKNOWN', blocked=True, detail=repr(e))
+    log('ORDER', version, oid, side, qty, price, resp)
+    rec = {'version': version, 'local_order': oid, 'side': side,
+           'reason': reason, 'local_price': price, 'qty': qty,
+           'response': resp, 'ts': time.time()}
+    st.setdefault('mirrored', []).append(rec)
+    if (resp or {}).get('code') != 0:
+        alert('ORDER_REJECTED held unchanged', version, oid, resp)
+        if rid:
+            mgr.release(rid, 'order_rejected')
+        rec['error'] = 'ORDER_REJECTED'
+        return finish(rec)
+
+    lb_id = str(((resp.get('data') or {}).get('order_id', '')))
+    rec['lb_order_id'] = lb_id
+    status, exec_qty, exec_price = confirm_fill(call_fn, lb_id)
+    rec['lb_status'] = status
+    rec['executed_quantity'] = exec_qty
+    rec['executed_price'] = exec_price
+    if status == 'TIMEOUT':
+        alert('FILL_TIMEOUT held unchanged, manual reconcile needed',
+              version, oid, lb_id, 'exec_so_far', exec_qty)
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        rec['error'] = 'FILL_TIMEOUT'
+        rec['blocked'] = True
+        _block(st, 'FILL_TIMEOUT')
+        return finish(rec)
+    if status == 'UNKNOWN_STATUS':
+        alert('UNKNOWN_ORDER_STATUS held unchanged', version, oid, lb_id)
+        if rid:
+            mgr._res[rid]['state'] = 'UNKNOWN'
+        rec['error'] = 'BLOCKED_UNKNOWN_ORDER_STATUS'
+        rec['blocked'] = True
+        _block(st, 'BLOCKED_UNKNOWN_ORDER_STATUS')
+        return finish(rec)
+
+    new_held, fill_alert = apply_fill(held, side, qty, exec_qty, status)
+    st.setdefault('held', {})[version] = new_held
+    if fill_alert:
+        alert(fill_alert, version, oid, 'exec', exec_qty, 'of', qty,
+              'status', status)
+        rec['fill_alert'] = fill_alert
+    if rid:
+        if exec_qty > 0:
+            mgr.commit(rid, exec_qty)
+        else:
+            mgr.release(rid, 'no_fill')
+    return finish(rec)
+
+
+def load_integrated_state(path):
+    st, unknown, warnings = recover(path, versions=tuple(VERSIONS))
+    st.setdefault('record_only', [])
+    if warnings:
+        st['blocked'] = True
+        st['block_reason'] = ';'.join(warnings)
+        alert('RECOVERY_BLOCKED', warnings, 'unknown', unknown)
+    return st, unknown, warnings
+
+
+def reconcile_and_unblock(st, call_fn):
+    if 'STATE_CORRUPT' in str(st.get('block_reason', '')):
+        return False, 'STATE_CORRUPT_MANUAL_FIX_REQUIRED'
+    if validate_state(st):
+        return False, 'STATE_INVALID'
+    unknown = [r for r in (st.get('reservations') or {}).values()
+               if r.get('state') in ('ACTIVE', 'UNKNOWN')]
+    if unknown:
+        return False, f'UNKNOWN_RESERVATIONS:{len(unknown)}'
+    try:
+        snap = broker_snapshot(call_fn('/v1/asset/stock'))
+    except Exception as e:
+        return False, f'BROKER_UNKNOWN:{e!r}'
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        return False, 'NOT_PAPER'
+    check = reconcile(st.get('held', {}), snap['quantity'],
+                      RESERVED_LEFTOVER_QTY)
+    if check['status'] != 'OK':
+        return False, f'POSITION_MISMATCH:{check}'
+    st['blocked'] = False
+    st.pop('block_reason', None)
+    log('UNBLOCKED after reconcile OK', check)
+    return True, 'OK'
+
+
+def rows(v):
+    c = sqlite3.connect(
+        f'file:/home/hatch/workspace/NVDA_EXPERIMENT_V1/{v}/db.sqlite?mode=ro',
+        uri=True, timeout=5)
+    try:
+        return c.execute(
+            'SELECT id,ts,side,reason,signal_price,status FROM sim_orders '
+            'ORDER BY ts').fetchall()
+    finally:
+        c.close()
+
+
+def fill_qty(v, oid):
+    c = sqlite3.connect(
+        f'file:/home/hatch/workspace/NVDA_EXPERIMENT_V1/{v}/db.sqlite?mode=ro',
+        uri=True, timeout=5)
+    try:
+        return c.execute(
+            'SELECT qty,price FROM sim_fills WHERE order_id=?',
+            (oid,)).fetchone()
+    finally:
+        c.close()
+
+
+def save(st):
+    save_state(STATE, st)
+
+
+def main():
+    global LOCK_PATH
+    if LOCK_PATH is None:
+        LOCK_PATH = STATE + '.lock'
+    sys.path.insert(0,
+        '/home/hatch/workspace/custom-connectors/custom.longbridge/bin')
+    from longbridge import call
+    end = datetime(2026, 12, 30, 5, 10,
+                   tzinfo=ZoneInfo('Asia/Shanghai')).timestamp()
+    existed = os.path.exists(STATE)
+    st, unknown, warnings = load_integrated_state(STATE)
+    if not existed:
+        for v in VERSIONS:
+            for r in rows(v):
+                st['processed'].append(r[0])
+        save(st)
+        log('INIT marked existing', len(st['processed']))
+    log('RESUME processed', len(st.get('processed', [])),
+        'held', st.get('held'), 'blocked', st.get('blocked'),
+        'warnings', warnings)
+    # Startup reconcile always: Demo position must equal sum(held)
+    try:
+        snap = broker_snapshot(call('/v1/asset/stock'))
+    except Exception as e:
+        snap = None; log('STARTUP_RECONCILE broker unknown', repr(e))
+    if snap is None or snap['channel'] != 'lb_papertrading':
+        st['blocked'] = True; st['block_reason'] = 'NOT_PAPER_AT_STARTUP'
+        log('STARTUP_BLOCKED not paper', snap); save(st)
+    else:
+        check = reconcile(st.get('held', {}), snap['quantity'], 0)
+        log('STARTUP_RECONCILE', check)
+        if check['status'] != 'OK':
+            st['blocked'] = True; st['block_reason'] = 'BLOCKED_POSITION_MISMATCH_STARTUP'
+        elif st.get('blocked'):
+            ok, why = reconcile_and_unblock(st, call)
+            log('STARTUP_UNBLOCK', ok, why)
+        save(st)
+    log('READY unified four-version Demo channel held', st.get('held'),
+        'blocked', st.get('blocked'))
+    while time.time() < end:
+        try:
+            new = []
+            for v in VERSIONS:
+                for r in rows(v):
+                    if r[0] not in st['processed']:
+                        new.append((r[1], v, r))
+            new.sort()
+            signals = []
+            for _, v, r in new:
+                oid, ts, side, reason, price, status = r
+                fq = fill_qty(v, oid)
+                local_qty = int(fq[0]) if fq and fq[0] else 0
+                refresh_reserved()
+                if v in MIRROR and side == 'SELL' and int(st.get('held', {}).get(v, 0)) <= 0 and not st.get('blocked'):
+                    st.setdefault('processed', []).append(oid); save(st)
+                    log('SKIP_ALIGN', v, oid, 'sell held=0 waiting next golden cross reserved', RESERVED_LEFTOVER_QTY)
+                    continue
+                signals.append({'version': v, 'oid': oid, 'side': side,
+                                'reason': reason, 'price': price,
+                                'local_qty': local_qty})
+            if signals:
+                from fast_engine import process_batch
+                results = process_batch(st, signals, call, save)
+                for rec in results:
+                    log('FAST_RESULT', rec.get('version'), rec.get('local_order'),
+                        rec.get('side'), rec.get('qty'), rec.get('lb_status'),
+                        rec.get('executed_price'), rec.get('error'))
+        except Exception as e:
+            log('LOOP_ERR', repr(e))
+        try:
+            hb = os.path.join(os.path.dirname(os.path.abspath(STATE)), 'heartbeat.json')
+            with open(hb + '.tmp', 'w') as f:
+                json.dump({'pid': os.getpid(), 'ts': time.time(),
+                           'held': st.get('held'), 'blocked': st.get('blocked'),
+                           'processed': len(st.get('processed', []))}, f)
+            os.replace(hb + '.tmp', hb)
+        except OSError:
+            pass
+        time.sleep(1)
+    log('DONE held', st['held'], 'blocked', st.get('blocked'))
+
+
+if __name__ == '__main__':
+    main()
+
+
+===== UNIFIED_DEMO_RUNNER/fast_engine.py sha256=f5df41d9f781b0573c8d71a0fc45b6691b5f68337f36b36707dbe4688db999e3 bytes=15067 =====
+#!/usr/bin/env python3
+"""FAST batch engine - unified four-version Demo channel.
+
+Speed changes vs serial paper_mirror.process_signal:
+1. One broker snapshot + one reconcile per 4-version batch
+   (was: GET /v1/asset/stock per version = 3 GETs).
+   Snapshot cached with TTL; refetch only on mismatch retry.
+2. Parallel submit via ThreadPoolExecutor (was: serial POSTs,
+   each blocking on fill confirmation before next version).
+3. Shared fill polling: one GET /v1/trade/order/today per poll
+   round for all orders, interval 0.3s (was: per-order polling,
+   2s interval, 3 separate today fetches per round).
+4. Local safety work (quota/reservation/dedupe/guard) stays
+   serial under lock - it is microseconds, not the bottleneck.
+
+Safety preserved: all four versions in one coordinator, held=0 sell reject,
+insufficient sellable BLOCKED, position mismatch BLOCKED
+(after refresh retries), unknown status/timeout BLOCKED,
+duplicate skip, non-paper BLOCKED. Mock only; real Longbridge
+latency/status strings UNVERIFIED until frank approves deploy.
+Connection reuse: current longbridge.call() uses urllib with a
+fresh opener per call (no keep-alive). Reuse needs http.client
+persistent connection + credential surrogate rework - NOT done
+here, evaluated in README_FAST.md.
+"""
+import copy, json, os, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paper_mirror as pm
+from safety.quota import SharedSellQuota
+from safety.reservation import ReservationManager, ReservationError
+from safety.partial_fill import apply_fill, TERMINAL as TERMINAL_STATUSES
+from safety.reconcile import reconcile
+from safety.v37a_guard import decision as guard_decision
+
+POLL_INTERVAL_S = float(os.environ.get('PAPER_MIRROR_FAST_POLL', '0.3'))
+SNAPSHOT_TTL_S = float(os.environ.get('PAPER_MIRROR_FAST_TTL', '2'))
+MISMATCH_RETRIES = 3
+MISMATCH_RETRY_SLEEP_S = 0.5
+# 429 guard (2026-12-29: LB code 429003, parallel POST interval
+# <0.02s rate-limited). Stagger submit starts >=0.05s apart and
+# retry explicit 429s with backoff, max 3 retries.
+STAGGER_S = max(0.05, float(os.environ.get('PAPER_MIRROR_STAGGER', '0.05')))
+RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_BACKOFF_S = (0.3, 0.6, 1.2)
+
+
+def _code_is_rate_limited(code):
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    return code == 429 or 429000 <= code < 430000
+
+
+def _is_rate_limited(resp=None, exc=None):
+    if exc is not None:
+        code = getattr(exc, 'code', None) or getattr(exc, 'status', None)
+        if _code_is_rate_limited(code) or '429' in str(exc):
+            return True
+    if isinstance(resp, dict):
+        # Real Longbridge wrapper format (2026-12-29 V362 reject):
+        # {"http_status": 429,
+        #  "body": "{\"code\":429003,\"message\":\"...\"}"}
+        if _code_is_rate_limited(resp.get('http_status')) \
+                or _code_is_rate_limited(resp.get('status')) \
+                or _code_is_rate_limited(resp.get('code')):
+            return True
+        body = resp.get('body')
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                body = None
+        if isinstance(body, dict) and _is_rate_limited(resp=body):
+            return True
+        msg = str(resp.get('message') or '').lower()
+        if '429' in msg or 'rate limit' in msg or 'too many' in msg:
+            return True
+    return False
+
+
+def _get_with_429_retry(call_fn, path, sleep_fn=time.sleep):
+    """GETs are idempotent: retry explicit 429s, max 3, backoff."""
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            resp = call_fn(path)
+        except Exception as e:
+            if _is_rate_limited(exc=e) and attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            raise
+        if _is_rate_limited(resp=resp) and attempt < RATE_LIMIT_RETRIES:
+            sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+            continue
+        return resp
+
+
+class SnapshotCache:
+    def __init__(self, call_fn, ttl_s=SNAPSHOT_TTL_S, now_fn=time.time):
+        self.call_fn, self.ttl_s, self.now_fn = call_fn, ttl_s, now_fn
+        self._snap, self._ts, self._lock = None, 0.0, threading.Lock()
+        self.fetches = 0
+
+    def get(self, force=False):
+        with self._lock:
+            if (not force and self._snap is not None
+                    and self.now_fn() - self._ts < self.ttl_s):
+                return self._snap
+            snap = pm.broker_snapshot(
+                _get_with_429_retry(self.call_fn, '/v1/asset/stock'))
+            self.fetches += 1
+            self._snap, self._ts = snap, self.now_fn()
+            return snap
+
+    def invalidate(self):
+        with self._lock:
+            self._snap = None
+
+
+def _prepare(st, signals, snap, mgr):
+    """Serial local safety checks. Returns (jobs, results).
+    jobs: dicts ready to submit. May set st blocked."""
+    jobs, results = [], []
+    quota = SharedSellQuota(snap['available'], pm.RESERVED_LEFTOVER_QTY)
+    for sig in signals:
+        version, oid, side = sig['version'], sig['oid'], sig['side']
+        local_qty, price = sig.get('local_qty', 0), sig.get('price', 0)
+        if oid in st.get('processed', []):
+            results.append({'version': version, 'local_order': oid,
+                            'error': 'DUPLICATE'})
+            continue
+        st.setdefault('processed', []).append(oid)
+        if guard_decision(version) != 'MIRROR_ALLOWED':
+            rec = {'version': version, 'local_order': oid, 'side': side,
+                   'record_only': True, 'ts': time.time()}
+            st.setdefault('record_only', []).append(rec)
+            results.append(rec)
+            continue
+        held = int(st.get('held', {}).get(version, 0))
+        rid = None
+        if side == 'SELL':
+            qty = pm.decide_sell_qty(held, local_qty)
+            if qty <= 0:
+                pm._block(st, 'HELD_ZERO_SELL_REJECTED')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'HELD_ZERO_SELL_REJECTED',
+                                'blocked': True})
+                continue
+            grant = quota.try_allocate(version, qty)
+            if grant < qty:
+                pm._block(st, 'INSUFFICIENT_AVAILABLE')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'INSUFFICIENT_AVAILABLE',
+                                'blocked': True})
+                continue
+            try:
+                rid = mgr.reserve(version, qty, held)
+            except ReservationError as e:
+                pm._block(st, 'BLOCKED_RESERVATION')
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'BLOCKED_RESERVATION',
+                                'blocked': True, 'detail': str(e)})
+                continue
+        else:
+            qty = int(local_qty) if local_qty else int(pm.BUDGET[version] // price)
+            if qty <= 0:
+                results.append({'version': version, 'local_order': oid,
+                                'error': 'QTY_ZERO'})
+                continue
+        jobs.append({'version': version, 'oid': oid, 'side': side,
+                     'qty': qty, 'held': held, 'rid': rid,
+                     'price': price, 'reason': sig.get('reason')})
+    return jobs, results
+
+
+def _submit_one(call_fn, job, delay_s=0.0, sleep_fn=time.sleep):
+    if delay_s > 0:
+        sleep_fn(delay_s)  # stagger parallel POST starts >=0.05s apart
+    job['submit_started_at'] = time.time()
+    body = {'symbol': 'NVDA.US', 'order_type': 'MO',
+            'side': 'Buy' if job['side'] == 'BUY' else 'Sell',
+            'submitted_quantity': str(job['qty']), 'time_in_force': 'Day'}
+    # Explicit 429 = request rejected by rate limiter, not accepted,
+    # so retrying cannot duplicate the order. Max 3 retries, backoff.
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            resp = call_fn('/v1/trade/order', body)
+        except Exception as e:
+            if _is_rate_limited(exc=e) and attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            if _is_rate_limited(exc=e):
+                job['rate_limited'] = True
+                return job, {'code': 429, 'message': 'rate limited'}, None
+            return job, None, e
+        if _is_rate_limited(resp=resp):
+            if attempt < RATE_LIMIT_RETRIES:
+                sleep_fn(RATE_LIMIT_BACKOFF_S[attempt])
+                continue
+            job['rate_limited'] = True
+        job['submit_attempts'] = attempt + 1
+        return job, resp, None
+
+
+def _poll_all(call_fn, pending, timeout_s=30, interval_s=POLL_INTERVAL_S,
+              sleep_fn=time.sleep, now_fn=time.time):
+    """pending: {lb_id: job}. One today fetch per round for all."""
+    done = {}
+    deadline = now_fn() + timeout_s
+    while pending:
+        try:
+            today = _get_with_429_retry(call_fn, '/v1/trade/order/today',
+                                        sleep_fn=sleep_fn)
+        except Exception:
+            for lb_id in list(pending):
+                done[lb_id] = ('UNKNOWN_STATUS', 0, None)
+            break
+        orders = {str(o.get('order_id')): o for o in
+                  ((today or {}).get('data') or {}).get('orders') or []}
+        for lb_id in list(pending):
+            o = orders.get(lb_id)
+            if o is None:
+                continue
+            status = o.get('status')
+            exec_qty = int(float(o.get('executed_quantity') or 0))
+            if status in TERMINAL_STATUSES:
+                done[lb_id] = (status, exec_qty, o.get('executed_price'))
+                del pending[lb_id]
+            elif status not in pm.KNOWN_PENDING_STATUSES:
+                done[lb_id] = ('UNKNOWN_STATUS', exec_qty, None)
+                del pending[lb_id]
+        if not pending:
+            break
+        if now_fn() >= deadline:
+            for lb_id in list(pending):
+                done[lb_id] = ('TIMEOUT', 0, None)
+            break
+        sleep_fn(interval_s)
+    return done
+
+
+def process_batch(st, signals, call_fn, save_fn=lambda st: None,
+                  cache=None, sleep_fn=time.sleep):
+    """signals: list of dicts version/oid/side/price/local_qty/reason.
+    Returns list of result records."""
+    err = pm.validate_state(st)
+    if err:
+        if isinstance(st, dict):
+            st['blocked'] = True
+            st['block_reason'] = 'BLOCKED_STATE_CORRUPT'
+        return [{'error': 'BLOCKED_STATE_CORRUPT', 'blocked': True}]
+    if st.get('blocked'):
+        return [{'error': 'BLOCKED', 'block_reason': st.get('block_reason')}]
+    cache = cache or SnapshotCache(call_fn)
+    mgr = ReservationManager()
+    mgr.load_active_snapshot(copy.deepcopy(st.get('reservations') or {}))
+
+    def finish(results):
+        st['reservations'] = mgr.snapshot()
+        save_fn(st)
+        return results
+
+    # one snapshot + reconcile, refresh-retry only on mismatch
+    snap = None
+    for attempt in range(MISMATCH_RETRIES + 1):
+        try:
+            snap = cache.get(force=attempt > 0)
+        except Exception as e:
+            pm._block(st, 'BLOCKED_BROKER_UNKNOWN')
+            return finish([{'error': 'BLOCKED_BROKER_UNKNOWN',
+                            'blocked': True, 'detail': repr(e)}])
+        if snap is None or snap['channel'] != 'lb_papertrading':
+            pm._block(st, 'NOT_PAPER')
+            return finish([{'error': 'NOT_PAPER', 'blocked': True}])
+        pm.refresh_reserved()
+        check = reconcile(st.get('held', {}), snap['quantity'],
+                          pm.RESERVED_LEFTOVER_QTY)
+        if check['status'] == 'OK':
+            break
+        if attempt < MISMATCH_RETRIES:
+            sleep_fn(MISMATCH_RETRY_SLEEP_S)
+            continue
+        pm._block(st, 'BLOCKED_POSITION_MISMATCH')
+        return finish([{'error': 'BLOCKED_POSITION_MISMATCH',
+                        'blocked': True, 'reconcile': check}])
+
+    jobs, results = _prepare(st, signals, snap, mgr)
+    save_fn(st)
+    if st.get('blocked') and not jobs:
+        return finish(results)
+    if not jobs:
+        return finish(results)
+
+    # parallel submit, starts staggered >=0.05s apart (429 guard)
+    with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+        submitted = list(ex.map(
+            lambda ij: _submit_one(call_fn, ij[1], delay_s=ij[0] * STAGGER_S,
+                                   sleep_fn=sleep_fn),
+            enumerate(jobs)))
+
+    pending, job_by_lb = {}, {}
+    for job, resp, exc in submitted:
+        rec = {'version': job['version'], 'local_order': job['oid'],
+               'side': job['side'], 'qty': job['qty'],
+               'local_price': job['price'], 'response': resp,
+               'ts': time.time()}
+        job['rec'] = rec
+        st.setdefault('mirrored', []).append(rec)
+        if exc is not None:
+            if job['rid']:
+                mgr._res[job['rid']]['state'] = 'UNKNOWN'
+            rec['error'] = 'BLOCKED_ORDER_UNKNOWN'
+            rec['blocked'] = True
+            pm._block(st, 'BLOCKED_ORDER_UNKNOWN')
+            results.append(rec)
+        elif (resp or {}).get('code') != 0:
+            if job['rid']:
+                mgr.release(job['rid'], 'order_rejected')
+            rec['error'] = 'RATE_LIMITED_429' if job.get('rate_limited') \
+                else 'ORDER_REJECTED'
+            rec['submit_attempts'] = job.get('submit_attempts')
+            results.append(rec)
+        else:
+            lb_id = str(((resp.get('data') or {}).get('order_id', '')))
+            rec['lb_order_id'] = lb_id
+            pending[lb_id] = job
+            job_by_lb[lb_id] = job
+
+    fills = _poll_all(call_fn, dict(pending), sleep_fn=sleep_fn) if pending else {}
+    for lb_id, job in job_by_lb.items():
+        status, exec_qty, exec_price = fills.get(lb_id, ('TIMEOUT', 0, None))
+        rec = job['rec']
+        rec['lb_status'] = status
+        rec['executed_quantity'] = exec_qty
+        rec['executed_price'] = exec_price
+        if status in ('TIMEOUT', 'UNKNOWN_STATUS'):
+            if job['rid']:
+                mgr._res[job['rid']]['state'] = 'UNKNOWN'
+            rec['error'] = 'FILL_TIMEOUT' if status == 'TIMEOUT' \
+                else 'BLOCKED_UNKNOWN_ORDER_STATUS'
+            rec['blocked'] = True
+            pm._block(st, rec['error'])
+        else:
+            new_held, fill_alert = apply_fill(job['held'], job['side'],
+                                              job['qty'], exec_qty, status)
+            st.setdefault('held', {})[job['version']] = new_held
+            if fill_alert:
+                rec['fill_alert'] = fill_alert
+            if job['rid']:
+                if exec_qty > 0:
+                    mgr.commit(job['rid'], exec_qty)
+                else:
+                    mgr.release(job['rid'], 'no_fill')
+        results.append(rec)
+    cache.invalidate()
+    return finish(results)
+
+
+===== UNIFIED_DEMO_RUNNER/safety/__init__.py sha256=9b778f3c7c6afcc764345f5a2bf60ab52bdbe84ac2724c0b97c318d6b576e2c4 bytes=412 =====
+"""Round-2 safety modules, STAGING only."""
+from .quota import SharedSellQuota
+from .atomic_lock import AtomicLock
+from .reservation import ReservationManager, ReservationError
+from .partial_fill import apply_fill
+from .timeout import FillTimeoutMachine
+from .recovery import save_state, load_state, recover
+from .reconcile import reconcile
+from .v37a_guard import decision, assert_order_allowed, OrderForbidden
+
+
+===== UNIFIED_DEMO_RUNNER/safety/atomic_lock.py sha256=a14fc168aa77c6642581bf3be210b031a29568c71e2a2337f1d242fec0428681 bytes=1622 =====
+"""Atomic lock: in-process reentrant lock + optional cross-process file lock."""
+import fcntl, os, threading
+
+_registry = {}
+_registry_guard = threading.Lock()
+
+def _process_lock(name):
+    with _registry_guard:
+        return _registry.setdefault(name, threading.RLock())
+
+class AtomicLock:
+    """Context manager. Same name = same in-process lock.
+    If lock_path given, also takes an exclusive flock (non-blocking
+    option raises BlockingIOError instead of waiting)."""
+    def __init__(self, name='paper_mirror', lock_path=None, blocking=True):
+        self.name = name
+        self.lock_path = lock_path
+        self.blocking = blocking
+        self._rlock = _process_lock(name)
+        self._fd = None
+
+    def acquire(self):
+        if not self._rlock.acquire(blocking=self.blocking):
+            raise BlockingIOError(f'lock busy: {self.name}')
+        if self.lock_path:
+            self._fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(self._fd,
+                            fcntl.LOCK_EX if self.blocking
+                            else fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                os.close(self._fd); self._fd = None
+                self._rlock.release()
+                raise
+        return self
+
+    def release(self):
+        if self._fd is not None:
+            fcntl.flock(self._fd, fcntl.LOCK_UN)
+            os.close(self._fd); self._fd = None
+        self._rlock.release()
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, *exc):
+        self.release()
+        return False
+
+
+===== UNIFIED_DEMO_RUNNER/safety/partial_fill.py sha256=c5086c90c6f2c607650869173e6634ea4be876e4825635fdfc21daf84cbffb5d bytes=910 =====
+"""Partial fill handling: held moves only by executed quantity."""
+
+TERMINAL = {'FilledStatus', 'CanceledStatus', 'RejectedStatus',
+            'ExpiredStatus', 'PartialFilledStatus'}
+
+def apply_fill(held, side, submitted_qty, executed_qty, status):
+    """Returns (new_held, alert_or_None). Never negative, never
+    moves held beyond executed qty, ignores non-terminal status."""
+    held = int(held); executed_qty = int(executed_qty or 0)
+    if status not in TERMINAL:
+        return held, 'NON_TERMINAL_NO_UPDATE'
+    if executed_qty <= 0:
+        return held, 'NO_FILL'
+    if executed_qty > int(submitted_qty):
+        executed_qty = int(submitted_qty)
+        alert = 'OVERFILL_CAPPED'
+    elif executed_qty < int(submitted_qty):
+        alert = 'PARTIAL_FILL'
+    else:
+        alert = None
+    if side == 'BUY':
+        return held + executed_qty, alert
+    return max(0, held - executed_qty), alert
+
+
+===== UNIFIED_DEMO_RUNNER/safety/quota.py sha256=ec2b751601ed91fb6e3270fe32ff46504e1d75c4464c54d1136334a38539128b bytes=1601 =====
+"""Shared sell quota pool: four versions share one broker sellable pool.
+Reserved leftover (0 unified) is never part of the pool."""
+import threading
+
+class SharedSellQuota:
+    def __init__(self, available_quantity, reserved_leftover=0):
+        self._lock = threading.Lock()
+        self.reserved_leftover = int(reserved_leftover)
+        self._pool = max(0, int(available_quantity) - self.reserved_leftover)
+        self._allocated = {}  # version -> qty reserved from pool
+
+    @property
+    def pool(self):
+        with self._lock:
+            return self._pool
+
+    @property
+    def allocated_total(self):
+        with self._lock:
+            return sum(self._allocated.values())
+
+    def try_allocate(self, version, qty):
+        qty = int(qty)
+        with self._lock:
+            if qty <= 0:
+                return 0
+            free = self._pool - sum(self._allocated.values())
+            grant = min(qty, max(0, free))
+            if grant:
+                self._allocated[version] = self._allocated.get(version, 0) + grant
+            return grant
+
+    def release(self, version, qty):
+        with self._lock:
+            cur = self._allocated.get(version, 0)
+            self._allocated[version] = max(0, cur - int(qty))
+            return self._allocated[version]
+
+    def refresh(self, available_quantity):
+        """Recompute pool from fresh broker available; never below allocated."""
+        with self._lock:
+            self._pool = max(sum(self._allocated.values()),
+                             int(available_quantity) - self.reserved_leftover)
+            return self._pool
+
+
+===== UNIFIED_DEMO_RUNNER/safety/reconcile.py sha256=39b7c0943201b6a68db742e78144fb64f966b92378401c158775a2abd91065bf bytes=941 =====
+"""Four-version position reconciliation vs broker merged position."""
+
+def reconcile(held, broker_quantity, reserved_leftover=0,
+              versions=('V36', 'V361', 'V362', 'V37A')):
+    """held: dict version->qty. Broker position is merged.
+    OK iff sum(four versions) + reserved_leftover == broker qty.
+    Returns dict with status and per-version detail; never mutates."""
+    total_held = sum(int(held.get(v, 0)) for v in versions)
+    expected = total_held + int(reserved_leftover)
+    diff = int(broker_quantity) - expected
+    return {
+        'status': 'OK' if diff == 0 else 'MISMATCH',
+        'total_held': total_held,
+        'reserved_leftover': int(reserved_leftover),
+        'expected_broker': expected,
+        'broker_quantity': int(broker_quantity),
+        'diff': diff,
+        'per_version': {v: int(held.get(v, 0)) for v in versions},
+        'action': 'NONE' if diff == 0 else 'HALT_AND_MANUAL_RECONCILE',
+    }
+
+
+===== UNIFIED_DEMO_RUNNER/safety/recovery.py sha256=2730de1d8472c74de347ae2193fc4db9d3e8fbae7df03923fcf0f02f73fc5d4b bytes=1485 =====
+"""Restart recovery: atomic state save/load, held + reservations."""
+import json, os
+
+def save_state(path, state):
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+        f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+def load_state(path):
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+def recover(path, versions=('V36', 'V361', 'V362', 'V37A')):
+    """Returns (state, unknown_reservation_ids, warnings).
+    Missing/corrupt state -> fresh state + warning, never raises
+    into trading; caller must reconcile before ordering."""
+    warnings = []
+    try:
+        st = load_state(path)
+    except (ValueError, OSError) as e:
+        st = None
+        warnings.append(f'STATE_CORRUPT:{e!r}')
+    if st is None:
+        st = {'processed': [], 'held': {v: 0 for v in versions},
+              'mirrored': [], 'reservations': {}}
+        warnings.append('STATE_FRESH_RECONCILE_REQUIRED')
+        return st, [], warnings
+    for v in versions:
+        st.setdefault('held', {}).setdefault(v, 0)
+    st.setdefault('processed', [])
+    unknown = [rid for rid, r in (st.get('reservations') or {}).items()
+               if r.get('state') in ('ACTIVE', 'UNKNOWN')]
+    for rid in unknown:
+        st['reservations'][rid]['state'] = 'UNKNOWN'
+    if unknown:
+        warnings.append(f'UNKNOWN_RESERVATIONS:{len(unknown)}')
+    return st, unknown, warnings
+
+
+===== UNIFIED_DEMO_RUNNER/safety/reservation.py sha256=7b55dda6ea399f22fda1969b563b4b69c71c882f6c26b863384ee123f39be5d0 bytes=3518 =====
+"""Quantity reservation: reserve before order, commit on fill,
+release on reject/timeout/expire. Prevents double-sell of same shares."""
+import threading, time, uuid
+
+class ReservationError(Exception):
+    pass
+
+class ReservationManager:
+    def __init__(self, now_fn=time.time):
+        self._lock = threading.Lock()
+        self._now = now_fn
+        self._res = {}  # id -> dict(version, qty, state, expires)
+
+    def reserve(self, version, qty, held, ttl_s=60):
+        qty = int(qty)
+        with self._lock:
+            already = sum(r['qty'] for r in self._res.values()
+                          if r['version'] == version and r['state'] == 'ACTIVE')
+            if qty <= 0:
+                raise ReservationError('qty<=0')
+            if already + qty > int(held):
+                raise ReservationError(
+                    f'reserve {already}+{qty} exceeds held {held}')
+            rid = uuid.uuid4().hex
+            self._res[rid] = {'version': version, 'qty': qty,
+                              'state': 'ACTIVE',
+                              'expires': self._now() + ttl_s}
+            return rid
+
+    def commit(self, rid, executed_qty):
+        """Fill confirmed: reservation consumed by executed qty;
+        unexecuted remainder is released."""
+        with self._lock:
+            r = self._res.get(rid)
+            if not r or r['state'] != 'ACTIVE':
+                raise ReservationError('commit non-active reservation')
+            r['state'] = 'COMMITTED'
+            r['executed'] = min(int(executed_qty), r['qty'])
+            return r['executed']
+
+    def release(self, rid, reason=''):
+        with self._lock:
+            r = self._res.get(rid)
+            if not r or r['state'] != 'ACTIVE':
+                return False
+            r['state'] = 'RELEASED'
+            r['reason'] = reason
+            return True
+
+    def expire_stale(self):
+        now = self._now()
+        expired = []
+        with self._lock:
+            for rid, r in self._res.items():
+                if r['state'] == 'ACTIVE' and r['expires'] <= now:
+                    r['state'] = 'EXPIRED'
+                    expired.append(rid)
+        return expired
+
+    def active_qty(self, version=None):
+        with self._lock:
+            return sum(r['qty'] for r in self._res.values()
+                       if r['state'] == 'ACTIVE'
+                       and (version is None or r['version'] == version))
+
+    def snapshot(self):
+        with self._lock:
+            return {k: dict(v) for k, v in self._res.items()}
+
+    def load_active_snapshot(self, snapshot):
+        """Load persisted reservations within a live process,
+        preserving ACTIVE state (unlike restore(), which is
+        restart semantics and marks ACTIVE as UNKNOWN)."""
+        with self._lock:
+            self._res = {k: dict(v) for k, v in (snapshot or {}).items()}
+            return [k for k, v in self._res.items()
+                    if v.get('state') == 'UNKNOWN']
+
+    def restore(self, snapshot):
+        """Restart recovery: ACTIVE reservations become UNKNOWN
+        (order outcome unknown) and must not be auto-released
+        until reconciled; caller decides."""
+        with self._lock:
+            self._res = {}
+            for rid, r in (snapshot or {}).items():
+                r = dict(r)
+                if r.get('state') == 'ACTIVE':
+                    r['state'] = 'UNKNOWN'
+                self._res[rid] = r
+            return [k for k, v in self._res.items()
+                    if v['state'] == 'UNKNOWN']
+
+
+===== UNIFIED_DEMO_RUNNER/safety/timeout.py sha256=d3976b87363dc6d6ba771c8f7688b2a3ee2a350874f328ccf75e67b46bc9345e bytes=1476 =====
+"""Fill-confirmation timeout state machine with injected clock."""
+from .partial_fill import TERMINAL
+
+class FillTimeoutMachine:
+    """States: PENDING -> FILLED/PARTIAL/REJECTED/TIMEOUT.
+    TIMEOUT keeps last executed qty for manual reconcile and
+    forbids automatic retry (duplicate-order risk)."""
+    def __init__(self, timeout_s=30, now_fn=None):
+        import time
+        self.timeout_s = timeout_s
+        self.now_fn = now_fn or time.time
+        self.start = self.now_fn()
+        self.state = 'PENDING'
+        self.last_executed = 0
+        self.retry_allowed = True
+
+    def observe(self, status, executed_qty):
+        self.last_executed = int(executed_qty or 0)
+        if status in TERMINAL:
+            self.state = ('FILLED' if status == 'FilledStatus'
+                          else 'PARTIAL' if self.last_executed > 0
+                          else 'REJECTED')
+            self.retry_allowed = False
+        elif self.now_fn() - self.start >= self.timeout_s:
+            self.state = 'TIMEOUT'
+            self.retry_allowed = False  # unknown outcome: no auto retry
+        return self.state
+
+    def poll(self, fetch_fn, sleep_fn=lambda s: None, interval_s=0):
+        """fetch_fn() -> (status, executed_qty)."""
+        while self.state == 'PENDING':
+            status, qty = fetch_fn()
+            self.observe(status, qty)
+            if self.state == 'PENDING':
+                sleep_fn(interval_s)
+        return self.state, self.last_executed
+
+
+===== UNIFIED_DEMO_RUNNER/safety/v37a_guard.py sha256=eed88a89465e6b194892830585dcd7b6caeb0fe6574567d2727537bcee22aa43 bytes=723 =====
+"""Unified channel guard: all four versions allowed, Demo only.
+frank 2026-12-29 approved V36/V361/V362/V37A unified independent channel.
+Unknown versions rejected. Account channel check (lb_papertrading)
+is enforced separately before every batch; this guard never
+authorizes a real-money account."""
+MIRROR_VERSIONS = frozenset({'V36', 'V361', 'V362', 'V37A'})
+RECORD_ONLY_VERSIONS = frozenset()
+
+class OrderForbidden(Exception):
+    pass
+
+def decision(version):
+    if version in MIRROR_VERSIONS:
+        return 'MIRROR_ALLOWED'
+    return 'UNKNOWN_VERSION_REJECT'
+
+def assert_order_allowed(version):
+    d = decision(version)
+    if d != 'MIRROR_ALLOWED':
+        raise OrderForbidden(f'{version}: {d}')
+    return True
+
+
+===== UNIFIED_DEMO_RUNNER_STAGING/tests/test_unified.py sha256=8e2be4258e12cb25f7488ff207f066bbef5dad9043e771daca11ca0f4a55cd34 bytes=4833 =====
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ['PAPER_MIRROR_STATE']='/tmp/unified_test_state.json'
+os.environ['PAPER_MIRROR_LOG']='/tmp/unified_test.log'
+import paper_mirror as pm, fast_engine as fe
+
+def stock(qty, avail=None, channel='lb_papertrading'):
+    return {'code':0,'data':{'list':[{'account_channel':channel,'stock_info':[
+        {'symbol':'NVDA.US','quantity':str(qty),'available_quantity':str(qty if avail is None else avail)}]}]}}
+
+class FakeBroker:
+    def __init__(self, qty=0, channel='lb_papertrading', rate_limit_first=0):
+        self.qty=qty; self.channel=channel; self.orders={}; self.n=0
+        self.rate_limit_first=rate_limit_first; self.posts=0
+    def __call__(self, path, body=None):
+        if path=='/v1/asset/stock': return stock(self.qty, channel=self.channel)
+        if path=='/v1/trade/order':
+            self.posts+=1
+            if self.posts<=self.rate_limit_first:
+                return {'http_status':429,'body':'{"code":429003,"message":"rate limit"}'}
+            self.n+=1; oid=str(1000+self.n); q=int(body['submitted_quantity'])
+            self.qty += q if body['side']=='Buy' else -q
+            self.orders[oid]={'order_id':oid,'status':'FilledStatus','executed_quantity':str(q),'executed_price':'140.00'}
+            return {'code':0,'data':{'order_id':oid}}
+        if path=='/v1/trade/order/today':
+            return {'code':0,'data':{'orders':list(self.orders.values())}}
+        raise AssertionError(path)
+
+def fresh_state():
+    return {'held':{v:0 for v in pm.VERSIONS},'processed':[],'mirrored':[],'reservations':{},'blocked':False}
+def sig(v,side,qty,n=1):
+    return {'version':v,'oid':f'{v}-{side}-{n}','side':side,'reason':'TEST','price':140.0,'local_qty':qty}
+
+class Unified(unittest.TestCase):
+    def test_four_version_buy_one_batch(self):
+        st, br = fresh_state(), FakeBroker(0)
+        sigs=[sig('V36','BUY',140),sig('V361','BUY',140),sig('V362','BUY',140),sig('V37A','BUY',125)]
+        res=fe.process_batch(st,sigs,br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held'],{'V36':140,'V361':140,'V362':140,'V37A':125})
+        self.assertEqual(br.qty,545); self.assertFalse(st['blocked'])
+        self.assertTrue(all(r.get('lb_status')=='FilledStatus' for r in res))
+    def test_four_version_sell(self):
+        st=fresh_state(); st['held']={'V36':140,'V361':140,'V362':140,'V37A':125}
+        br=FakeBroker(545)
+        sigs=[sig(v,'SELL',st['held'][v],2) for v in pm.VERSIONS]
+        fe.process_batch(st,sigs,br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(sum(st['held'].values()),0); self.assertEqual(br.qty,0)
+    def test_held_zero_sell_rejected_no_order(self):
+        st,br=fresh_state(),FakeBroker(0)
+        res=fe.process_batch(st,[sig('V37A','SELL',125)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+        self.assertEqual(res[0]['error'],'HELD_ZERO_SELL_REJECTED')
+    def test_429_retry_real_format(self):
+        st,br=fresh_state(),FakeBroker(0,rate_limit_first=1)
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held']['V36'],140); self.assertEqual(br.posts,2)
+    def test_mismatch_blocked_no_order(self):
+        st,br=fresh_state(),FakeBroker(999)
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+    def test_non_paper_blocked(self):
+        st,br=fresh_state(),FakeBroker(0,channel='lb_live')
+        fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(br.posts,0); self.assertTrue(st['blocked'])
+    def test_duplicate_skip(self):
+        st,br=fresh_state(),FakeBroker(0)
+        fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        br.qty=140
+        res=fe.process_batch(st,[sig('V36','BUY',140)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(res[0]['error'],'DUPLICATE'); self.assertEqual(br.posts,1)
+    def test_unknown_version_rejected(self):
+        from safety.v37a_guard import decision
+        self.assertEqual(decision('V99'),'UNKNOWN_VERSION_REJECT')
+        for v in pm.VERSIONS: self.assertEqual(decision(v),'MIRROR_ALLOWED')
+    def test_partial_sell_only_own_held(self):
+        st=fresh_state(); st['held']={'V36':140,'V361':0,'V362':0,'V37A':125}
+        br=FakeBroker(265)
+        fe.process_batch(st,[sig('V37A','SELL',125,3)],br,lambda s:None,sleep_fn=lambda s:None)
+        self.assertEqual(st['held'],{'V36':140,'V361':0,'V362':0,'V37A':0}); self.assertEqual(br.qty,140)
+
+if __name__=='__main__': unittest.main(verbosity=2)
