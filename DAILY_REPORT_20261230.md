@@ -39,3 +39,38 @@
   PASS(P3范围,探针51/52,定向28 passed,全量未独立复跑),无
   P0/P1/P2。holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN,
   NOT DEPLOYABLE。
+- ENG第十八轮 P3残余(1): 持锁后claim/anchor/result/tmp
+  操作全钉目录fd(dir_fd+O_NOFOLLOW),双目录换symlink/真实
+  目录victim零写入零删除;残余换lock/硬链接victim/输入按名
+  读取/设备节点NOT VERIFIED保留披露。+10测试,全量553
+  passed(757.02s),重冻结47文件manifest 1e7ffb27 drift={}。
+  holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN 0/100,
+  待独立审计,NOT DEPLOYABLE。
+- ENG第十八轮独立审计PARTIAL(P3范围): 无P0/P1/P2,探针8/9
+  核心声称实证,manifest重算47/47=1e7ffb27 drift={},定向
+  23 passed,全量553未独立复跑。新P3未披露残余: holdout
+  入口缺失时result-exists同步仍按名写in-dir claim,植入
+  symlink可覆写victim claim名文件(同uid+预置前提,不破
+  one-shot);"全部钉住/零写入"需加缺失目录分支限定。
+  下一轮修分支+措辞后复审。holdout 0/13,滑点n=0,P8
+  BLOCKED_HUMAN,NOT DEPLOYABLE。
+- ENG第十九轮 P3缺失holdout目录分支: 缺失目录持flock后清扫前
+  钉住创建(竞态symlink拒绝),_sync_result_written永不按名写
+  claim(未钉住跳过+披露,anchor同步保one-shot),清扫后植入
+  symlink victim零覆写零删除,措辞加分支限定;残余换lock/硬
+  链接/输入按名/设备节点NOT VERIFIED保留。+9测试,定向32
+  passed,全量562 passed(755.74s),重冻结47文件manifest
+  ad570a19 drift={}。holdout 0/13未查看表现,滑点n=0,P8
+  BLOCKED_HUMAN 0/100,待独立审计,NOT DEPLOYABLE。
+- ENG第十九轮独立审计PASS(P3范围,commit 0173793): 无
+  P0/P1/P2,审计探针25/26核心声称实证(缺失目录清扫后植入
+  symlink victim零覆写零删除/create-pin前竞态拒绝/未钉住
+  sync跳过+披露+anchor RESULT_WRITTEN+删result重跑仍拒绝/
+  双侧及anchor未钉住零按名写/正常缺失0700 NOT_READY不烧
+  claim/fd不泄漏),manifest重算47/47=ad570a19 drift={},
+  定向round19+18 19 passed,全量562未独立复跑。新P3措辞
+  残余(非阻断): 父component为普通文件实际NOT_READY+清扫
+  ok,与部分注释"清扫报告失败fail-closed"不一致,无写入
+  路径。已披露残余换lock/硬链接/输入按名/设备节点NOT
+  VERIFIED保留。holdout 0/13,滑点n=0,P8 BLOCKED_HUMAN,
+  NOT DEPLOYABLE。
