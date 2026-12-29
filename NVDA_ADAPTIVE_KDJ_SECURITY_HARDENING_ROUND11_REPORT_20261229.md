@@ -165,8 +165,111 @@ NOT_READY，未查看表现；滑点 REAL/PAPER_DEMO 两池 n=0。
 既有目录权限未收紧（2770，靠文件 0600）；并发任务已
 提交并重冻结（见上注），当前 drift 为空。策略无正期望证据，NOT DEPLOYABLE。
 
-## 独立审计
+## 独立审计（第十一轮，2026-12-29，只读审计方）
 
-待审计（本节留待独立审计方填写；开发方不自称审计通过）。
-GitHub 同名文件上传与 Raw 逐字节核实结果见交付记录
-（文件自引用限制，不写入本文件）。
+审计基线：审计开始时 HEAD `1e0132d2e6c6b271dd489ee7a7b6e672b0959c2a`
+（开发提交 `bdb59fa` + 并发 Store 提交 `42f90a5` + 本报告提交
+`1e0132d`）；工作区脏文件 `M NVDA_ADAPTIVE_KDJ_SYSTEM_ALL.txt`、
+`?? NVDA_AUTONOMOUS_BOOTSTRAP_EVIDENCE_AUDIT.md`、
+`?? docs/label_replacement_record.md` 未触碰/未提交。亲自核对
+`git diff bdb59fa HEAD`：P2-1 代码（holdout_evaluator.py 清扫/
+mkstemp/finally、fetch_holdout.py、freeze_manifest.py）未被并发
+提交改动，holdout_evaluator.py 仅 EXPECTED_MANIFEST_SHA256 常量
+随重冻结更新（e42353ed… → 0b8e493d…），FROZEN_SHA256.json 仅
+database/store.py 一行变化。审计以当前 HEAD 代码为准。审计未修改
+被审计代码；探针全部在临时目录/合成数据执行，未触碰真实
+holdout 数据家与锚，未查看 holdout 表现，HOME 探针仅拒绝路径。
+
+### 结论：PASS（P2-1 范围；无新 P0/P1；新 P2 一项，见下）
+
+第十轮 P2-1（result tmp 残留披露）已关闭：result/claim tmp 以
+mkstemp 0600 创建、非 kill 退出 finally 删除、kill 后下一次持
+flock 入口清扫、拒绝路径先清扫、并发输家不清扫、活 pid 外来
+tmp 跳过、只删精确前缀普通文件/符号链接本身。系统仍
+**NOT DEPLOYABLE**（不接 V2/券商、不下单）；holdout 0/13
+NOT_READY（开发口径，审计未跑真实 evaluate 以免触碰真实数据
+家/锚）；Windows/WSL2/VM 替换/真实时间常驻 NOT VERIFIED，
+审计环境为 Linux root，权限拒绝类路径（unlink PermissionError）
+无法以 root 复现，仅代码审查。
+
+### 审计方亲自探针（自写脚本，临时目录，合成 13 日 CAP patch 同开发口径）
+
+- kill 三阶段（真实子进程 os._exit(137)，子进程 umask 000）：
+  pre_intent / intent_link / after_link 后均残留 1 个 tmp，
+  权限实测 0600（umask 无关）、含完整 result 标记串
+  `primary_gate`；续跑分别为 INCONCLUSIVE_FINAL /
+  ALREADY_EVALUATED_REFUSED / ALREADY_EVALUATED_REFUSED，
+  后 tmp 全清，标记串仅存正式 result（intent_link 时全目录
+  0 命中），after_link 正式 result 逐字节不变。
+- 植入名矩阵（NOT_READY 路径）：死 pid 的 result/claim/锚
+  claim tmp 被清；符号链接 tmp 只删链接、目标完好；目录条目
+  保留；FIFO 条目被删；外来 base、嵌入式 `.evil.tmp`、无前导
+  点名不触碰。真实代码从不产生的形状（无 pid、无后缀、尾随
+  点、pid 后跟字母、tmpx、pid=0、活 pid=1 无 token、锚目录
+  内 result tmp）一律保留——fail-safe 不误删，代价是植入物
+  需人工清理，非真实残留通道。
+- 活 pid token：锚 claim token 匹配的活 pid tmp 被清（flock
+  已证明写者不在），错 token 活 pid tmp 保留、进程死后清除；
+  claim 原子写 tmp 无 token，活 pid（复用）时保留至进程退出
+  （内容为 claim 状态，非绩效）。
+- 拒绝路径：drift（注入）拒绝前已清扫；NOT_READY 清扫；
+  ALREADY_EVALUATED 清扫且正式 result/claim 不动；并发输家
+  CONCURRENT_EVALUATOR_REFUSED 不清扫、释放后清扫；
+  符号链接目录 BLOCKED_SYMLINKED_PATH 如实不清扫；
+  HOME=/root、HOME unset、HOME=/tmp 假家、
+  ADAPTIVE_KDJ_HOLDOUT_DIR 重定向四探针均
+  BLOCKED_PATH_REDIRECT 且假家未创建（双 HOME 阻断无回归）。
+- 异常路径：os.link 注入 OSError → finally 立即删 tmp，
+  之后永久 ALREADY_EVALUATED_REFUSED 且标记串 0 命中；
+  评估中途植入正式 result → link FileExistsError 拒绝，
+  tmp 删除、植入 result 原样。
+- 权限实测：umask 000 全程评估后 result/claim/锚文件均
+  0600、新建锚目录 0700、双目录无 tmp；目录不存在时
+  NOT_READY 且锚目录以 0700 创建、holdout 目录不创建。
+  既有目录不 chmod（开发已声明，真实目录 2770 靠文件 0600）。
+- one-shot 回归：评估后二次拒绝且 result 字节不变；删除
+  result 后仍 ALREADY_EVALUATED_REFUSED（锚 RESULT_WRITTEN），
+  无 tmp 残留。
+
+### 冻结清单独立重算（当前 HEAD）
+
+47 文件逐一重算 SHA256（holdout_evaluator.py 按清单常量归零
+规范化）与 FROZEN_SHA256.json 全一致，0 mismatch；清单文件
+SHA256 `0b8e493dd4f41cfc524aed381332a869fc64c56a51e17a7bb16f92f906ed3fd7`
+= 评估器 EXPECTED_MANIFEST_SHA256；`_drift()`={} 实测。
+
+### 测试（审计方亲自运行）
+
+- 定向：validation/test_security_round11.py +
+  test_security_round10.py：38 passed（203.69s，第十一轮 14 + 第十轮 24）。
+- 全量：tests+validation 共 431 收集（第十一轮 422 + 并发
+  Store 9），审计方亲自全量复跑 431 passed（454.47s，EXIT 0，HEAD 1e0132d 工作树，脏文件仅既有 ALL.txt 等三项非冻结文件）。开发方
+  bdb59fa 干净树 422×2 记录未被引用为审计证据。
+
+### 新问题
+
+- **P2-2（新，P2-1 代码引入）清扫异常可致评估器崩溃**：
+  `_TMP_NAME_RE` 的 pid 为无界 `\d+`，植入名
+  `.holdout_evaluation_result.json.tmp2147483648.y`（pid≥2^31）
+  使 `_pid_alive` 的 `os.kill` 抛 OverflowError（仅捕获
+  OSError），清扫在入口崩溃——审计实测 evaluate 抛
+  OverflowError 而非返回拒绝，且排序在前的该名挡住其后真实
+  死 pid tmp 的清理，每次运行重复崩溃直至人工删除。定级 P2
+  依据：需本地写 holdout/锚目录植入，该权限本已可删
+  claim/result（既有已声明残余）；崩溃发生在 claim/拒绝
+  之前，fail-closed，无新披露、one-shot 不破，真实 tmp 仍
+  0600。修复建议（下一轮）：pid 位数上限或 `_pid_alive`
+  捕获 OverflowError 并视作已死；同理 `_cleanup_stale_tmps`
+  的 unlink 仅捕获 FileNotFoundError，其他 OSError（如只读
+  目录/粘滞位异主，root 环境 NOT VERIFIED 复现）亦会冒泡
+  崩溃，建议一并 fail-safe 记录后继续或明确拒绝状态。
+- 残余（已声明口径确认）：kill 后永不再运行评估器则 0600
+  tmp 留盘；活 pid 复用/伪造（pid=1、pid=0）可无限期延迟
+  无 token tmp 清理（植入内容非真实绩效，真实 result tmp
+  带锚 token 不受影响）；本地程序性封堵非密码学、删数据家
+  +锚可 defeating 本地锚，均不变。
+
+密钥扫描：bdb59fa..1e0132d 全 diff 与本审计节私钥头/GitHub
+token/AWS key/Bearer/通用凭证赋值模式 0 命中。审计仅提交本
+报告文件；GitHub 同名文件经 custom.github 连接器 API 更新，
+Raw 逐字节核实结果见交付记录（文件自引用限制，不写入本文件）。
