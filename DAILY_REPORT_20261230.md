@@ -74,3 +74,23 @@
   路径。已披露残余换lock/硬链接/输入按名/设备节点NOT
   VERIFIED保留。holdout 0/13,滑点n=0,P8 BLOCKED_HUMAN,
   NOT DEPLOYABLE。
+- ENG第二十轮 P3措辞残余+输入读取钉fd: 父文件NOT_READY+清扫
+  ok+不烧claim注释修正并回归锁定(docstring"or no result can
+  exist"保留);complete_days/日bar/E23经钉住holdout fd读取
+  (O_NOFOLLOW,单次读SHA,日bar重读SHA核对),symlink输入claim
+  前结构化拒绝,换内容BLOCKED_INPUT_CHANGED;残余仓库代码/
+  配置按名读/换lock/硬链接/best-effort/设备节点NOT VERIFIED
+  保留披露。+13测试,定向32 passed,全量575 passed(801.27s),重冻结47文件manifest
+  b0119a22 drift={}。holdout 0/13未查看表现,滑点n=0,P8
+  BLOCKED_HUMAN 0/100,待独立审计,NOT DEPLOYABLE。
+- ENG第二十轮独立审计PASS(P3范围,commit 34d9783): 无P0/P1/P2,
+  审计探针14/14(父文件NOT_READY+清扫ok+不烧claim且未pin不读
+  输入/路径本身普通文件清扫fail-closed/symlink日文件与E23
+  claim前拒绝claim未烧/FIFO拒绝/sweep后换symlink输入仍pinned
+  victim零变化/换symlink与换内容拒绝/单次读SHA/bytes解析等价/
+  措辞残留披露),manifest独立重算47/47=b0119a22 drift={},
+  定向32 passed(103.48s),全量575未独立复跑。非阻塞观察:
+  by-name直调历史语义/硬链接输入只读记SHA/UNPINNED不可达。
+  残余repo按名读/unpinned result读/换lock/硬链接/best-effort/
+  设备节点NOT VERIFIED保留。holdout实跑0/13未查看表现,滑点
+  n=0,P8 BLOCKED_HUMAN 0/100,NOT DEPLOYABLE。
