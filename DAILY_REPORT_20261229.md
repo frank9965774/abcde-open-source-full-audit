@@ -153,3 +153,24 @@ E21-E25预注册52488e1+修正案2c7c9f9; D/E三周期@2bp全负不选参;
   未查看表现; 滑点n=0; P8 BLOCKED_HUMAN 0/100
 - L1-L12 PASS6/PARTIAL6; 真实常驻/VM恢复/Windows NOT VERIFIED
   (加速重放不冒充常驻); NOT DEPLOYABLE, 不下单, 隔离完整
+
+## ENG-CLOSEOUT DB并发可靠性 (20:41 CST cron)
+- 选任务: P8/holdout/滑点/本地部署均外部阻塞; 并发审计轮占用
+  validation/*, 本轮做零重叠的L10 DB并发(并发轮后提交105a556)
+- 探针复现: put_order终态竞态10/10双写覆写; 并发首开WAL locked/
+  v1迁移duplicate column; put() dedupe并发无竞态未改
+- 修复: put_order单BEGIN IMMEDIATE原子化; 首开DDL+迁移单事务+
+  WAL 30s重试fail-closed; +6真实多进程测试
+- tests 266 passed(主Agent复跑, 本轮未跑validation); holdout实跑
+  0/13未查看表现; 滑点n=0; P8 BLOCKED_HUMAN 0/100
+- L1-L12 PASS6/PARTIAL6; 线程共享连接不支持、v1 dedupe无UNIQUE、
+  真实VM/Windows NOT VERIFIED; NOT DEPLOYABLE, 不下单, 隔离完整
+- 报告 NVDA_ADAPTIVE_KDJ_ENG_CLOSEOUT_DB_CONCURRENCY_REPORT_20261229.md
+
+## 21:41 cron ENG-CLOSEOUT Store 线程安全+dedupe UNIQUE
+- RLock 串行化 14 公开方法（handler 内写拒绝/读允许）；v1 迁移
+  events/fills dedupe_key 补 UNIQUE，存量重复 fail-closed 不删数据
+- +9 测试；全量 430/431（矩阵 SHA 补齐后失败项复跑通过，未整套重跑）
+- 重冻结 manifest 0b8e493d（仅 store.py 哈希变化）；holdout 补跑
+  0/13 未查看表现；滑点 n=0；P8 BLOCKED_HUMAN；NOT DEPLOYABLE
+- 报告 NVDA_ADAPTIVE_KDJ_ENG_CLOSEOUT_STORE_THREAD_SAFETY_REPORT_20261229.md
