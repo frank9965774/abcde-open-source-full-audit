@@ -19,3 +19,35 @@
   validate-labels报BLOCKED_HUMAN 0/20，Regime准确率仍NOT VERIFIED；
   新增10测试，全量182 passed主Agent复跑，密钥/隔离/未来字段扫描无命中。
   下一轮优先重跑P10终审（旧终审在P1修复之前已失效）。NOT DEPLOYABLE。
+- 2026-12-29 P10终审重跑（旧终审24aa6c7早于P1修复fd0014b与P8样本包29a1b1e已失效）：
+  L1-L12占位/未来函数/隔离/密钥扫描无违规（仅文档与禁用词表守卫，无接线）；
+  P1的13P1+2P2与P8样本包代码+测试抽查属实（21+10回归测试，SHA256复算一致）；
+  全量182 passed，无新增P0/P1、无代码改动。P8仍BLOCKED_HUMAN 20/100、
+  SHORTFALL 80、已标0/20，Regime准确率NOT VERIFIED。结论NOT DEPLOYABLE、
+  不可验收为最终完成、不打最终冻结tag。报告 FINAL_AUDIT_20261229_RERUN.md。
+
+## P1-P5 续跑（2026-12-29 下午）
+- P1 性能: _atr O(n^2) 修复, 3900根 3.0084->0.4889s, 39000根 4.8989s, 指纹一致
+- P2 数据: 14交易日真实1m共5280根, 缺根0重复0, 交叉核对均差<=0.0011
+- P3 样本: 100/100 独立窗口, human_label全null, 待frank一次集中标注
+- P4 验证: 14日OOS test 0/60格为正; 跨进程幂等修复并子进程实测
+- P5 同步: 队列/状态/日报更新, 旧state标STALE; 全量204 passed; NOT DEPLOYABLE
+
+## 15:45 OOS逐笔+消融轮
+- test7逐笔: 0bp 11笔毛-28.25/费46.20/净-74.45; 2bp 12笔净-237.29;
+  亏损主因毛方向负(PF0.81,盈亏比0.47)+费用占净亏62%+滑点放大
+- 量能缺陷: 18/20日VWAP不可用回退SMA10, 可观测对照影响0信号
+- 扩数据: +6日共20日7620根, Yahoo上限约30日(更早422); 滚动窗2bp 4/14正
+- 消融: 评分关净-175/regime关-325/NewCycle无作用/多周期剩1笔; 不选参
+- 修4阻断: 时间戳语义/put_order覆写/路径护栏/标注锚定; P8 HTML页
+- 215 tests, NOT DEPLOYABLE
+
+## P10 终审重跑 RERUN2（2026-12-29）
+- 范围: 36c6982 全面审计 + 审计中并发落盘 c9d2a35 代码改动复核
+- 无P0; 修P1两项: 队列train正18/60更正为存档22/60; OOS产物补
+  12/14日volume置零/VWAP全日None回退SMA10披露, 全网格重跑逐格一致
+- 独立复算: 性能指纹不变, 20日数据SHA全对, 盲标包100样本0重叠0已标,
+  DurablePaperExecutor探针全过, 隔离/密钥/未来函数扫描干净
+- tests/204 passed, tests+validation 217 passed(+2披露回归测试)
+- P8仍BLOCKED_HUMAN 0/100, Regime准确率NOT VERIFIED
+- 结论NOT DEPLOYABLE, 不打最终冻结tag; 报告FINAL_AUDIT_20261229_RERUN2.md
