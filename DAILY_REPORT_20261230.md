@@ -9,3 +9,33 @@
   硬化候选(O_NOFOLLOW/目录fd),真实竞态/EACCES/Windows/VM/断电NOT VERIFIED。
 - 滑点n=0,P8 BLOCKED_HUMAN 0/100,NOT DEPLOYABLE,不选参不部署无订单。
 - 下一轮: P2-8硬化或holdout积累(>=13完整日+主组n>=30一次性评估)。
+- ENG第十五轮 P2-8 TOCTOU硬化: anchor逐级目录fd+lock
+  dir_fd/O_NOFOLLOW/fstat校验后flock,竞态换symlink/fifo/目录
+  全拒绝; +10测试,全量515 passed(496.38s),重冻结47文件
+  manifest 8bec07b7 drift={}; 独立审计PASS(P2-8范围,探针
+  34/34,全量未独立复跑),新残余P3。holdout 0/13,滑点n=0,
+  P8 BLOCKED_HUMAN,NOT DEPLOYABLE。
+- ENG第十六轮 P3残余整改: claim后目录换symlink的fsync
+  ENOTDIR结构化收敛(BLOCKED_CLAIM_DURABILITY+durability_
+  failures,one-shot不破),mkdir竞态分类修正,errno优先分类,
+  文案修正;持锁后按名操作残余保留披露。+15测试,重冻结47
+  文件manifest 7e897a8b drift={}。holdout 0/13未查看表现,
+  滑点n=0,P8 BLOCKED_HUMAN,待独立审计,NOT DEPLOYABLE。
+  全量530 passed(573.32s)。
+- ENG第十六轮独立审计PASS(P3范围): 探针32/32,manifest重算47/47 drift={},定向25 passed,全量530未独立复跑;无P0/P1/P2。holdout 0/13,滑点n=0,P8 BLOCKED_HUMAN,NOT DEPLOYABLE。
+- ENG第十七轮 P3残余整改: ENOTDIR分类lstat翻转根除(探针打开
+  O_NOFOLLOW|O_NONBLOCK不带O_DIRECTORY,symlink ELOOP/文件fifo
+  fstat分类,不查事后lstat,探针fd即钉住目录),_acquire_anchor
+  failures改必填不再静默,best-effort文案修正(仅文案);持锁后
+  按名操作残余保留披露未根治。+13测试,定向68 passed,全量543
+  passed(583.74s),重冻结47文件manifest 2b7784f0 drift={}。
+  holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN 0/100,
+  待独立审计,NOT DEPLOYABLE。
+- ENG第十七轮 P3残余整改: ENOTDIR lstat标签翻转根除(探针打开
+  O_NOFOLLOW|O_NONBLOCK,ELOOP判symlink/fstat判文件fifo,不查事后
+  lstat),_acquire_anchor failures改必填消除静默,best-effort文案
+  修正;持锁后按名操作保留披露。+13测试,全量543 passed
+  (583.74s),重冻结47文件manifest 2b7784f0 drift={}。独立审计
+  PASS(P3范围,探针51/52,定向28 passed,全量未独立复跑),无
+  P0/P1/P2。holdout 0/13未查看表现,滑点n=0,P8 BLOCKED_HUMAN,
+  NOT DEPLOYABLE。
