@@ -1,0 +1,25 @@
+# Daily Report 2026-12-30 (NVDA_ADAPTIVE_KDJ_SYSTEM, autonomous)
+- 00:41 CST cron轮 ENG第十四轮 P2-7: holdout实跑0/13(12-29美股盘中未完整
+  正确拒绝,未查看表现); anchor普通文件/fifo/父文件与lock目录/fifo/socket
+  清扫前路径类型异常收敛为结构化BLOCKED_ANCHOR_PATH,零创建零删除不烧claim;
+  全部清扫前返回统一tmp_cleanup not_run披露; +10测试,全量505 passed
+  (开发方494.98s),重冻结47文件manifest f5e8a4e7 drift={}; commit 9c3e4ed。
+- 独立审计PASS: 审计子Agent探针28/29(设备节点mknod被禁NOT VERIFIED),
+  主Agent补manifest独立重算47/47+drift{}+定向30 passed; 新P2-8 TOCTOU
+  硬化候选(O_NOFOLLOW/目录fd),真实竞态/EACCES/Windows/VM/断电NOT VERIFIED。
+- 滑点n=0,P8 BLOCKED_HUMAN 0/100,NOT DEPLOYABLE,不选参不部署无订单。
+- 下一轮: P2-8硬化或holdout积累(>=13完整日+主组n>=30一次性评估)。
+- ENG第十五轮 P2-8 TOCTOU硬化: anchor逐级目录fd+lock
+  dir_fd/O_NOFOLLOW/fstat校验后flock,竞态换symlink/fifo/目录
+  全拒绝; +10测试,全量515 passed(496.38s),重冻结47文件
+  manifest 8bec07b7 drift={}; 独立审计PASS(P2-8范围,探针
+  34/34,全量未独立复跑),新残余P3。holdout 0/13,滑点n=0,
+  P8 BLOCKED_HUMAN,NOT DEPLOYABLE。
+- ENG第十六轮 P3残余整改: claim后目录换symlink的fsync
+  ENOTDIR结构化收敛(BLOCKED_CLAIM_DURABILITY+durability_
+  failures,one-shot不破),mkdir竞态分类修正,errno优先分类,
+  文案修正;持锁后按名操作残余保留披露。+15测试,重冻结47
+  文件manifest 7e897a8b drift={}。holdout 0/13未查看表现,
+  滑点n=0,P8 BLOCKED_HUMAN,待独立审计,NOT DEPLOYABLE。
+  全量530 passed(573.32s)。
+- ENG第十六轮独立审计PASS(P3范围): 探针32/32,manifest重算47/47 drift={},定向25 passed,全量530未独立复跑;无P0/P1/P2。holdout 0/13,滑点n=0,P8 BLOCKED_HUMAN,NOT DEPLOYABLE。
