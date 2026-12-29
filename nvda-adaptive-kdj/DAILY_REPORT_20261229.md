@@ -108,3 +108,61 @@ E21-E25预注册52488e1+修正案2c7c9f9; D/E三周期@2bp全负不选参;
 - holdout实跑0/13 NOT_EVALUATED_ACCUMULATION_ONLY, 未查看表现;
   P8 BLOCKED_HUMAN; 报告NVDA_ADAPTIVE_KDJ_LOCAL_DEPLOY_AUDIT_20261229.md
 - NOT DEPLOYABLE
+
+## ENG-CLOSEOUT第二/三轮 (18:41 CST cron, 含第二轮同步)
+- 第二轮(1ff8d23): 单实例锁接入真实入口run_autonomous.py(第二实例
+  exit75不触状态,持锁SIGKILL后内核释放实测); holdout+状态迁入数据家
+  data/holdout+data/autonomous_state; 全量293连跑3次无偶发失败;
+  真实VM恢复NOT VERIFIED
+- 第三轮: deployment/logrotate.py日志轮转(大小10MB/年龄7天触发,
+  gzip校验后删明文, 保留14份/总200MB/90天, 活动日志与最新归档保护,
+  symlink拒绝, 原子rename+O_EXCL, os.link无覆盖, 独立锁);
+  CLI rotate-logs接入; +13测试
+- tests 251 / tests+validation 306 passed(主Agent复跑); holdout实跑
+  0/13未查看表现; P8 BLOCKED_HUMAN 0/100; 滑点两池n=0
+- L1-L12: PASS 6层/PARTIAL 6层(矩阵docs/L1_L12_ACCEPTANCE_MATRIX.md);
+  本地部署完成度: 数据家/备份/指纹/单实例/日志轮转已备, 未迁移,
+  Windows原生NOT VERIFIED; 长期运行证据: 模拟故障注入通过,
+  真实VM替换恢复NOT VERIFIED
+- NOT DEPLOYABLE, 不下单, 隔离完整
+
+## ENG-CLOSEOUT第四轮 (19:06 CST)
+- 第四轮此前不存在(HEAD第三轮39dc6d3); 本轮冻结holdout一次性
+  评估器: 达门前不算统计/主组n>=30 cap30/O_EXCL占位/E16-E18+
+  E21/E22同评+warmup/协议与代码sha漂移门/伪造日拒绝
+- 独立审计首版NOT PASS P0x5同轮全修; 317 tests passed
+- holdout实跑0/13未查看表现; 滑点n=0; P8 BLOCKED_HUMAN 0/100
+- L1-L12 PASS6/PARTIAL6; Windows/真实VM恢复NOT VERIFIED
+- NOT DEPLOYABLE, 不下单, 隔离完整
+
+## ENG-CLOSEOUT第五/六/七轮 (同步补齐)
+- 第五轮(02e75b4): 外部锚协议族键(audit P0x3同轮修), E1-E15
+  判据冻结+drift gate, 320 tests, holdout 0/13
+- 第六轮(7ee123b): E1-E15统计适配器冻结同claim输出, audit
+  NOT PASS P0x2/P1x3同轮修, Linux干净install实测, 325 tests
+- 第七轮(613fd98并发): 独立审计NOT PASS P0x5/P1x7, 修fwd_n
+  等待门/drift传递依赖/伪造日拒绝 +3测试, 残余P0达门前关闭
+- 滑点两池n=0; P8 BLOCKED_HUMAN 0/100; NOT DEPLOYABLE
+
+## ENG-CLOSEOUT第八轮 L11 soak (19:41 CST cron, 原定第七轮顺延)
+- monitoring/soak.py增量主循环: 真实20日7620根加速重放10.6s,
+  56纸面单费117.60, 状态8593->22918B(ledger线性如实), RSS~25MB
+- SIGKILL@866重启rebuilt866, fills与不间断逐笔一致无重复下单;
+  陈旧注入STALE_SKIP不触发; Monitor.alerts有界环1000
+- tests 260 / tests+validation 332 passed; holdout实跑0/13
+  未查看表现; 滑点n=0; P8 BLOCKED_HUMAN 0/100
+- L1-L12 PASS6/PARTIAL6; 真实常驻/VM恢复/Windows NOT VERIFIED
+  (加速重放不冒充常驻); NOT DEPLOYABLE, 不下单, 隔离完整
+
+## ENG-CLOSEOUT DB并发可靠性 (20:41 CST cron)
+- 选任务: P8/holdout/滑点/本地部署均外部阻塞; 并发审计轮占用
+  validation/*, 本轮做零重叠的L10 DB并发(并发轮后提交105a556)
+- 探针复现: put_order终态竞态10/10双写覆写; 并发首开WAL locked/
+  v1迁移duplicate column; put() dedupe并发无竞态未改
+- 修复: put_order单BEGIN IMMEDIATE原子化; 首开DDL+迁移单事务+
+  WAL 30s重试fail-closed; +6真实多进程测试
+- tests 266 passed(主Agent复跑, 本轮未跑validation); holdout实跑
+  0/13未查看表现; 滑点n=0; P8 BLOCKED_HUMAN 0/100
+- L1-L12 PASS6/PARTIAL6; 线程共享连接不支持、v1 dedupe无UNIQUE、
+  真实VM/Windows NOT VERIFIED; NOT DEPLOYABLE, 不下单, 隔离完整
+- 报告 NVDA_ADAPTIVE_KDJ_ENG_CLOSEOUT_DB_CONCURRENCY_REPORT_20261229.md
