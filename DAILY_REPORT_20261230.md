@@ -417,3 +417,22 @@
   INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
   五项 NOT VERIFIED 未执行。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND28_DEVELOPMENT_REPORT_20261230.md。
+
+- 第28轮独立审计 PASS（开发 70f2040，第28轮范围）：
+  无 P0/P1/P2，第27轮续作审计新 P3 CLOSED（guard 内容
+  哈希安全单次读，FIFO/目录/symlink/硬链接结构化拒绝
+  不挂死不跟随，正常哈希不变，BOM 仍入哈希集，缓存键
+  加 inode；同类修复抽查成立）。修复前临时 worktree
+  @2b3a7c8 复现多处 FIFO exit124 挂死与链接跟随；修复
+  后自写探针 57 项 56 如预期（1 探针预期错误已核实非
+  缺陷）。新 P3 预存披露完整性：固定路径按名写入面
+  （p8 write_outputs、fetch_yahoo manifest、实验结果
+  write_text）未逐项披露，同 UID 前提、不泄漏不计数，
+  下轮修或补披露。manifest 独立重算 47/47 =
+  71e36ad4e333aacd0a17f8dc7776a1d97f8020b70934c3d35610dce38ba21dc2
+  drift={}。全量隔离 worktree @70f2040 tests+validation
+  691 passed（656.11s，exit 0）。holdout 1/13 未看表现
+  未调参；滑点双池 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED。
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND28_AUDIT_REPORT_20261230.md。
