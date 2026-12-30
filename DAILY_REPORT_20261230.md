@@ -504,3 +504,18 @@
   INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
   五项 NOT VERIFIED。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND28_P2_FIX_REPORT_20261230.md。
+
+- 第28轮 P2 修复独立复审 PASS（开发 8a920a6，第28轮
+  P2 修复范围）：无 P0/P1/P2，审计 8824798 新 P2+P3x4
+  全 CLOSED（两门统一核心、发布植入结构化拒绝、CSV
+  双 SHA 实算、localStorage 形状校验、导入保真/重复
+  披露/覆盖 confirm）。修复前 worktree @8824798 复现
+  fail-open；自写探针 Python 111+16、fetch 植入 13、
+  Node 42。新 P3x1 fail-closed（超大字段 csv.Error
+  未捕获 + 行尾多余字段静默忽略，下轮修）。manifest
+  48 独立重算 ff1eed81… drift={}；隔离 worktree 全量
+  独立复跑 767 passed 968.72s exit 0。holdout 1/13
+  未看表现 fetch 未跑；滑点双池 n=0 INSUFFICIENT_DATA；
+  P8 BLOCKED_HUMAN 0/100 原包未改；真实环境五项
+  NOT VERIFIED。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND28_P2_FIX_AUDIT_REPORT_20261230.md。
