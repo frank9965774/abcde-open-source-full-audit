@@ -462,3 +462,45 @@
   INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
   五项 NOT VERIFIED 未执行。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND29_DEVELOPMENT_REPORT_20261230.md。
+- 第30轮开发（待独立审计，不自称 PASS）：第29轮残留
+  逐项披露项真实修复——新增 deployment/safe_io.py
+  共享原语（atomic_write_bytes mkstemp O_EXCL 不可预测
+  tmp+replace 只换目录项不跟随、no_replace os.link
+  发布永不覆写、in-place 保 inode、append/lock
+  O_NOFOLLOW|O_NONBLOCK+单链接普通文件身份校验、
+  safe_read、exclusive create-only），逐处接入 engine
+  state/lock、coding_agent 日志、identity、reliability
+  lock、soak _save、run_autonomous 迁移、backup
+  staging+swap move 改 rename+create_backup dest O_EXCL、
+  operational_e2e --out（操作者 symlink --out 改拒绝，
+  已披露）。修复前复现 state tmp symlink 覆写受害且
+  state.json 变 symlink、log/lock/copyfile 跟随、
+  soak FIFO exit124；修复后受害字节不变、正常字节
+  不变。+39 测试，全量隔离 worktree 754 passed
+  （821.24s，exit 0，基线 715+39；首跑 753+1 为既有
+  anchor 测试 spy 更新后复跑通过）。并发提交
+  02ef155/审计 8824798 未触碰本轮文件，ALL.txt 未碰。
+  重冻结 48 manifest
+  6c7f08f699b9c3a55cef99d12c5241473e6c4b2cac80fb4d3bdc124ee40ba96f
+  drift={}（取代 637e8cb5，注册表/矩阵同步）。
+  holdout 1/13 只读计数、fetch 本轮未跑、未看表现
+  未调参；滑点 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED
+  未执行。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND30_DEVELOPMENT_REPORT_20261230.md。
+
+- 第28轮 P2 修复（开发方，待独立复审，不自称 PASS；
+  基线 HEAD 4cf766f round30，审计 8824798 PARTIAL）：
+  P8 两门统一核心（REJECTED 不计、anchor 必填相等、
+  ts 可解析、annotator 非空、review 仅 PENDING/REVIEWED、
+  confidence 0..1、ambiguous yes/no）；P3-1 发布植入
+  结构化拒绝不崩溃；P3-2 指南 CSV 双 SHA；P3-3
+  localStorage 形状校验；P3-4 导入保真/重复披露/
+  覆盖 confirm。HTML 05c1da6a…，原包未改 0/100。
+  +13 测试，全量 767 passed (665.41s, exit 0, baseline 754+13)。重冻结 48 manifest
+  ff1eed81564d4c3726254513371c03f407a2eadb849fc79ea2457d446b3b8f4d
+  drift={}（取代 6c7f08f6，registry/matrix/evaluator
+  同步）。holdout 1/13 未看表现 fetch 未跑；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND28_P2_FIX_REPORT_20261230.md。
