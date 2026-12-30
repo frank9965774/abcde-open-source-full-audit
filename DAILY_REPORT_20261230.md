@@ -436,3 +436,29 @@
   BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED。
   NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND28_AUDIT_REPORT_20261230.md。
+
+- 第29轮开发（待独立审计，不自称 PASS）：第28轮审计
+  新 P3 真实修复——固定路径 by-name 写入改
+  safe_write_text_file/safe_write_regular_file（lstat
+  普通+st_nlink==1、O_NOFOLLOW|O_NONBLOCK、ftruncate
+  前 fstat 身份、写后目录项身份），FIFO/symlink/悬空/
+  硬链接/目录结构化拒绝不挂死不跟随、受害字节不变、
+  正常字节不变。站点：p8 write_outputs 三输出
+  （pack_sha256 对写入字节哈希）、fetch_yahoo manifest、
+  fetch_yahoo_extra 日 CSV+manifest、p8_label_html OUT、
+  实验结果 JSON 八处、freeze_manifest、slippage/
+  holdout_integrity --out；validation 内非测试
+  write_text/write_bytes 清零。残留逐项披露于开发报告
+  （状态/配置 tmp+replace 写入、backup staging、
+  operational_e2e 操作者 --out、同 UID ABA、父目录
+  symlink）。修复前临时目录复现 symlink/硬链接覆写
+  受害、悬空建目标、FIFO exit124。+15 测试，全量
+  tests+validation 707 passed（649.44s，exit 0，基线
+  691+15；首跑 706+1 文档 SHA 一致性失败，同步后复跑
+  通过）。重冻结 47 manifest
+  dd782cb96567d885f33012342ff7cc0b973fe63eb9fd11bd403e5edc02eea089
+  drift={}（取代 71e36ad4，注册表/矩阵 SHA 同步）。
+  holdout 1/13 未看表现未调参；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED 未执行。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND29_DEVELOPMENT_REPORT_20261230.md。
