@@ -172,3 +172,126 @@
   补冻结核对/批准失效五项NOT VERIFIED未执行,待独立复审
   不自称PASS,NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND23_DOC_CONSISTENCY_REPORT_20261230.md。
+
+- 第23轮独立审计 PASS（开发 fd32b0f，第23轮范围）：第22轮
+  审计新 P3 旧注释 CLOSED，无新 P0/P1/P2。前审计核实
+  AST/字节码等价、旧措辞三条清除、manifest 独立重算
+  47/47=46891d5c drift={}、全量独立 637 passed 765.85s、
+  探针 18/18。收尾变异攻击（临时副本）：改回旧措辞
+  2 failed 被抓、改语义关键词 2 failed 被抓、lock 阶段
+  加 rollback 调用 AST 测试 1 failed 被抓，恢复 5 passed。
+  只读核对 holdout 0/13 未看表现（P3 披露：磁盘 manifest
+  时间戳未反映开发 fetch 实跑，计数不受影响）、滑点双池
+  n=0 INSUFFICIENT_DATA、P8 BLOCKED_HUMAN 0/100。真实
+  环境五项 NOT VERIFIED 未执行。保留 P3 观察 probe35 段
+  1 句无阶段限定。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND23_AUDIT_REPORT_20261230.md。
+
+- 第24轮策略验证（开发方，待独立审计，不自称 PASS）：
+  基线 HEAD 7c72003、manifest 重算 47/47=46891d5c drift={}
+  核实，三脏文件未动。holdout 只读 fetch today_et=20261229
+  0/13 未看表现；新增逐日完整性证据表（20261228 cutoff
+  排除、20261229 当前 ET 日，fetch 均 390/390 标签连续但
+  不计入，证据 HOLDOUT_INTEGRITY_EVIDENCE_20261230.json）。
+  滑点双池 n=0 INSUFFICIENT_DATA；复现无报价时间戳记录被
+  接受的真实缺口，最小修复 quote_ts 必填+因果序+报价年龄
+  分布（无隐藏阈值）。P8 BLOCKED_HUMAN 0/100 标签全空，
+  盲标包说明已备交 frank。真实环境五项 NOT VERIFIED 未
+  执行。+9 测试，定向 18 passed，全量 646 passed
+  （647.34s，exit 0，基线 637+9），重冻结 47 文件 manifest
+  46e3dea05576fb9f5ce63e6588778fe56cfe081a9dc53020c1416af5d60795a7
+  drift={}。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND24_STRATEGY_VALIDATION_REPORT_20261230.md。
+
+- 第24轮独立审计 PARTIAL（审计 9e67586，开发 7dd0d5c）
+  + P2 修复待独立复审（不自称 PASS）：无 P0/P1，新 P2
+  提前收盘日（如 20271126）全日 390 根形状被
+  holdout_integrity 与 evaluator complete_days 计完整日，
+  与期望 210/211 矛盾、可推进 ≥13 门（0/13 无实际
+  影响）；两处已修复（标签恰为期望序列：提前收盘仅
+  210/211、普通日仅 390）+回归测试。P3 两项：integrity
+  complete 仅标签口径与 evaluator 可评估口径差异已在
+  证据注明（evaluator 门权威）；开发报告同源表述例外
+  补记更正。+3 测试，定向 18 passed，全量 649 passed（647.78s，exit 0，基线 646+3），
+  重冻结 47 文件 manifest cfae057135e91bd4a23ec8c473f12c584c1787d38fb9e21029ae33d853e31945
+  drift={}。holdout 0/13 未看表现，滑点 n=0
+  INSUFFICIENT_DATA，P8 BLOCKED_HUMAN 0/100，真实环境
+  五项 NOT VERIFIED。NOT DEPLOYABLE。
+
+- 第24轮复审 PASS（fdf618d）+ 第25轮开发（待独立审计，
+  不自称 PASS）：第24轮 P2 提前收盘 390 误判闭环入第25轮
+  报告（临时 worktree 9e67586 复现修复前 counted=True、
+  be39ac8 两层修复、复审探针 47/47、全量 649，P2/P3×2
+  CLOSED）。保留 P3 本轮修复：NYSE 日历移 fetch_holdout
+  单一数据源，is_complete_day 日期-形状校验（提前390/
+  普通210/假日/周末/无效/超日历全拒），main 重数与
+  sigpurify 计数同校验，+7 测试三面一致；探针攻击异常
+  行情/time_key/滑点/泄漏面全拒，无其他真实问题。
+  holdout 只读 fetch 0/13 未看表现；披露 20261229 fetch
+  完整 390/390 但本轮只读未落盘，下次积累应写（1/13）。
+  滑点双池 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100，
+  frank 入口说明已备。全量 656 passed（656.29s，exit 0，基线 649+7），重冻结 47 manifest
+  916af22fe61c16c8ce8a7e1684fead5736c3f7760488c2544de5bb10864decde
+  drift={}。真实环境五项 NOT VERIFIED 未执行，
+  NOT DEPLOYABLE。
+
+- holdout 积累写入（第25轮 4c942c7 后，正常 fetch_holdout
+  路径，只落盘计数/完整性证据，未看策略表现/未调参/未看
+  OHLC 统计）：2026-12-30T05:55:52Z today_et=20261230，
+  written_new_days=["20261229"]，holdout_days_accumulated=1，
+  skipped 仅 20261228 cutoff，20261230 当前 ET 日未结束未
+  落盘。落盘 ~/.local/share/adaptive-kdj/data/holdout/
+  nvda_20261229_1m.csv 37782 B、390 根 09:31–16:00、重复0、
+  缺口0，SHA256
+  8cb3ea6f4bde77f394befcf0ccdfa7f7b07361b5b9dd19f16e6ce0f0bb97ba5d；
+  DATA_MANIFEST.json SHA256
+  71c38a7cc93a952c956656be21d16d66e0c8e1bb64e1c6da6f32ed787ca0eca8。
+  完整性证据重跑 complete_days_counted=1、
+  counted_days=["20261229"]、status 1/13、
+  performance_looked_at=false、
+  NOT_EVALUATED_ACCUMULATION_ONLY。冻结 manifest 不变
+  916af22f drift={}；三脏文件未碰。NOT DEPLOYABLE，不连
+  券商、不下单。
+
+- 第25轮独立审计 PASS（第25轮范围，开发 4c942c7 +
+  积累 458aac7）：无 P0/P1/P2。第24轮闭环核实（临时
+  worktree 9e67586 复现修复前 counted=True、be39ac8
+  两层、复审 47/47+649，P2/P3×2 CLOSED 有据）。保留
+  P3 规范戳面已修：NYSE 日历 fetch_holdout 单一数据源
+  （evaluator/integrity 同一对象、无循环 import）、
+  is_complete_day 日期-形状校验、main 重数与 sigpurify
+  同校验；自写探针 156 项 142 如预期，三面矩阵与
+  evaluator 异常行情/time_key/滑点因果/guard 泄漏全拒。
+  新 P3：计数面非规范 7 位戳、多段文件名
+  （nvda_20261229_extra_1m.csv 同日计 2）、symlink
+  日文件可虚增 DATA_MANIFEST/sigpurify 计数；
+  evaluator/integrity 门面全拒、不推进 ≥13 门、当前
+  1/13 不受影响，下轮修规范戳+文件名三段+拒 symlink
+  +去重。holdout 1/13 落盘核实（20261229 390 标签
+  精确、SHA256 8cb3ea6f…、DATA_MANIFEST 一致、cutoff
+  排除、当前日未写、未看表现）；滑点双池 n=0
+  INSUFFICIENT_DATA，2/5/10bp 仅冻结假设；P8
+  BLOCKED_HUMAN 0/100，SHA/anchor 核实、标签全空
+  无答案。manifest 独立重算 47/47=
+  916af22fe61c16c8ce8a7e1684fead5736c3f7760488c2544de5bb10864decde
+  drift={}，diff 20 文件干净。隔离 worktree 全量
+  656 passed（971.24s，exit 0）。CODE_SECURITY PASS /
+  STRATEGY_VALIDATION PARTIAL（有效性 NOT VERIFIED）/
+  REAL_ENVIRONMENT 五项 NOT VERIFIED 未执行 /
+  DEPLOYMENT FAIL，NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND25_INDEPENDENT_AUDIT_REPORT_20261230.md。
+
+- 第25轮独立审计 PASS（开发 4c942c7 + holdout 落盘
+  458aac7）：无 P0/P1/P2；新 P3 畸形 stamp 计数面高估
+  （7 位 2027112 被解析为 2027-11-02，fetch/integrity 判
+  完整、evaluator 闸门拒绝 fail-safe；day_row 无效 stamp
+  抛错，生产路径不触发，建议下轮修复）。自写探针 27 例
+  ×3 面=81 判定全一致（提前390拒、210/211收、普通390收
+  210拒、假日/周末/cutoff/当前/未来/超2027/缺口/重复/
+  乱序/391 全拒）；日历表单一来源；holdout 1/13 落盘
+  核对一致（390 根、SHA 8cb3ea6f、未看表现）；manifest
+  独立重算 47/47=916af22f drift={}；全量隔离复跑
+  656 passed 968.71s exit0。滑点 n=0 INSUFFICIENT_DATA，
+  P8 BLOCKED_HUMAN 0/100，真实环境五项 NOT VERIFIED，
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND25_AUDIT_REPORT_20261230.md。
