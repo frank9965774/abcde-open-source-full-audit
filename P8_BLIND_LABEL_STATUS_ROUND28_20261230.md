@@ -21,3 +21,19 @@
 填完发回跑
 `.venv/bin/python -m validation.p8_label_pack validate-labels`。
 真实环境五项 NOT VERIFIED，**NOT DEPLOYABLE**。
+
+## 第28轮 P2 修复后状态（开发方，待独立复审）
+仍 **BLOCKED_HUMAN 0/100**，未代标。原包未改 SHA256
+789ef2f51a330a2bd21422a594430d85315c0b045a77f3023309184a99bb92d9。
+标注页重生成 SHA256
+05c1da6a35bd92cd9fb28795c3491c7f54ae447eb16b3ae86bd6c63021ee695c
+（localStorage 形状校验、导入保真/重复披露/校验）。
+CSV 模板双 SHA：CRLF 生成 449abf56…、LF 入库 73bed88d…
+（全文见操作指南）。质量门与 validate-labels 已统一：
+REJECTED 不计、anchor 必填相等、timestamp 可解析、
+annotator 非空、review_status 仅 PENDING_REVIEW/REVIEWED、
+confidence 0..1、ambiguous yes/no，100/100 合法才
+READY_FOR_REVIEW 待人工复核。manifest 48
+ff1eed81564d4c3726254513371c03f407a2eadb849fc79ea2457d446b3b8f4d
+drift={}。全量 767 passed (665.41s, exit 0, baseline 754+13)。真实环境五项 NOT VERIFIED，
+NOT DEPLOYABLE。
