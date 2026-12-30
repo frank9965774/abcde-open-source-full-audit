@@ -519,3 +519,74 @@
   P8 BLOCKED_HUMAN 0/100 原包未改；真实环境五项
   NOT VERIFIED。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND28_P2_FIX_AUDIT_REPORT_20261230.md。
+
+- 第31轮（开发方，待独立审计，不自称 PASS；基线 HEAD
+  ca020a8 第28轮 P2 修复复审 PASS 767，manifest
+  ff1eed81 drift={}，三脏文件原状，无并发推进）：
+  ca020a8 新 P3 修复——P8 双质量门共享 audit_label_rows
+  畸形 CSV 结构化拒绝（字段超 131072 csv.Error 捕获转
+  BLOCKED_HUMAN labeled=0、行尾多余字段 restkey 该行
+  invalid 不计数、NUL/孤代理阻断、双门逐字一致；双 CLI
+  非法 UTF-8/缺失/植入结构化 BLOCKED_HUMAN exit 2 禁
+  traceback；具名额外列维持 superset 容忍）。修复前探针
+  复现双门 csv.Error 崩溃+尾字段 LABELED/READY+CLI
+  traceback；修复后攻击探针 15 变体全结构化双门 agree。
+  文件安全残余：safe_io+holdout_guard 父目录 dir_fd
+  钉住（钉后父 symlink ABA 不能重定向，父跟随一次操作者
+  选择）、atomic 新文件 mode 0o644&~umask、append 写后
+  entry 校验、create_backup symlink dest 含 dangling
+  resolve 前拒绝、内容哈希缓存键加 st_ctime_ns 同 inode
+  改写重读、hardlink 备份被拒后真实副本恢复可执行验证
+  计数 0->1 全计数面；残余披露（父钉时跟随/最终名 ABA
+  事后检出/umask 窗口/ctime 同 tick/replace 不 fsync
+  目录）。+12 测试，全量 779 passed (665.21s, exit 0,
+  baseline 767+12)。重冻结 48 manifest
+  2cd1cd63aa869cafe995859ed08a52dc3cbcf7e5222bba5d7c7275c0476328ec
+  drift={}（取代 ff1eed81，registry/matrix/evaluator
+  同步）。holdout 1/13 未看表现 fetch 未跑；滑点
+  REAL/PAPER_DEMO n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100 原包 789ef2f5 anchor f7ffa96d
+  未改；真实环境五项 NOT VERIFIED。NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND31_DEVELOPMENT_REPORT_20261230.md
+  + SECURITY_FINDINGS_AND_REMEDIATION_REPORT_ROUND31_20261230.md
+  + NVDA_ADAPTIVE_KDJ_ROUND31_STRATEGY_VALIDATION_REPORT_20261230.md
+  + ROUND31_MANIFEST_SHA256_20261230.txt。
+
+- 第31轮独立审计 PASS（开发 399bdf4，第31轮范围）：
+  无 P0/P1/P2；ca020a8 新 P3 CLOSED（P8 双门畸形 CSV
+  结构化拒绝、双门逐字一致、双 CLI exit2 无 traceback）
+  + round30 文件安全残余 CLOSED（父 dir_fd 钉住、
+  atomic mode 0o644&~umask、append 写后校验、
+  create_backup symlink/dangling 拒绝、哈希缓存
+  st_ctime_ns、hardlink 恢复计数 0->1）。修复前
+  worktree@ca020a8 复现崩溃/误判/traceback/ABA/mode/
+  backup/哈希 stale；修复后自写探针双门 24 变体+
+  双 CLI 12 项+文件安全 17 项，victim 字节不变。
+  manifest 48 独立重算
+  2cd1cd63aa869cafe995859ed08a52dc3cbcf7e5222bba5d7c7275c0476328ec
+  drift={}。全量隔离复跑 779 passed 683.13s exit0。
+  holdout 只读 1/13 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；
+  真实环境五项 NOT VERIFIED。NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND31_AUDIT_REPORT_20261230.md。
+
+- 第31轮独立审计复核 PASS（开发 399bdf4，第31轮范围；
+  并发审计 e532924 已先提交，本审计自写探针独立证据）：
+  无 P0/P1/P2；ca020a8 新 P3 CLOSED（P8 双门畸形 CSV
+  结构化拒绝含 CR-only、双门逐字一致、双 CLI exit2
+  无 traceback、具名额外列容忍）+ round30 文件安全
+  残余 CLOSED（父 dir_fd 钉住、atomic mode
+  0o644&~umask、append 写后校验、create_backup
+  symlink/dangling/竞态拒绝、哈希缓存 st_ctime_ns、
+  hardlink 恢复计数 1->0->1）。修复前 worktree@ca020a8
+  复现崩溃/误判/traceback/父 ABA/mode/backup/哈希
+  stale；修复后自写探针双门 47 变体x2+双 CLI 28 项+
+  文件安全 41 项，victim 字节不变。新 P3 披露类：
+  exclusive/lock 无写后 entry 校验。manifest 48
+  独立重算
+  2cd1cd63aa869cafe995859ed08a52dc3cbcf7e5222bba5d7c7275c0476328ec
+  drift={}。全量隔离复跑 779 passed 683.57s exit0。
+  holdout 只读 1/13 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED。NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND31_INDEPENDENT_AUDIT_REPORT_20261230.md。
