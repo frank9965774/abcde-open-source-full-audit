@@ -364,3 +364,56 @@
   P8 BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED
   未执行。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND27_DEVELOPMENT_REPORT_20261230.md。
+
+- 第27轮独立审计 PASS（开发 0248fa1，第27轮范围）：无
+  P0/P1/P2，第26轮新 P3 两项 CLOSED。修复前临时
+  worktree @f95f22f 复现 TypeError/UnicodeDecodeError/
+  csv.Error；修复后自写探针畸形戳 33/33 结构化拒绝、
+  完整日变体 17 种×四计数面、真实 IO 错误不吞。新 P3
+  fail-closed：完整日 BOM/超大字段 sigpurify 高估计 1、
+  fetch 经 quality() 抛 KeyError/csv.Error 未捕获，NUL
+  在 close 列三面计 1；evaluator 闸门全拒不推进门，
+  下轮修。manifest 独立重算 47/47=3c66a8df drift={}。
+  全量隔离 worktree 独立复跑 671 passed（1126.89s，
+  exit 0）。holdout 只读 1/13 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND27_AUDIT_REPORT_20261230.md。
+
+- 第27轮硬链接续作+独立审计 PASS（开发 0ec938a、审计
+  2b3a7c8，续作范围）：无 P0/P1/P2，硬链接残余四计数面
+  关闭（st_nlink==1、O_NOFOLLOW 安全单次读、inode 身份
+  读前/读后、一 inode 不双日名计数，fetch/sigpurify/
+  integrity/evaluator 按名与 pinned，_migrate_legacy 不
+  洗白），第27轮审计新 P3 完整日 BOM/NUL/超大字段四面
+  拒绝。681 passed，重冻结 47 manifest 55440453
+  drift={}。新 P3 预存 fail-closed：holdout_guard 内容
+  哈希按名 read_text 植入 FIFO 无限阻塞 guarded 入口，
+  下轮修。holdout 1/13 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED。NOT DEPLOYABLE。
+
+- 第28轮开发（开发方，待独立审计不自称 PASS）：第27轮
+  续作审计新 P3 修复。holdout_guard 内容哈希改
+  safe_read_regular_file 安全单次读（lstat 普通、
+  O_NOFOLLOW|O_NONBLOCK、fstat 普通/st_nlink==1/inode
+  身份读前读后），FIFO/目录/symlink/硬链接结构化拒绝
+  不挂死不跟随，正常单链接日哈希不变，BOM 日仍入哈希
+  集（guard 严于计数面），缓存键加 (dev, ino)。同类
+  修复 fetch 先前 manifest 读+tmp 写入、multiday
+  load_day、实验 provenance glob 哈希、p4_p10 隔离
+  扫描、fetch_yahoo quality/write_days、slippage
+  load_jsonl、evaluator by-name E23、p8 读取；残留
+  披露（显式路径/状态配置固定路径/backup·logrotate
+  扫描竞态/evaluator 未钉住 claim·result/仓库自读/
+  同 UID ABA）。修复前临时目录 FIFO timeout exit 124
+  复现，修复后立即返回。+10 测试 round28，全量
+  tests+validation 691 passed（654.07s，exit 0，
+  基线 681+10）。
+  重冻结 47 manifest
+  71e36ad4e333aacd0a17f8dc7776a1d97f8020b70934c3d35610dce38ba21dc2
+  drift={}（取代 55440453，注册表/矩阵 SHA 同步）。
+  holdout 1/13 未看表现未调参；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED 未执行。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND28_DEVELOPMENT_REPORT_20261230.md。
