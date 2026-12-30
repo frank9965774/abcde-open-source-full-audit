@@ -345,3 +345,22 @@
   INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
   环境五项 NOT VERIFIED。NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND26_AUDIT_REPORT_20261230.md。
+
+- 第27轮开发（开发方，待独立审计不自称 PASS）：第26轮
+  审计新 P3 两项修复。day_row 不可哈希戳（[]/{}）结构化
+  拒绝不抛 TypeError；无效 UTF-8 规范日文件在
+  build_table/sigpurify holdout_status/fetch DATA_MANIFEST
+  重数三面结构化拒绝、不计数、不推进 >=13 门（与
+  evaluator 一致，SHA 披露）；同类超大 CSV 字段
+  csv.Error 在 build_table/evaluator 拒绝；BOM/NUL 不
+  计数不抛错。修复前复现两项抛错及 csv.Error，修复后
+  探针无抛错。+6 测试 round27，定向 15 passed
+  （round27+round26），全量 tests+validation 671 passed
+  （825.08s，exit 0，基线 665+6）。重冻结 47 manifest
+  3c66a8df13e226a205cd895118c911af4241d1aa06859217ad38f7c906c2f3fa
+  drift={}（取代 2cc593e8，注册表/矩阵 SHA 同步）。
+  holdout 正常积累 today_et=20261230 written=[]、计数
+  1/13，未看表现未调参；滑点 n=0 INSUFFICIENT_DATA；
+  P8 BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED
+  未执行。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND27_DEVELOPMENT_REPORT_20261230.md。
