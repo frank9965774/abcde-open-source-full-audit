@@ -295,3 +295,53 @@
   P8 BLOCKED_HUMAN 0/100，真实环境五项 NOT VERIFIED，
   NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND25_AUDIT_REPORT_20261230.md。
+
+- 第26轮开发（开发方，待独立审计不自称 PASS）：修第25轮
+  审计新 P3 计数面高估。规范戳恰 8 位 ASCII 数字且为
+  真实日期（parse_canonical_stamp 单一来源）+文件名恰
+  nvda_YYYYMMDD_1m.csv 三段+拒 symlink/非普通文件
+  （lstat）+同日去重，四计数面一致（fetch
+  is_complete_day/main DATA_MANIFEST 重数、sigpurify
+  holdout_status、holdout_integrity、evaluator
+  complete_days）；day_row/expected_times/build_table
+  无效戳结构化拒绝不抛 ValueError；_migrate_legacy
+  不跟随 symlink 防洗白；build_table 日文件 O_NOFOLLOW
+  单次读（标签与 SHA 同字节）。修复前复现：7 位
+  2027112/2026129 计完整、1 个真实日重数计 3（多段名
+  +symlink）、day_row 无效戳抛 ValueError；evaluator
+  闸门全拒 fail-safe，当前 1/13 不受影响。+9 测试
+  round26，定向 34 passed，全量 665 passed（795.50s，
+  exit 0，基线 656+9；首跑服务重启中断约 57% 无失败
+  弃用后完整重跑）。重冻结 47 manifest
+  2cc593e89079cf3027cde8923b5f6ba94e5aec7d8ecb789786463cc4d7489e4c
+  drift={}（取代 916af22f，注册表/矩阵 SHA 同步）。
+  holdout 正常积累 today_et=20261230 written=[]、
+  计数 1/13，未看表现未调参；滑点双池 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED 未执行。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND26_DEVELOPMENT_REPORT_20261230.md。
+
+- 第26轮独立审计 PASS（开发 b2d9fa4，第26轮范围）：
+  无 P0/P1/P2，第25轮新 P3 计数面高估已关闭（规范戳
+  恰8位 ASCII 真实日期+文件名恰三段+普通非 symlink+
+  去重，四计数面一致，day_row 无效戳结构化拒绝）。
+  修复前临时 worktree @f520166 复现 6/6（7位
+  2027112/2026129 计完整、植入目录 sigpurify 计3 而
+  evaluator 计1 fail-safe、day_row 抛 ValueError）；
+  修复后自写探针 155 项 150 如预期（戳/文件名/Unicode/
+  闰年/大小写多段缺段/symlink/FIFO/目录植入四面各计
+  恰1，fetch main 实跑 mock 网络 manifest=1，cutoff/
+  当前/未来/假日/周末/提前390拒210收，pinned-fd
+  symlink 仍 _SymlinkedInputError BLOCKED，
+  _migrate_legacy 不洗白，build_table O_NOFOLLOW，
+  硬链接残余披露属实）。新 P3 两项 fail-closed：
+  day_row 不可哈希戳（[]/{}）抛 TypeError（生产不
+  触发）；无效 UTF-8 规范日文件使 build_table/
+  sigpurify 抛 UnicodeDecodeError（修复前已存在，
+  evaluator 结构化拒绝），下轮顺手修。manifest 独立
+  重算 47/47=2cc593e8 drift={}，注册表/矩阵 SHA 同步。
+  全量隔离 worktree 独立复跑 665 passed 802.78s
+  exit 0。holdout 只读 1/13 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND26_AUDIT_REPORT_20261230.md。
