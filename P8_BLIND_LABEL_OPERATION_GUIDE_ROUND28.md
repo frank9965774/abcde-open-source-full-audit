@@ -19,8 +19,14 @@ CSV 模板：validation/p8_label_template.csv（100 行，未标注全空）。
 原包（只读，勿改）：validation/p8_label_pack.json
 SHA256 789ef2f51a330a2bd21422a594430d85315c0b045a77f3023309184a99bb92d9
 包 manifest SHA256 b3d66d26bae460ce76d6ffc9fe67b1b68bab850807f2acbc44d8f5fe0b778b82
-页面模板 SHA256 b4b954e9e334c1ca820b701e90cd1771a70d5fdc716820e00d7c36c4d18903fe
-CSV 模板 SHA256 449abf563bdb90a31165010a972acc91b060f82dd7fd1efb17be5fe10ee57a86
+页面模板 SHA256 05c1da6a35bd92cd9fb28795c3491c7f54ae447eb16b3ae86bd6c63021ee695c
+（第28轮 P2 修复后重生成：localStorage 形状校验+非法标签过滤、
+导入保真 confidence/reason/ambiguous+重复行首行保留披露+导入校验）
+CSV 模板 SHA256（双口径，内容等价仅换行不同）：
+生成字节 CRLF 449abf563bdb90a31165010a972acc91b060f82dd7fd1efb17be5fe10ee57a86
+入库落盘 LF 73bed88d6458b49944a9558642436b9c2acd5e7c607c97edd10c5b71c76d59f6
+（.gitattributes `*.csv text eol=lf` 入库转 LF；核对时按所在
+介质选对应 SHA，勿混用）
 pack_anchor f7ffa96ddc7c1a256e6326017083f66032c61119d2f99a051940ac108e6de631
 
 ## 使用
@@ -37,9 +43,17 @@ pack_anchor f7ffa96ddc7c1a256e6326017083f66032c61119d2f99a051940ac108e6de631
 4. 导出 CSV：下载 p8_labels_export.csv（100 行，含
    sample_id/human_label/annotation_timestamp/annotator_id/
    review_status=PENDING_REVIEW/pack_anchor），备份并交回。
-5. 导入 CSV 续标：选之前导出的 CSV；覆盖已有不同标签前确认；
-   错 anchor/未知 ID/非法标签行跳过并报数。
+5. 导入 CSV 续标：选之前导出的 CSV；覆盖已有不同记录前确认；
+   pack_anchor 缺失/错误、未知 ID、非法标签、空/垃圾时间戳、
+   空 annotator、垃圾/REJECTED review_status、confidence 超
+   0..1、ambiguous 非 yes/no 的行跳过并报数，不计进度；同
+   sample_id 重复行保留首行并报数；confidence/reason/
+   ambiguous 导入保真，再导出不丢失。
 6. 交回后运行质量审计：
    .venv/bin/python -m validation.p8_label_quality_audit <csv>
    0-99 条 BLOCKED_HUMAN；100 条合法 READY_FOR_REVIEW 待复核。
+   合法=规范标签+可解析时间戳+annotator 非空+review_status
+   为 PENDING_REVIEW/REVIEWED（REJECTED 不计）+confidence
+   空或 0..1+ambiguous 空或 yes/no+每行 pack_anchor 正确。
+   质量审计与 validate-labels 同一核心门，结论一致。
 绝不代标；当前 0/100 BLOCKED_HUMAN。
