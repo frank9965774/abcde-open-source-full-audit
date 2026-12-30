@@ -590,3 +590,54 @@
   INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
   环境五项 NOT VERIFIED。NOT DEPLOYABLE。
   报告 NVDA_ADAPTIVE_KDJ_ROUND31_INDEPENDENT_AUDIT_REPORT_20261230.md。
+
+- 第32轮独立审计 PASS（开发 abc6f76，第32轮范围）：
+  无 P0/P1/P2；round31 披露类 P3 CLOSED
+  （exclusive/lock/atomic/no_replace entry identity
+  校验，swap 结构化拒绝、victim 字节不变）；
+  Regime 引擎六类/UNKNOWN 保护/流式滞回实测；
+  AI 标注 100 分布 9/8/21/21/14/27 复算一致、
+  原 pack/anchor/CSV/HUMAN_LABEL 未改、ChatGPT
+  盲批无泄漏；研究 603 金叉/30 格 24 负独立复算
+  一致。修复前探针 39 项复现静默成功，修复后
+  文件安全 50 项+Regime 49 项。新 P3 披露类 x5
+  （acquire 清理/config 校验/manifest 未锚引擎/
+  截断窗未披露/流式时间契约）。manifest 48 独立
+  重算 0d0e9eff435a5641c1aeab9d5e89389aa023f6fef
+  bb1595a218e815f58aaf555 drift={}。全量隔离复跑
+  789 passed 1238.23s exit0。holdout 1/13 未看
+  表现；滑点 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT
+  VERIFIED。NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND32_INDEPENDENT_AUDIT_REPORT_20261230.md。
+
+- 第32轮开发（abc6f76；本条由第32轮审计补记，开发提交
+  未更新队列/状态/日报）：第31轮 P3 修复（exclusive 写后、
+  lock 开后+verify_open_file_entry 心跳、atomic/no_replace
+  发布后 entry 校验，残余 P3 披露）；regime/recognition.py
+  独立六类引擎（confirm3 reversal5 dwell5 grace3，无执行
+  接线）；AI labels 100（U9 D8 R21 RF21 DR14 UNK27，原包
+  789ef2f5/HUMAN_LABEL 0/100 未改，ChatGPT 盲标 5x20 无
+  AI_LABEL）；dev 研究 20 日 603 crosses 24/30 格净负；
+  +10 测试 789 passed 680.95s；重冻结 48 manifest
+  0d0e9eff435a5641c1aeab9d5e89389aa023f6fefbb1595a218e815f58aaf555
+  drift={}。holdout 1/13；滑点 n=0；P8 0/100；真实环境
+  五项 NOT VERIFIED。NOT DEPLOYABLE。
+- 第32轮独立审计 PASS（开发 abc6f76，第32轮范围）：无
+  P0/P1/P2，第31轮新 P3 CLOSED。修复前 worktree@a58d17b
+  自写探针复现 exclusive/atomic/no_replace/lock-open 换名
+  ABA 4/4 静默成功；修复后 4/4 结构化拒绝 foreign 不变，
+  verify/heartbeat 换名拒绝，植入 12 项 victim 不变，正常
+  路径不回归。regime 六类/因果/confirm3 reversal5 dwell5
+  grace3 精确，畸形 9 种 UNKNOWN。AI 分布核实、独立重跑
+  100 条逐条相等、盲标无泄漏。研究复算 603 信号逐条相等、
+  24/30 净负。manifest 48 独立重算 0d0e9eff… drift={}。
+  全量隔离复跑 tests+validation 789 passed 1250.36s exit0。
+  holdout 只读 1/13 未看表现；滑点 n=0 INSUFFICIENT_DATA；
+  P8 BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED。
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND32_AUDIT_REPORT_20261230.md。
+
+## Round33 开发（2026-12-30，待独立审计）
+- [ ] 2026-12-30 ENG第33轮(开发方,待独立审计不自称PASS;基线HEAD 54422ff round32审计PASS回填 开发abc6f76/审计6f541ef 789 manifest48 0d0e9eff,三脏文件未动): round32新P3x5修复(acquire/heartbeat失败清理acquired/fh、classify畸形入参UNKNOWN置信0+config构造校验、recognition+研究脚本入manifest50且AI工件钉引擎SHA、研究截断窗53/603披露+全负candidate改null、流式时间戳重复/倒序/缺口/形成中/陈旧强制require_timestamps可选无ts无now披露契约); Claude自主盲标100(独立脚本OLS/R2只读30根OHLC未读AI/未来/holdout 分布U13/D7/R18/RF30/DR16/UNK16)与原AI(U9/D8/R21/RF21/DR14/UNK27)一致61/100 kappa0.522,ChatGPT五批待frank转发结果未收到未伪造,P8 HUMAN 0/100隔离; 研究重跑603信号24/30格净负不变; +29测试全量818 passed 669.49s exit0(首轮52%服务重启SIGTERM已完整重跑); 重冻结50 manifest 725fda4980a1c33c999ac95e05bfefcab7b238fc8a823bc8115ddae51f9d28a7 drift={} registry/matrix/evaluator同步; holdout1/13未看,滑点n=0 INSUFFICIENT_DATA,真实环境五项NOT VERIFIED,NOT DEPLOYABLE; 唯一统一报告NVDA_ADAPTIVE_KDJ_ROUND33_DEVELOPMENT_REPORT_20261230.md
+- [x] 2026-12-30 第33轮独立审计PASS(开发597b486,第33轮范围): 无P0/P1/P2,第32轮新P3x5实质CLOSED(heartbeat失败清理acquired/fh可复用foreign不变/classify畸形UNKNOWN置信0+config构造校验/recognition+研究入manifest50且AI工件钉SHA重跑100/100/截断窗53/603披露全负candidate=null/流式重复倒序缺口形成中陈旧强制); 修复前worktree@54422ff复现TypeError/config window0/manifest48无recognition/无truncated披露; Claude盲标脚本级泄漏检查通过(只读pack自身30根OHLC未读AI/未来/holdout,重跑逐字节一致ff21fa8b)交叉验证复算一致61/100 kappa0.5222 ChatGPT待frank转发未伪造 过程级盲性NOT VERIFIED; 研究603信号24/30格未舍入净负负结论未改; 新P3x6(lock运行期写失败未清理+release关闭fh抛错/config零分母ZeroDivision/流式只查末根bool标志/毫秒ts与generator契约边角/标注工件未入manifest+交叉验证脚本未提交/-0.0舍入与registry矩阵未提Claude); 隔离worktree全量复跑818 passed 676.64s exit0(开发818/669.49s单独计); manifest50重算725fda4980a1c33c999ac95e05bfefcab7b238fc8a823bc8115ddae51f9d28a7 drift={} registry/matrix/evaluator同步; 三脏文件原状未动; holdout1/13未看fetch未跑,滑点n=0 INSUFFICIENT_DATA,P8 BLOCKED_HUMAN 0/100,真实环境五项NOT VERIFIED,十二层PASS6/PARTIAL6/FAIL0,NOT DEPLOYABLE; 报告NVDA_ADAPTIVE_KDJ_ROUND33_AUDIT_REPORT_20261230.md
