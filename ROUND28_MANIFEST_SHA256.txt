@@ -1,0 +1,21 @@
+NVDA Adaptive KDJ round28-continuation manifest
+版本关系：流水线已先行提交 round28 开发 70f2040（691 passed，
+manifest 71e36ad4e333aacd0a17f8dc7776a1d97f8020b70934c3d35610dce38ba21dc2）、
+独立审计 dd82568 PASS、round29 开发 9aed8db（707 passed，manifest
+dd782cb96567d885f33012342ff7cc0b973fe63eb9fd11bd403e5edc02eea089）。
+本文件为 frank 命名版（无日期后缀），内容为 round28 续作补全
+（新 P3 tmp/corrupt 目录崩溃 + P8 交付），基线 HEAD 434db59（round29 审计 PASS，开发 9aed8db），
+不覆盖流水线 dated 报告（*_ROUND28_20261230.md）历史。
+五状态区分：开发完成≠独立审计通过（本续作待审计）≠真实环境
+验证（五项 NOT VERIFIED）≠可部署（NOT DEPLOYABLE）≠可交易
+（禁止，安全门未解除）。holdout 1/13 未偷看未调参；滑点双池
+n=0 INSUFFICIENT_DATA；P8 0/100 BLOCKED_HUMAN，绝不代标。
+三脏文件原状未改未提交。
+
+冻结文件数: 47
+manifest SHA256: 637e8cb59af1299aff0769e2af5b7cc8369f2cf1b260b348775e81f6ece0b6d8
+freeze_round: round28_continuation_tmp_dir_p8_delivery
+取代: dd782cb96567d885f33012342ff7cc0b973fe63eb9fd11bd403e5edc02eea089 (round29)
+历史: 71e36ad4e333aacd0a17f8dc7776a1d97f8020b70934c3d35610dce38ba21dc2 (round28)
+      55440453a540216f2d2b1d8afc308b09f2f750c48093a68d53e8ba5433fb6a64 (round27)
+drift: {}（重冻结后复跑 SHA 不变已验证）
