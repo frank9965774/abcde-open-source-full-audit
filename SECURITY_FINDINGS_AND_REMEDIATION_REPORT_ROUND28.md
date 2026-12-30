@@ -24,3 +24,30 @@ n=0 INSUFFICIENT_DATA；P8 0/100 BLOCKED_HUMAN，绝不代标。
 原地替换、状态/配置 tmp+replace 写入、父目录 symlink、
 备份 hardlink 拒绝需恢复流程。真实环境五项 NOT VERIFIED，
 NOT DEPLOYABLE，安全门未解除。
+
+## 第28轮 P2 修复（开发方，待独立复审，不自称 PASS）
+基线 HEAD 4cf766f（round30；审计 8824798 PARTIAL 新 P2+P3x4）。
+- P2 P8 质量门 fail-open：validate_labels 与质量审计统一
+  单一核心 audit_label_rows；REJECTED 不计有效、pack_anchor
+  必填且相等、timestamp 可解析、annotator 非空、
+  review_status 仅 PENDING_REVIEW/REVIEWED、confidence
+  有限 0..1、ambiguous yes/no、结构缺陷全 BLOCKED，
+  两门结论/errors 一致。
+- P3-1：prev 目录+corrupt 三名全植入、tmp 目录植入发布
+  改结构化 BLOCKED_PUBLISH_REFUSED 不崩溃，植入物原地
+  不动（prev 目录不再 rename 移走；此前安全报告
+  "植入物不动"表述对 prev 目录情形不成立，本轮修正）；
+  逐日发布/_migrate_legacy 植入同类结构化跳过。
+- P3-2：CSV 模板指南双 SHA（CRLF 生成 449abf56…/LF 入库
+  73bed88d…）。
+- P3-3：localStorage 形状校验+非法/REJECTED 条目丢弃
+  披露不计进度，render 不崩。
+- P3-4：导入保真 confidence/reason/ambiguous、重复行
+  首行保留披露、任一字段不同需 confirm、垃圾行跳过。
++13 回归测试，全量 767 passed (665.41s, exit 0, baseline 754+13)。重冻结 48 manifest
+ff1eed81564d4c3726254513371c03f407a2eadb849fc79ea2457d446b3b8f4d
+drift={}（取代 6c7f08f6，registry/matrix/evaluator 同步）。
+holdout 1/13 未看表现；滑点 n=0 INSUFFICIENT_DATA；P8
+0/100 BLOCKED_HUMAN 未代标；真实环境五项 NOT VERIFIED；
+NOT DEPLOYABLE。报告
+NVDA_ADAPTIVE_KDJ_ROUND28_P2_FIX_REPORT_20261230.md。
