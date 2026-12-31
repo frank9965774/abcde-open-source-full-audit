@@ -449,3 +449,33 @@
   2/13只计数（新增20261230）；定向11 passed，全量
   1117 passed 678.78s exit0；drift={}，NOT DEPLOYABLE待独立审计。
   报告NVDA_ADAPTIVE_KDJ_ROUND50_DEVELOPMENT_REPORT_20261231.md。
+- 第50轮核心研究A-D（开发c604418，预注册67ab858单独先行）：
+  RALLY_FADE低位构成但验证29笔集中、盈亏平衡2.6/2.9bp；
+  金叉前置不一致；方向<<波动、岭回归R2验证0.024探索性；
+  S2排序靠sep一项、高半区毛<成本、S5冻结未评估。
+  全量1131 passed，manifest55 drift={}，holdout2/13只计数，
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND50_CORE_RESEARCH_REPORT_20261231.md。
+- 第50轮独立审计PASS有条件（dd50d6d）：无P0/P1，新增P2x1
+  OOS一次性API可绕（None/换路径/evaluate_days公开/先算后写，
+  真实13/13前修复+复审）、P3x5；探针386/387，隔离全量
+  1131 passed 706.77s，drift={}，holdout2/13只计数，
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND50_AUDIT_REPORT_20261231.md。
+- 第51轮开发（预注册7e30f5e单独先行，待独立审计）：OOS P2
+  修复（默认路径强制/合成2099隔离/evaluate_days私有+token/
+  计算前原子claim/并发崩溃重复拒绝/严格输入校验/未舍入
+  判定）；P3五项修代码（LOCO -0.0702/-0.0921、段首全口径、
+  sep=8对齐、懒导入出闭包）；RF双正但集中成本脆弱，
+  RF_low探索性63/+4.31、20/+14.82，H1-H4冻结未来窗口
+  未评估；定向69 passed，全量1152 passed 696.74s exit0，drift={}，
+  holdout2/13只计数、真实13/13未执行，NOT DEPLOYABLE。
+  报告NVDA_ADAPTIVE_KDJ_ROUND51_DEVELOPMENT_REPORT_20261231.md。
+- 第51轮补缺复核（初版1cbb417，本补缺未提交）：逐宇宙
+  标签延迟、符号一致性无n门槛、导入闭包外部导入检查、
+  LOCO旧值全表、OOS攻击测试25项；定向76 passed，
+  全量1159 passed 930.93s exit0，drift={}，
+  results51 a4180b01/results50 d107a94f逐字节一致；
+  真实claim/result不存在，holdout2/13只计数，
+  NOT DEPLOYABLE，待独立审计。
+- 第51轮补缺+独立审计PASS（仅补缺范围，开发1cbb417/审计9d808f4之后）：逐宇宙标签延迟、符号一致性去n>=5门槛、导入闭包扩至外部/标准库顶层、滞回实读、LOCO旧值全表、段首显式字段、OOS攻击测试补5项；开发全量1159 passed，results51 a4180b01；审计探针73/73无P0/P1/P2新P3x2（并发round52建round51_oos致定向1失败非补缺归因，全量未独立复跑）；RF/RF_low探索性集中成本脆弱，holdout2/13只计数，滑点n=0，P8 0/100，NOT DEPLOYABLE。报告NVDA_ADAPTIVE_KDJ_ROUND51_SUPPLEMENT_AUDIT_REPORT_20261231.md。
