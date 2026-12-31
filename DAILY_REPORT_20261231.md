@@ -256,3 +256,24 @@
   环境五项 NOT VERIFIED；十二层 PASS6/PARTIAL6/
   FAIL0；NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND42_AUDIT_REPORT_20261231.md。
+- 第43轮开发（待独立审计，不自称 PASS；基线 HEAD
+  dddedb0 第42轮审计 PASS 开发 c6aca57 960 manifest55
+  2c14d983；四脏文件 sha256 未动）：处理第42轮审计
+  新增 P3x3。P3-a __class__ 伪装 str 经 is_real_str
+  真实类型判定后结构化拒绝/畸形空表不回显，真实
+  子类仍按字符判定。P3-b 披露改准+明文接受残余
+  （不声称已拒绝）：凡 __getattr__ 兜底供给
+  volume/ts_ms，供给值入内容哈希/ts 扫描不拒绝
+  （启发式会误拒正常对象、descriptor 直调不可靠；
+  非新绕过，供给 post-cutoff ts 仍拒绝），测试锁定。
+  P3-c 敌意 fetched 披露 fetched_malformed、不推进
+  门，正常摘要不变。探针 18 项修复前 11/18 修复后
+  18/18；+10 测试定向 30 passed；全量 tests+validation
+  970 passed 658.43s exit0（BODY 写 tests -q，历轮
+  口径；首跑服务重启中断后重跑完整一遍）；重冻结
+  55 manifest f77b7b1c… drift={}，历史条目未动，
+  旧 SHA 全长 .py/.json 零残留。holdout 1/13 只计数
+  未看未 fetch；滑点 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED；
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND43_DEVELOPMENT_REPORT_20261231.md。
