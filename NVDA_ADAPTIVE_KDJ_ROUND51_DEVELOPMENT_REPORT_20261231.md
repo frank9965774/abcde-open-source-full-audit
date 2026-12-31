@@ -223,10 +223,14 @@ PASS6/PARTIAL6/FAIL0 不变，不自称层级通过。
 
 ## 6. 测试与复现
 
-- 定向：tests/test_round51.py（12）+ test_round50_oos
-  （20）+ test_round50_core（14）+ test_round49_l5l6l4
-  + test_round48_corecap = 69 passed（11.11s，退出码 0）。
-- 全量：tests+validation 1152 passed in 696.74s（11m37s wall），退出码 0（原始输出尾行 `1152 passed in 696.74s (0:11:36)`）。
+- 定向：tests/test_round51.py（14）+ test_round50_oos
+  （25）+ test_round50_core（14）+ test_round49_l5l6l4
+  + test_round48_corecap = 76 passed（31.64s，退出码 0；
+  初版 69 passed 后补 7 项攻击/逐宇宙测试）。
+- 全量：tests+validation 1159 passed in 930.93s
+  （15m32s wall），退出码 0（原始输出尾行
+  `1159 passed in 930.93s (0:15:30)`；初版 1152 passed
+  696.74s 后因补缺改代码全量复跑）。
 - 复现（一条命令）：
   `.venv/bin/python -m corecap.round51 experiments/round51/results.json`
   与 `.venv/bin/python -m corecap.round50_core experiments/round50_core/results.json`；
