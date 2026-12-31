@@ -1,155 +1,144 @@
-# NVDA Adaptive KDJ 第45轮独立审计报告（2026-12-31，北京时间）
+# 第45轮审计交叉复核 + P3-a 关闭报告（2026-12-31，北京时间）
 
-结论：**PASS（仅第45轮范围）**。无 P0/P1/P2；新增 P3×2
-（均为 fail-closed 披露级，见下）。NOT DEPLOYABLE。
+审计对象：开发 commit f593bc3（基线 f5954fa；第44轮开发
+3a3dd17、独立审计 923ad71 PASS 本轮范围、980 passed、
+manifest55 f77b7b1c、holdout 1/13）。审计开始时主树 HEAD=
+f593bc3，分支 autonomous-12layer-20261229；审计期间并发
+流水线已提交第45轮独立审计 ae25903 PASS（探针 69 项
+50/69→69/69、隔离全量 1024 passed 805.78s exit0、
+manifest55 f77b7b1c drift={}、新增 P3x2）及队列回填
+9c58281，本报告不覆盖其
+NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_REPORT_20261231.md，
+定位为独立交叉复核 + 第44轮 P3-a 关闭，仓内用不冲突
+命名 NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_CROSSCHECK_P3A_REPORT_20261231.md
+（任务指定路径 ~/workspace/NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_REPORT_20261231.md
+为同一内容副本）。并发 worktree /tmp/wt45_* 未触碰。开发与审计隔离：
+自写探针在两隔离 worktree（pre f5954fa / post f593bc3）
+同一探针复跑；全量在隔离 worktree 复跑（见下）。
+不接入/修改 V2、四版本、formal executor、supervisor、
+systemd、正式 DB；不连券商、不下单、不付费、不调冻结
+策略参数；不看不 fetch holdout（只沿用 1/13 计数）。
+四脏文件原状未碰、未提交，sha256 开始/结束一致：
+NVDA_ADAPTIVE_KDJ_SYSTEM_ALL.txt aa4d9b8d…、
+NVDA_ADAPTIVE_KDJ_ROUND41_REAUDIT_REPORT_20261231.md
+922257c4…、NVDA_AUTONOMOUS_BOOTSTRAP_EVIDENCE_AUDIT.md
+f1e42cb0…、docs/label_replacement_record.md e0a81d13…。
 
-审计对象：开发 commit f593bc3，基线 f5954fa。审计方与开发方
-独立：只读审计 + 本报告，不改生产代码；严格隔离，未碰
-NVDA V2/四版本/formal executor/supervisor/systemd/正式 DB，
-不连券商、不下单、不付费。审计期间主树出现并发的未提交
-改动（validation/holdout_integrity.py 修改 +
-tests/test_round45_p3a_fetched_disclosure.py 新增，非本审计
-所为）；本审计全部验证基于 commit f593bc3 的隔离 worktree，
-提交只含审计报告+队列/状态/日报，不带入上述并发改动。
+## 结论
 
-## 1. diff 逐行审（f5954fa..f593bc3）
+- 研发（Round45 dev f593bc3）：PASS（本轮范围）——
+  第44轮交叉审计 P3（自定义 BaseException 未结构化）
+  已修复，探针与全量独立复现（见下）。
+- 独立审计交叉复核：PASS（第45轮范围，与 ae25903 一致）。无 P0/P1/P2。
+- 第44轮审计 P3-a（int 键/>4096 键披露 over-flag 规则
+  未明确）：Round45 dev 未处理（开发报告明文列为残余）；
+  本审计已处理关闭——行为本已 fail-closed 正确，缺的
+  只是明文规则与回归锁定，现已补 docstring/注释规则 +
+  15 项回归测试，逻辑零改动（diff 仅注释）。
+- 无新增 P0-P3；ae25903 新增 P3x2 与既有残余见下。
+- NOT DEPLOYABLE 不变；不证明策略盈利，不解除闸门。
+  代码安全本轮 PASS；策略负结果不变；真实环境五项
+  NOT VERIFIED；部署 NOT DEPLOYABLE。
 
-只改声称的 6 文件：AUTONOMOUS_DEVELOPMENT_STATUS.md、
-AUTONOMOUS_PIPELINE_QUEUE.md、DAILY_REPORT_20261231.md、
-NVDA_ADAPTIVE_KDJ_ROUND45_DEVELOPMENT_REPORT_20261231.md（新增）、
-tests/test_round45_baseexception_fetched.py（新增，44 项
-collect 核实）、validation/holdout_integrity.py（唯一生产代码）。
+## P3-a 明确规则（本审计定版）
 
-生产改动逐行核实：
+fetched 契约 = {真实 str 日期戳: [time_et, ...]}，真实
+str 子类键接受。任一非真实 str 键（int 含 bool、bytes、
+None、float、__class__ 伪装 str）→ 整份 fetched 披露
+malformed：fetched_malformed=True、所有行无 fetched
+披露（连自身键合法的行也不披露）、计数与 fetched=None
+完全一致。int 键明确不兼容：不强制转戳（会掩盖调用方
+契约 bug）、不静默忽略（会 under-disclose）；仓内唯一
+调用方 fetch_times_only→main 产真实 str 戳键，无 int 键
+调用方证据。键扫描上限 4096：恰好 4096 个真实 str 键
+接受，第 4097 个键（即使全真实 str）同样整份 malformed、
+计数不变；合法 per-day fetched 小几个数量级，上限同时
+约束敌意迭代工作量。两者均披露级、不能计数/推进门。
 
-- 新增 `_PROPAGATE_EXCEPTIONS=(KeyboardInterrupt, SystemExit,
-  GeneratorExit)` 与 `_must_propagate()`：三件套（含子类，
-  isinstance）或含三件套的 BaseExceptionGroup（递归）为 True。
-- 入口 `isinstance(fetched, Mapping)` 包入 try/except
-  BaseException：三件套传播，其余（含自定义 BaseException、
-  普通 Exception）标 malformed。注：修复前此处连普通
-  RuntimeError（敌意 `__class__` 属性抛）也未结构化，本轮
-  一并修复，探针证实。
-- 入口预检 `fetched.get(CUTOFF)` + 键迭代扫描改
-  except BaseException，同上分流；副作用披露注释属实
-  （探针实测零行确调用 get('20261228')+迭代，见 §2）。
-- 逐行 `fetched.get(stamp)` 改 except BaseException，同上
-  分流；malformed 后 `fetched={}` 丢弃（不再调用调用方
-  get）、清除先前行 `fetched_not_accumulated` 披露，
-  整表 = fetched=None 表 + fetched_malformed 标记。
-- fetched=None 先归一为 {}（round41 既有），故 else 分支
-  预检对 None 是空 dict 预检，正常 None 不误标（探针证实）。
+证据：自写探针 int/bool/bytes/None 键、混合 int+合法键、
+恰好 4096、4097、str 子类键、完整日计数不变等项在
+pre f5954fa 与 post f593bc3 均已通过（行为先于规则）；
+新增 tests/test_round45_p3a_fetched_disclosure.py 15 项
+锁定（零行/有行 × int/bool/bytes/None/float、混合键、
+4096/4097 边界、str 子类、完整日计数）。
 
-占位/假实现/未来函数：无。隔离/密钥扫描：diff 中无密钥/
-token/密码、无券商/executor/systemd 引用（仅报告文字提及
-隔离声明）；测试文件 `pass` 仅为异常类定义。fetched 仍为
-披露专用，计数路径不依赖 fetched，无门推进路径。
+## 自写探针（36 项，两隔离 worktree 同一探针）
 
-## 2. 独立探针（/tmp/probe45_audit.py，不入仓）
+修复前 @f5954fa **27/36**、修复后 @f593bc3 **36/36**。
+修复前 9 项失败与开发声称一致：自定义 BaseException 在
+入口 get/迭代/键 eq（零行+有行 6 处）、逐行 get/eq
+（2 处）、纯自定义 BaseExceptionGroup（1 处）向上传播
+未结构化。修复后全部结构化 fetched_malformed 且整表
+（rows/计数/counted_days）与 fetched=None 一致；
+KeyboardInterrupt/SystemExit/GeneratorExit 及 KI 子类、
+含三件套的（嵌套）BaseExceptionGroup 在入口与逐行均
+原样传播不吞；ExceptionGroup(RuntimeError) 结构化；
+正常 fetched 披露保留、None/空不误标、完整日计数在
+敌意/int 键 fetched 下不变。开发探针 33/42→42/42 与
+本审计独立探针方向一致（矩阵不同，不复用开发探针）。
 
-隔离 worktree 分别对 f5954fa（修复前）与 f593bc3（修复后）
-运行同一探针（主树 .venv 解释器，cwd=worktree，
-模块路径打印核实为各 worktree 的
-validation/holdout_integrity.py）。期望=开发声称的修复后
-行为；结构化判定要求 fetched_malformed=True、计数/
-counted_days 与 fetched=None 一致、整表 rows 与
-fetched=None 逐行相等。
+## 全量回归（独立重跑，隔离 worktree）
 
-主矩阵 69 项：零行（today 20261220）/有行（20261231）×
-get/迭代/键 eq（哈希与 CUTOFF 碰撞）× 自定义
-BaseException/RuntimeError/KeyboardInterrupt/SystemExit/
-GeneratorExit（30）；逐行 get（仅 20261230 抛）/逐行 eq
-（哈希与 20261230 碰撞）× 同五类（10）；异常组：纯自定义
-组结构化、含 KI 组传播、嵌套组含 SE 传播、嵌套纯自定义
-结构化、ExceptionGroup(RuntimeError) 结构化、嵌套
-GeneratorExit 子类传播、逐行纯自定义组结构化+清除（7）；
-三件套子类入口+逐行传播（6）；isinstance(Mapping) 敌意
-`__class__` 属性抛五类 + `__class__` 伪装 dict 无 get +
-Mapping 子类 get 属性抛 Custom/KI（8）；逐行 malformed 后
-不再调用调用方 get（调用序列实测
-['20261228','20261228','20261229','20261230']，无
-20261231）、完整日（20261229 落盘 390 标签）计数=1 在
-敌意 fetched 下不变且整表=fetched=None、正常 fetched/
-None 不变（3）；生成器迭代中途抛 Custom/GeneratorExit/
-KeyboardInterrupt（3）；零行预检副作用实测调用
-get(CUTOFF)+迭代（1）；`_must_propagate` 直测嵌套/子类（1）。
+隔离 worktree @f593bc3 + 本审计 P3-a 注释/测试（逻辑
+零改动），主仓 .venv 运行 `pytest tests validation -q`：
+**1039 passed in 803.67s，exit 0**（1024+15）。定向 round43+44+45+P3-a：79 passed
+（64+15），exit 0。开发声称 1024 passed（980+44）与
+新增 15 项合计口径一致（1024+15=1039）。
 
-结果：**修复前 50/69，修复后 69/69**。修复前 19 项失败
-均为预期内：自定义 BaseException 在入口/逐行/异常组/
-isinstance/get 属性/生成器迭代处向上传播未结构化（15），
-逐行普通异常先前行披露未清除（1，rows≠fetched=None），
-isinstance 处普通 RuntimeError 未结构化（1），及由此连带
-的 no-further-get/完整日两项与 `_must_propagate` 不存在。
-修复后三件套及子类、含三件套异常组（含嵌套）全部原样
-传播，无一被吞；自定义 BaseException 与普通异常全部
-结构化且计数不变。
+## Manifest 独立重算
 
-残余核实组 5 项（期望=开发披露的残余行为）：修复前/后
-均 5/5——`_as_label_list` 等其他路径仍传播 BaseException
-属实：fetched_times 迭代抛 Custom/KeyboardInterrupt 传播、
-抛 RuntimeError 结构化为 []；标签 `__repr__` 抛 Custom
-传播；fetched_times 的 isinstance `__class__` 抛 Custom
-传播。开发「不在本轮范围、未声称已处理」披露真实。
+隔离 worktree 独立 build_manifest()：55 文件，
+freeze_round round43_p3_spoof_getattr_fetched（本轮未触
+冻结文件，holdout_integrity 不在 55 内），重建与落盘
+validation/FROZEN_SHA256.json 逐字节一致，SHA256
+f77b7b1c71c0741afe5924c6e8567f0ed31e53e38fbf483369d323c1c3e6fc8c
+drift={}。Round44 PASS 与 55 文件 manifest 保留不变。
+git diff f5954fa..f593bc3 共 6 文件 406+/5-，扫描无
+密钥/token/.env、无 TODO/FIXME、无网络/子进程/eval/
+exec 新增，无 V2/formal/supervisor/systemd/正式 DB
+文件，无信号/参数逻辑变更。
 
-攻击组 4 项：1/4。KeyboardInterrupt 子类 `__class__`
-伪装 dict 仍传播（isinstance 先查真实类型，未被吞）；
-其余 3 项为新增 P3（见 §5）。
+## P0-P3 关闭证据
 
-## 3. 全量独立复跑
+- P0/P1/P2：无新增、无遗留（本轮范围）。
+- 第44轮交叉审计 P3（BaseException 未结构化）：CLOSED
+  ——探针 27/36→36/36、全量复跑、定向 64 passed。
+- 第44轮审计 P3-a（int/>4096 over-flag 规则未明确）：
+  CLOSED——规则明文定版（上）、15 项回归锁定、探针
+  边界项 pre/post 均过、逻辑零改动。
+- ae25903 新增 P3x2（本复核不重复定级）：_must_propagate
+  深嵌套组 RecursionError / 敌意 .exceptions 未结构化传播；
+  自定义 BaseException 伪装 __class__=KeyboardInterrupt
+  过度传播。均 fail-closed。
+- 既有残余（ae25903 §2 残余组 5/5 已核，本复核实测一致）：
+  fetched 值标签可迭代对象中途抛自定义 BaseException 经
+  _as_label_list（只 except Exception）向上传播未结构化；
+  无计数/放行风险。既有残余不变：get 仅对
+  其他戳抛错且零行不检出；__getattr__/TOCTOU 明文接受；
+  入口预检副作用面已注释披露（真实调用调用方
+  get/迭代，非无副作用）。
 
-隔离 worktree /tmp/wt45_post（f593bc3，无 .venv，用主树
-.venv 解释器，PYTHONPATH=/tmp/wt45_post，cwd=worktree，
-导入代码为 worktree 代码，探针模块路径已核实）：
+## 状态口径
 
-```
-PYTHONPATH=/tmp/wt45_post <主树>/.venv/bin/python -m pytest tests validation -q
-1024 passed in 805.78s (0:13:25)，exit 0（real 13m26.5s）
-```
+holdout 1/13 只计数未看未 fetch（满 13 完整日 +
+evaluator 达标才按 Round44 预注册评估，不提前）；
+滑点双池 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN
+0/100；真实环境五项 NOT VERIFIED；十二层 PASS 6 /
+PARTIAL 6 / FAIL 0；策略负结果不变，测试 PASS 非盈利；
+**NOT DEPLOYABLE**。
 
-与开发声称 1024 passed 一致（980 基线 + 新增 44）。
+## 提交与下一轮
 
-## 4. manifest / holdout / 其余门（独立复算，只读）
-
-- manifest55：隔离 worktree `build_manifest()` 只读复算
-  55 文件，SHA
-  f77b7b1c71c0741afe5924c6e8567f0ed31e53e38fbf483369d323c1c3e6fc8c，
-  与 EXPECTED 常量及落盘 FROZEN_SHA256.json 逐字节一致，
-  drift={}；holdout_integrity.py 不在冻结 55 内。
-- holdout 只计数（权威目录、today_et=20261231、未 fetch、
-  未看表现）：status 1/13，counted=['20261229']，
-  performance_looked_at=False。
-- 滑点双池 REAL/PAPER_DEMO 均 n=0、INSUFFICIENT_DATA；
-  P8 BLOCKED_HUMAN，human_label 0/100（模板 100 行全空）；
-  真实环境五项 NOT VERIFIED（文档口径核对，未执行）。
-- NOT DEPLOYABLE 维持；单日/回测不证明盈利，滑点 n=0
-  不得引用为已校准。
-
-## 5. 新增 P3（无 P0/P1/P2）
-
-- P3-a：`_must_propagate` 本身可抛未结构化异常。深嵌套
-  BaseExceptionGroup（3000 层）触发 RecursionError 向上传播；
-  BaseExceptionGroup 子类 `.exceptions` 属性抛自定义
-  BaseException 时该异常向上传播。均 fail-closed（不标
-  malformed、不推进门、计数不被污染），但披露不结构化，
-  与本轮目标同类，建议下轮迭代式遍历+守卫 .exceptions 访问。
-- P3-b：自定义 BaseException 以 `__class__` 伪装
-  KeyboardInterrupt 时 isinstance 误判为三件套、过度传播
-  未结构化。fail-closed；反向伪装（真 KI 伪装 dict）已验
-  仍传播，不存在吞中断问题。
-
-既有残余（非本轮新增，披露属实）：`_as_label_list`/标签
-repr/fetched_times isinstance 等其他路径 BaseException
-传播（§2 残余组）；get 仅对其他戳抛错且零行不检出；
-int 键/>4096 键 fetched 披露过标（第44轮 P3，fail-closed）；
-入口预检副作用面（实际调用调用方 get/迭代）已明文接受。
-
-## 6. 四脏文件 sha256（开始/结束一致，未提交/未删除/未修改）
-
-- NVDA_ADAPTIVE_KDJ_SYSTEM_ALL.txt
-  aa4d9b8dc4d7af2597d8750291793a2c796379b96573ec4a2dd7d6b2092710d2
-- NVDA_ADAPTIVE_KDJ_ROUND41_REAUDIT_REPORT_20261231.md
-  922257c4bd4d0fcd9bd976d4e7a638aaa98c81326f99d2ff9a49f59af0bc31ea
-- NVDA_AUTONOMOUS_BOOTSTRAP_EVIDENCE_AUDIT.md
-  f1e42cb03ecc66c41757e8149e1f1ced34fd5560bf8ce1b0f7b17a5536799b10
-- docs/label_replacement_record.md
-  e0a81d13408b317bcf056a12b3b890369b17eb8c63b45f31c6c8d555fbea0950
+本审计提交只含本轮文件：本报告、
+validation/holdout_integrity.py（仅 P3-a 规则注释）、
+tests/test_round45_p3a_fetched_disclosure.py、
+AUTONOMOUS_DEVELOPMENT_STATUS.md /
+AUTONOMOUS_PIPELINE_QUEUE.md / DAILY_REPORT_20261231.md
+追加条目；四脏文件不提交。commit 见 git log（本报告
+落盘时 HEAD 待提交，提交号由主 agent 以 git log 为准，
+不在报告内自引）。未上传 GitHub（主 agent 统一）。
+下一轮 Round46 候选：ae25903 P3x2（_must_propagate
+迭代式遍历+守卫 .exceptions、伪装 KI 真实类型判定）与
+标签迭代 BaseException 结构化/残余接受；holdout 自然
+积累、P8 等 frank、
+滑点等真实样本，均不自动推进部署。
