@@ -479,3 +479,4 @@
   真实claim/result不存在，holdout2/13只计数，
   NOT DEPLOYABLE，待独立审计。
 - 第51轮补缺+独立审计PASS（仅补缺范围，开发1cbb417/审计9d808f4之后）：逐宇宙标签延迟、符号一致性去n>=5门槛、导入闭包扩至外部/标准库顶层、滞回实读、LOCO旧值全表、段首显式字段、OOS攻击测试补5项；开发全量1159 passed，results51 a4180b01；审计探针73/73无P0/P1/P2新P3x2（并发round52建round51_oos致定向1失败非补缺归因，全量未独立复跑）；RF/RF_low探索性集中成本脆弱，holdout2/13只计数，滑点n=0，P8 0/100，NOT DEPLOYABLE。报告NVDA_ADAPTIVE_KDJ_ROUND51_SUPPLEMENT_AUDIT_REPORT_20261231.md。
+- 第52轮交叉复核PARTIAL有条件（开发213a45b；并发审计252f3db已提交，交叉复核不覆盖）：无P0/P1，P2x2独立复现（缺口日H3假mismatch、漏供FULL日平移窗口），P3x3；探针101/101，定向41 passed，隔离全量1186 passed 1127.08s exit0，results d7dc48e1逐字节一致，manifest55 drift={}；RF_low复算一致但CI跨零、5bp合并转负、集中成本脆弱；真实CLAIM/results不存在，holdout2/13只计数，P8 0/100，滑点n=0，NOT DEPLOYABLE，P2修复复审前真实H1-H4 NO-GO。报告NVDA_ADAPTIVE_KDJ_ROUND52_CROSSCHECK_REPORT_20261231.md。
