@@ -392,3 +392,60 @@
   holdout 1/13 只计数；滑点双池 n=0；P8 0/100；
   真实环境 NOT VERIFIED；NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND46_AUDIT_CROSSCHECK_REPORT_20261231.md。
+- 第47轮开发（待独立审计，不自称 PASS；基线 HEAD
+  a061d00 第46轮审计 PASS 1065 manifest55 f77b7b1c）：
+  修第46轮审计新增 P3×1——`_PROPAGATE_EXCEPTIONS` 原仅
+  docstring 引用、身份扫描硬编码三件套（改常量判定不变
+  的漂移陷阱，零行为影响）；现常量成唯一权威，扫描遍历
+  常量只用 `is` 不运行调用方/敌意 metaclass 代码；常量被
+  篡改为非真实 tuple（list/生成器/tuple 子类敌意迭代等）
+  时 fail-closed 全传播、不迭代不运行其代码；真实 tuple
+  敌意元素不运行；正常三件套/子类/伪装/深嵌套/DAG 不变。
+  探针 25/47→47/47；+18 测试定向 123 passed；全量
+  tests+validation 1083 passed 836.21s exit0（首跑被
+  runtime 重启中断后完整重跑）；manifest55 f77b7b1c
+  drift={}；L1-L12 PASS6/PARTIAL6/FAIL0 不变。holdout
+  1/13 只计数（20261229）OOS 未评估；滑点双池 n=0；
+  P8 0/100；真实环境 NOT VERIFIED；NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND47_DEVELOPMENT_REPORT_20261231.md。
+- 第47轮独立审计 PASS（仅第47轮范围；开发 fb4e5ba，
+  基线 a061d00；审计期间 HEAD 进第48轮开发 e70c70e，
+  报告叠加其上，不审第48轮）：无 P0/P1/P2；第46轮审计
+  新增 P3×1 关闭——`_PROPAGATE_EXCEPTIONS` 成唯一权威，
+  身份扫描遍历常量只用 `is`，非真实 tuple 篡改
+  fail-closed 全传播不迭代不运行其代码，真实 tuple
+  敌意元素不运行，第46轮已关 P3×2 回归未破坏。自写
+  探针 97 项隔离 worktree 修复前 61/97 修复后 97/97；
+  定向 123 passed；隔离全量 1083 passed 1385.29s exit0；
+  manifest55 f77b7b1c drift={}；无新增 P3。holdout
+  1/13 只计数未看；滑点双池 n=0；P8 0/100；真实环境
+  NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND47_AUDIT_REPORT_20261231.md。
+- Round48 独立审计 PASS（第48轮范围，开发 e70c70e）：无 P0/P1/P2，
+  新增 P3x6 披露级（下轮处理）；L1 探针修复前 4/15、修复后 15/15，
+  证据探针 61/61，results.json 重跑逐字节一致 eede3883，隔离全量
+  1095 passed 902.63s，manifest55 f77b7b1c drift={}；holdout 1/13
+  只计数未看，滑点 n=0，P8 0/100，真实环境 NOT VERIFIED，
+  NOT DEPLOYABLE。报告 NVDA_ADAPTIVE_KDJ_ROUND48_AUDIT_REPORT_20261231.md。
+- 第49轮开发（53f6475，L5 A-G消融+L6评分候选+成本矩阵
+  +L4形态Regime，预注册1afee5fc）：A-G双切分全负期望，
+  sep>5.5799档灾难性最差（训练-27.55/验证-17.05美元/笔），
+  RALLY_FADE双切分唯一正期望（98笔+2.39、29笔+3.63），
+  S2高半区双正排序但仍负；全量1106 passed，drift={}；
+  holdout1/13只计数，滑点n=0，P8 0/100，NOT DEPLOYABLE。
+  报告NVDA_ADAPTIVE_KDJ_ROUND49_DEVELOPMENT_REPORT_20261231.md。
+- 第49轮独立审计PASS（仅第49轮范围，开发53f6475，commit
+  e693ca5）：无P0/P1/P2，新增P3x3披露级（P3-a预注册同
+  commit无外部时间锚/P3-b弱金叉率分母为有fwd15信号数/
+  P3-c成本矩阵线性恒等式假设）；独立探针142/142，定向58，
+  隔离全量1106 passed 702.41s，重跑逐字节一致6b23f8c7，
+  manifest55 f77b7b1c drift={}；holdout1/13，滑点n=0，
+  P8 0/100，NOT DEPLOYABLE。
+  报告NVDA_ADAPTIVE_KDJ_ROUND49_AUDIT_REPORT_20261231.md。
+- 第50轮预注册OOS假设冻结+锁定评估器：预注册先单独commit
+  640f79a（SHA256 75823c90…，关闭P3-a）后写评估器；
+  H1主假设排除sep>5.5799，H2/H3仅描述性，判定标准写死，
+  >=13完整holdout日一次性评估；本轮未真实评估，holdout
+  2/13只计数（新增20261230）；定向11 passed，全量
+  1117 passed 678.78s exit0；drift={}，NOT DEPLOYABLE待独立审计。
+  报告NVDA_ADAPTIVE_KDJ_ROUND50_DEVELOPMENT_REPORT_20261231.md。
