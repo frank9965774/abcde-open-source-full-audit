@@ -315,3 +315,29 @@
   入口预检不捕获自定义BaseException子类（fail-closed）。
   holdout fetch实跑 today_et=20261230 written=[] 仍1/13
   未看表现；滑点n=0；P8 0/100；NOT DEPLOYABLE。
+- 第45轮开发（待独立审计，不自称 PASS；基线 HEAD
+  f5954fa 第44轮审计 PASS 980 manifest55 f77b7b1c）：
+  修第44轮交叉审计 P3——build_table 入口预检与逐行
+  fetched.get 改 except BaseException，自定义
+  BaseException 子类（get/迭代/键 eq）结构化标
+  fetched_malformed、按无披露处理、计数与
+  fetched=None 完全一致；KeyboardInterrupt/SystemExit/
+  GeneratorExit 原样传播绝不吞；逐行 malformed 后不再
+  调用 get 并清除先前行披露；零行预检调用调用方
+  get/迭代的副作用面注释明文披露。探针 33/42→42/42；
+  +44 测试定向 64 passed；全量 tests+validation
+  1024 passed 754.69s exit0；manifest 不变 f77b7b1c
+  drift={}。holdout 1/13 只计数未看未 fetch；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实环境
+  五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND45_DEVELOPMENT_REPORT_20261231.md。
+- 第45轮独立审计 PASS（第45轮范围，开发 f593bc3）：
+  无 P0/P1/P2；第44轮交叉审计 P3 关闭；独立探针主矩阵
+  69 项修复前 50/69、修复后 69/69，残余组 5/5 披露
+  属实，攻击组 1/4；隔离全量 1024 passed 805.78s exit0；
+  manifest55 f77b7b1c 不变 drift={}；新增 P3x2
+  （_must_propagate 深嵌套/敌意 .exceptions 未结构化传播、
+  自定义 BaseException 伪装 __class__=KI 过度传播，
+  均 fail-closed）。holdout 1/13 只计数；滑点 n=0；
+  P8 0/100；真实环境 NOT VERIFIED；NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_REPORT_20261231.md。
