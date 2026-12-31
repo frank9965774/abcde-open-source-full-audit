@@ -173,3 +173,44 @@
   BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED；
   十二层 PASS6/PARTIAL6/FAIL0；NOT DEPLOYABLE。
   报告 NVDA_ADAPTIVE_KDJ_ROUND40_AUDIT_REPORT_20261231.md。
+- 第41轮开发（f652d03，待独立审计，不自称 PASS）：
+  修复第40轮审计新增 P3x2。探针修复前 10/20、修复后
+  20/20：guard_rows 敌意 __bool__ day、str 子类 stamp/
+  label 敌意 __iter__/__len__/__eq__ 非结构化 RuntimeError
+  崩溃，改 plain_str（str.__getitem__ 纯化，不运行子类
+  dunder）+ 真值判定结构化拒绝；已定义 ts_ms（实例
+  dict/类属性/property/slots）抛 AttributeError 改结构化
+  拒绝，真缺失仍读 None、内容哈希仍守。残余披露：
+  双读 TOCTOU 与 __getattr__-only 定义同进程敌意对象
+  原理上无法根除，不夸大。全量 tests+validation
+  950 passed 682.11s exit0（BODY 写 tests -q，沿用
+  历轮口径）；manifest55 重冻结 01684121… drift={}，
+  registry/matrix/evaluator 已同步、旧 SHA .py/.json
+  零残留；三脏文件 sha256 前后一致未动。holdout
+  1/13 只计数未看未 fetch；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND41_DEVELOPMENT_REPORT_20261231.md。
+- 第41轮独立审计 PASS（第41轮范围，开发 f652d03 +
+  日报 d1c94b2）：无 P0/P1/P2。第40轮审计新增 P3-a
+  关闭（plain_str 纯化、guard_rows 真值结构化），
+  P3-b 已定义 ts_ms AttributeError 结构化拒绝、真
+  缺失仍 None，TOCTOU/__getattr__ 残余披露属实。
+  自写探针 27 项隔离 worktree 修复前 11/27、修复后
+  27/27（敌意 __bool__/__iter__/__len__/__eq__/
+  __hash__/__getitem__、ts_ms 各种定义方式、合成
+  holdout 内容哈希置换仍拒、拒绝信息不插值、正常
+  放行不回归）。全量 tests+validation 独立重跑
+  950 passed 667.02s exit0（BODY 写 tests -q，沿用
+  历轮口径）；manifest55 独立重算 01684121… 逐字节
+  一致 drift={}，旧 SHA .py/.json 零残留；信号去重
+  603 信号五格三口径 15/15 精确复算一致，负结果
+  属实；三脏文件 sha256 未动。新增 P3x3：guard_rows
+  敌意子类 day 结构化拒绝未按字符判定（fail-closed）、
+  volume property AttributeError 静默 0.0 未披露、
+  registry/matrix 第40轮历史 manifest SHA 被改写。
+  holdout 1/13 只计数未看未 fetch；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；十二层 PASS6/PARTIAL6/
+  FAIL0；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND41_AUDIT_REPORT_20261231.md。
