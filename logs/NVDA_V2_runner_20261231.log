@@ -1,0 +1,94 @@
+2026-12-29T13:47:37.913708+08:00 ALERT RECOVERY_BLOCKED ['STATE_FRESH_RECONCILE_REQUIRED'] unknown []
+2026-12-29T13:47:37.926565+08:00 INIT marked existing 0
+2026-12-29T13:47:37.926688+08:00 RESUME processed 0 held {'V2U': 0} blocked True warnings ['STATE_FRESH_RECONCILE_REQUIRED']
+2026-12-29T13:47:38.593843+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}, 'action': 'NONE'}
+2026-12-29T13:47:39.402858+08:00 UNBLOCKED after reconcile OK {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V36': 0, 'V361': 0, 'V362': 0, 'V37A': 0}, 'action': 'NONE'}
+2026-12-29T13:47:39.403075+08:00 STARTUP_UNBLOCK True OK
+2026-12-29T13:47:39.413261+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-29T13:47:55.149209+08:00 RESUME processed 0 held {'V2U': 0} blocked False warnings []
+2026-12-29T13:47:55.823236+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-29T13:47:55.834632+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-29T13:49:37.479977+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:38.482711+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:39.485357+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:40.488050+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:41.490793+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:42.493693+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:43.496524+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:44.499532+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:45.502337+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:46.505355+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:47.508393+08:00 LOOP_ERR ModuleNotFoundError("No module named 'paper_mirror'")
+2026-12-29T13:49:49.176853+08:00 ORDER_BODY V2U V2U-BUY-1798523376-LAUNCH OVERNIGHT {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '541', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '142.48', 'outside_rth': 'OVERNIGHT'}
+2026-12-29T13:49:50.792276+08:00 FAST_RESULT V2U V2U-BUY-1798523376-LAUNCH BUY 541 FilledStatus 142.3200 None
+2026-12-29T13:52:35.597269+08:00 RESUME processed 1 held {'V2U': 541} blocked False warnings []
+2026-12-29T13:52:36.786081+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 541, 'reserved_leftover': 0, 'expected_broker': 541, 'broker_quantity': 541, 'diff': 0, 'per_version': {'V2U': 541}, 'action': 'NONE'}
+2026-12-29T13:52:36.796526+08:00 READY unified V2U 78000 Demo channel held {'V2U': 541} blocked False
+2026-12-29T13:54:18.944194+08:00 RESUME processed 1 held {'V2U': 541} blocked False warnings []
+2026-12-29T13:54:19.607358+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 541, 'reserved_leftover': 0, 'expected_broker': 541, 'broker_quantity': 541, 'diff': 0, 'per_version': {'V2U': 541}, 'action': 'NONE'}
+2026-12-29T13:54:19.616718+08:00 READY unified V2U 78000 Demo channel held {'V2U': 541} blocked False
+2026-12-29T15:01:54.528900+08:00 RESUME processed 1 held {'V2U': 541} blocked False warnings []
+2026-12-29T15:01:55.207180+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 541, 'reserved_leftover': 0, 'expected_broker': 541, 'broker_quantity': 541, 'diff': 0, 'per_version': {'V2U': 541}, 'action': 'NONE'}
+2026-12-29T15:01:55.217899+08:00 READY unified V2U 78000 Demo channel held {'V2U': 541} blocked False
+2026-12-29T15:10:58.481775+08:00 ORDER_BODY V2U V2U-SELL-1798523376 OVERNIGHT {'symbol': 'NVDA.US', 'side': 'Sell', 'submitted_quantity': '541', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '142.49', 'outside_rth': 'OVERNIGHT'}
+2026-12-29T15:11:00.650855+08:00 FAST_RESULT V2U V2U-SELL-1798523376 SELL 541 FilledStatus 142.6200 None
+2026-12-29T15:16:01.712296+08:00 ORDER_BODY V2U V2U-BUY-1798528500-84027 OVERNIGHT {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '540', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '142.83', 'outside_rth': 'OVERNIGHT'}
+2026-12-29T15:16:04.147789+08:00 FAST_RESULT V2U V2U-BUY-1798528500-84027 BUY 540 FilledStatus 142.6700 None
+2026-12-29T16:26:34.028116+08:00 ORDER_BODY V2U V2U-SELL-1798528560 OVERNIGHT {'symbol': 'NVDA.US', 'side': 'Sell', 'submitted_quantity': '540', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '142.84', 'outside_rth': 'OVERNIGHT'}
+2026-12-29T16:26:36.268982+08:00 FAST_RESULT V2U V2U-SELL-1798528560 SELL 540 FilledStatus 142.9600 None
+2026-12-29T16:28:02.368871+08:00 ORDER_BODY V2U V2U-BUY-1798532820-94302 OVERNIGHT {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '540', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '143.13', 'outside_rth': 'OVERNIGHT'}
+2026-12-29T16:28:04.076254+08:00 FAST_RESULT V2U V2U-BUY-1798532820-94302 BUY 540 FilledStatus 142.9800 None
+2026-12-29T17:01:54.025083+08:00 RESUME processed 5 held {'V2U': 540} blocked False warnings []
+2026-12-29T17:01:54.754535+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 540, 'reserved_leftover': 0, 'expected_broker': 540, 'broker_quantity': 540, 'diff': 0, 'per_version': {'V2U': 540}, 'action': 'NONE'}
+2026-12-29T17:01:54.765034+08:00 READY unified V2U 78000 Demo channel held {'V2U': 540} blocked False
+2026-12-29T17:10:01.995795+08:00 ORDER_BODY V2U V2U-SELL-1798532880 PRE {'symbol': 'NVDA.US', 'side': 'Sell', 'submitted_quantity': '540', 'time_in_force': 'Day', 'order_type': 'LO', 'submitted_price': '142.35', 'outside_rth': 'ANY_TIME'}
+2026-12-29T17:10:03.937532+08:00 FAST_RESULT V2U V2U-SELL-1798532880 SELL 540 FilledStatus 142.4900 None
+2026-12-29T18:56:59.520792+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-29T18:57:00.349369+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-29T18:57:00.359074+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-29T20:57:08.569164+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-29T20:57:09.310784+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-29T20:57:09.323660+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-29T22:56:57.558951+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-29T22:56:58.326569+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-29T22:56:58.336620+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-30T23:06:21.821809+08:00 ALERT BLOCKED NOT_PAPER
+2026-12-30T23:06:21.825771+08:00 ORDER_BODY V2U TEST-UNKNOWN-1 REGULAR {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '1', 'time_in_force': 'Day', 'order_type': 'MO'}
+2026-12-30T23:06:21.826101+08:00 ALERT BLOCKED BLOCKED_UNKNOWN_ORDER_STATUS
+2026-12-30T23:06:27.259120+08:00 ALERT BLOCKED BLOCKED_BROKER_UNKNOWN
+2026-12-30T23:06:41.733880+08:00 UNBLOCKED after reconcile OK {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-30T23:06:46.517584+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-30T23:06:47.082194+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-30T23:06:47.093284+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-30T23:26:59.090039+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-30T23:26:59.817614+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-30T23:26:59.835258+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-30T23:32:08.395007+08:00 RESUME processed 6 held {'V2U': 0} blocked False warnings []
+2026-12-30T23:32:09.051900+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-30T23:32:09.062185+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-30T23:34:39.608813+08:00 ORDER_BODY V2U V2U-BUY-1798644878-MANUALTEST REGULAR {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '557', 'time_in_force': 'Day', 'order_type': 'MO'}
+2026-12-30T23:34:41.047930+08:00 FAST_RESULT V2U V2U-BUY-1798644878-MANUALTEST BUY 557 FilledStatus 137.8700 None
+2026-12-30T23:35:10.697882+08:00 ORDER_BODY V2U V2U-SELL-1798644878 REGULAR {'symbol': 'NVDA.US', 'side': 'Sell', 'submitted_quantity': '557', 'time_in_force': 'Day', 'order_type': 'MO'}
+2026-12-30T23:35:12.080178+08:00 FAST_RESULT V2U V2U-SELL-1798644878 SELL 557 FilledStatus 137.5698 None
+2026-12-31T01:06:55.406452+08:00 RESUME processed 8 held {'V2U': 0} blocked False warnings []
+2026-12-31T01:06:56.383474+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T01:06:56.404790+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-31T03:02:06.275724+08:00 RESUME processed 8 held {'V2U': 0} blocked False warnings []
+2026-12-31T03:02:07.202045+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T03:02:07.218317+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-31T04:33:02.885737+08:00 ORDER_BODY V2U V2U-BUY-1798662720-68393 REGULAR {'symbol': 'NVDA.US', 'side': 'Buy', 'submitted_quantity': '562', 'time_in_force': 'Day', 'order_type': 'MO'}
+2026-12-31T04:33:04.758215+08:00 FAST_RESULT V2U V2U-BUY-1798662720-68393 BUY 562 FilledStatus 136.3450 None
+2026-12-31T04:55:07.062940+08:00 ORDER_BODY V2U V2U-SELL-1798662780 REGULAR {'symbol': 'NVDA.US', 'side': 'Sell', 'submitted_quantity': '562', 'time_in_force': 'Day', 'order_type': 'MO'}
+2026-12-31T04:55:08.822279+08:00 FAST_RESULT V2U V2U-SELL-1798662780 SELL 562 FilledStatus 136.9250 None
+2026-12-31T05:06:57.028279+08:00 RESUME processed 10 held {'V2U': 0} blocked False warnings []
+2026-12-31T05:06:57.702046+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T05:06:57.716665+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-31T06:32:03.159627+08:00 RESUME processed 10 held {'V2U': 0} blocked False warnings []
+2026-12-31T06:32:03.672106+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T06:32:03.685379+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-31T07:56:59.580565+08:00 RESUME processed 10 held {'V2U': 0} blocked False warnings []
+2026-12-31T07:57:00.331276+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T07:57:00.344062+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False
+2026-12-31T09:21:56.005830+08:00 RESUME processed 10 held {'V2U': 0} blocked False warnings []
+2026-12-31T09:21:56.765895+08:00 STARTUP_RECONCILE {'status': 'OK', 'total_held': 0, 'reserved_leftover': 0, 'expected_broker': 0, 'broker_quantity': 0, 'diff': 0, 'per_version': {'V2U': 0}, 'action': 'NONE'}
+2026-12-31T09:21:56.778969+08:00 READY unified V2U 78000 Demo channel held {'V2U': 0} blocked False

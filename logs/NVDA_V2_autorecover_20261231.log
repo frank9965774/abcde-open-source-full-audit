@@ -1,0 +1,1353 @@
+2026-12-29T05:54:07Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T05:54:13Z UNHEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 starting_recovery
+RECONCILE broker=541 runner_held=541 local_open=541 unfinished=[] blocked=False
+2026-12-29T05:54:14Z RECONCILE_OK
+2026-12-29T05:54:18Z RECOVERED {"pid": 14783, "ts": 1798523650.3566167, "held": {"V2U": 541}, "blocked": false, "processed": 1} pos_qty 541 regime UPTREND
+2026-12-29T05:54:27Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T05:56:48Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:01:47Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:06:48Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:11:49Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:16:47Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:21:53Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:26:45Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:32:03Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:36:57Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:41:51Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:46:59Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:51:59Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T06:56:51Z HEALTHY boot=563fab2a-1c89-4796-a53d-489f4380afb4 no_action
+2026-12-29T07:01:46Z CELL_REPLACED prev_boot=563fab2a-1c89-4796-a53d-489f4380afb4 boot=5386fdac-1459-4652-b7e6-0a32f276763a
+2026-12-29T07:01:46Z UNHEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a starting_recovery
+RECONCILE broker=541 runner_held=541 local_open=541 unfinished=[] blocked=False
+2026-12-29T07:01:49Z RECONCILE_OK
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-29T07:01:55Z RECOVERED {"pid": 2451, "ts": 1798527715.2189925, "held": {"V2U": 541}, "blocked": false, "processed": 1} pos_qty 541 regime UPTREND
+2026-12-29T07:06:51Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:11:48Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:16:47Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:21:49Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:26:47Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:31:48Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:36:51Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:41:48Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:47:02Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:52:03Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T07:57:00Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:01:48Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:06:56Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:11:56Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:16:57Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:21:52Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:26:59Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:31:59Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:37:05Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:42:01Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:46:56Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:51:52Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T08:56:46Z HEALTHY boot=5386fdac-1459-4652-b7e6-0a32f276763a no_action
+2026-12-29T09:01:46Z CELL_REPLACED prev_boot=5386fdac-1459-4652-b7e6-0a32f276763a boot=62ff48d9-564c-4112-bb39-082c9121e737
+2026-12-29T09:01:46Z UNHEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 starting_recovery
+RECONCILE broker=540 runner_held=540 local_open=540 unfinished=[] blocked=False
+2026-12-29T09:01:47Z RECONCILE_OK
+2026-12-29T09:01:47Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-29T09:01:47Z CELL_REPLACED prev_boot=5386fdac-1459-4652-b7e6-0a32f276763a boot=62ff48d9-564c-4112-bb39-082c9121e737 last_seen=2026-12-29T06:57:52Z
+2026-12-29T09:01:47Z GAP from=2026-12-29T06:57:52Z to=2026-12-29T09:01:47Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=2476 
+component collector count=1 pids=2514 
+component V36 count=1 pids=2515 
+component V361 count=1 pids=2516 
+component V362 count=1 pids=2517 
+component V37A count=1 pids=2518 
+NEXT                            LEFT LAST PASSED UNIT                    ACTIVATES
+Tue 2026-12-29 14:15:00 UTC 5h 13min -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Tue 2026-12-29 14:20:00 UTC 5h 18min -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Tue 2026-12-29 14:25:00 UTC 5h 23min -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Tue 2026-12-29 14:29:00 UTC 5h 27min -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-29T09:01:49Z restore_done boot=62ff48d9-564c-4112-bb39-082c9121e737 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-29T09:01:55Z RECOVERED {"pid": 2636, "ts": 1798534914.766034, "held": {"V2U": 540}, "blocked": false, "processed": 5} pos_qty 540 regime UPTREND
+2026-12-29T09:06:50Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:11:49Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:16:48Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:21:47Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:26:51Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:31:46Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:36:46Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:41:45Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:46:45Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:51:45Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T09:56:45Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:01:46Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:06:46Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:11:49Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:16:47Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:21:46Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:26:45Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:31:48Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:36:49Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:42:02Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:46:47Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:51:49Z HEALTHY boot=62ff48d9-564c-4112-bb39-082c9121e737 no_action
+2026-12-29T10:56:50Z CELL_REPLACED prev_boot=62ff48d9-564c-4112-bb39-082c9121e737 boot=782a874e-eb37-4493-a2b8-0f0402399a6f
+2026-12-29T10:56:50Z UNHEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-29T10:56:52Z RECONCILE_OK
+2026-12-29T10:56:52Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-29T10:56:52Z CELL_REPLACED prev_boot=62ff48d9-564c-4112-bb39-082c9121e737 boot=782a874e-eb37-4493-a2b8-0f0402399a6f last_seen=2026-12-29T09:01:47Z
+2026-12-29T10:56:52Z GAP from=2026-12-29T09:01:47Z to=2026-12-29T10:56:52Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=2977 
+component collector count=1 pids=3015 
+component V36 count=1 pids=3016 
+component V361 count=1 pids=3017 
+component V362 count=1 pids=3018 
+component V37A count=1 pids=3019 
+NEXT                            LEFT LAST PASSED UNIT                    ACTIVATES
+Tue 2026-12-29 14:15:00 UTC 3h 18min -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Tue 2026-12-29 14:20:00 UTC 3h 23min -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Tue 2026-12-29 14:25:00 UTC 3h 28min -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Tue 2026-12-29 14:29:00 UTC 3h 32min -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-29T10:56:54Z restore_done boot=782a874e-eb37-4493-a2b8-0f0402399a6f case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-29T10:57:00Z RECOVERED {"pid": 3145, "ts": 1798541820.360029, "held": {"V2U": 0}, "blocked": false, "processed": 6} pos_qty 0 regime RANGE
+2026-12-29T11:01:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:06:48Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:11:45Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:16:45Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:21:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:26:44Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:31:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:36:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:41:50Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:46:52Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:51:47Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T11:56:47Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:01:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:06:54Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:11:47Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:16:47Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:21:51Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:26:52Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:31:48Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:36:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:41:53Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:46:50Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:51:46Z HEALTHY boot=782a874e-eb37-4493-a2b8-0f0402399a6f no_action
+2026-12-29T12:56:59Z CELL_REPLACED prev_boot=782a874e-eb37-4493-a2b8-0f0402399a6f boot=0769c928-bfc8-404f-bad9-a3e8b52362c2
+2026-12-29T12:56:59Z UNHEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-29T12:57:01Z RECONCILE_OK
+2026-12-29T12:57:01Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-29T12:57:01Z CELL_REPLACED prev_boot=782a874e-eb37-4493-a2b8-0f0402399a6f boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 last_seen=2026-12-29T10:56:52Z
+2026-12-29T12:57:01Z GAP from=2026-12-29T10:56:52Z to=2026-12-29T12:57:01Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=1922 
+component collector count=1 pids=1960 
+component V36 count=1 pids=1961 
+component V361 count=1 pids=1962 
+component V362 count=1 pids=1963 
+component V37A count=1 pids=1964 
+NEXT                            LEFT LAST PASSED UNIT                    ACTIVATES
+Tue 2026-12-29 14:15:00 UTC 1h 17min -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Tue 2026-12-29 14:20:00 UTC 1h 22min -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Tue 2026-12-29 14:25:00 UTC 1h 27min -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Tue 2026-12-29 14:29:00 UTC 1h 31min -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-29T12:57:03Z restore_done boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-29T12:57:09Z RECOVERED {"pid": 2119, "ts": 1798549029.3247004, "held": {"V2U": 0}, "blocked": false, "processed": 6} pos_qty 0 regime RANGE
+2026-12-29T13:01:50Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:06:49Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:11:47Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:16:48Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:21:48Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:26:49Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:31:56Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:36:50Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:41:55Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:46:51Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:51:52Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T13:56:51Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:01:49Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:06:50Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:11:48Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:16:54Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:21:50Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:26:47Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:29:56Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:31:48Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:36:47Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:41:46Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:46:50Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:51:52Z HEALTHY boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 no_action
+2026-12-29T14:56:46Z CELL_REPLACED prev_boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1
+2026-12-29T14:56:46Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-29T14:56:49Z RECONCILE_OK
+2026-12-29T14:56:49Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-29T14:56:49Z CELL_REPLACED prev_boot=0769c928-bfc8-404f-bad9-a3e8b52362c2 boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 last_seen=2026-12-29T12:57:01Z
+2026-12-29T14:56:49Z GAP from=2026-12-29T12:57:01Z to=2026-12-29T14:56:49Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=3028 
+component collector count=1 pids=3056 
+component V36 count=1 pids=3067 
+component V361 count=1 pids=3068 
+component V362 count=1 pids=3069 
+component V37A count=1 pids=3070 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Wed 2026-12-30 14:15:00 UTC  23h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Wed 2026-12-30 14:20:00 UTC  23h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Wed 2026-12-30 14:25:00 UTC  23h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Wed 2026-12-30 14:29:00 UTC  23h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-29T14:56:53Z restore_done boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-29T14:56:58Z RECOVERED {"pid": 3273, "ts": 1798556218.3374934, "held": {"V2U": 0}, "blocked": false, "processed": 6} pos_qty 0 regime UPTREND
+2026-12-29T15:01:46Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:06:48Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:11:49Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:16:47Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:21:48Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:26:49Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:31:40Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:31:55Z HEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 no_action
+2026-12-29T15:32:25Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T15:32:27Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T15:36:53Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T15:36:55Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T15:41:53Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T15:41:55Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T15:46:52Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T15:46:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T15:51:45Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T15:51:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:08:17Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:08:19Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:25:46Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:25:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:31:47Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:31:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:36:46Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:36:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:41:47Z UNHEALTHY boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:41:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T16:58:00Z CELL_REPLACED prev_boot=b6e59825-d342-4ec5-a5fb-45ff6df4c1d1 boot=4f2800b5-4cba-4aad-a9dd-8cacf1eb832d
+2026-12-29T16:58:00Z UNHEALTHY boot=4f2800b5-4cba-4aad-a9dd-8cacf1eb832d starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T16:58:02Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T17:15:42Z UNHEALTHY boot=4f2800b5-4cba-4aad-a9dd-8cacf1eb832d starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T17:15:44Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T17:51:23Z UNHEALTHY boot=4f2800b5-4cba-4aad-a9dd-8cacf1eb832d starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T17:51:25Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T19:00:59Z CELL_REPLACED prev_boot=4f2800b5-4cba-4aad-a9dd-8cacf1eb832d boot=de5d166a-8582-469b-8500-6f08b78e28f8
+2026-12-29T19:00:59Z UNHEALTHY boot=de5d166a-8582-469b-8500-6f08b78e28f8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T19:01:01Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-29T21:20:14Z CELL_REPLACED prev_boot=de5d166a-8582-469b-8500-6f08b78e28f8 boot=5a5c1549-c872-4a9f-9ade-9943b2b9fc4a
+2026-12-29T21:20:14Z UNHEALTHY boot=5a5c1549-c872-4a9f-9ade-9943b2b9fc4a starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-29T21:20:16Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:16:00Z CELL_REPLACED prev_boot=5a5c1549-c872-4a9f-9ade-9943b2b9fc4a boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e
+2026-12-30T02:16:00Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:16:02Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:21:56Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:21:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:26:56Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:26:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:31:50Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:31:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:36:49Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:36:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:41:51Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:41:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:46:49Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:46:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:51:49Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:51:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T02:56:51Z UNHEALTHY boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T02:56:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:01:55Z CELL_REPLACED prev_boot=dce3ee4a-f1f0-4984-b5ef-cb1f511b094e boot=45075419-233c-4754-9ae9-e1831c41f2a1
+2026-12-30T03:01:55Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:01:58Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:06:47Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:06:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:11:48Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:11:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:16:48Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:16:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:21:46Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:21:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:26:50Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:26:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:31:57Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:31:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:36:56Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:36:58Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:41:50Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:41:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:46:49Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:46:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:51:52Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:51:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T03:56:58Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T03:57:00Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:01:51Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:01:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:06:51Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:06:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:11:49Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:11:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:16:50Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:16:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:21:56Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:21:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:26:53Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:26:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:31:49Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:31:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:36:50Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:36:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:41:47Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:41:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:46:53Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:46:55Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:51:50Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:51:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T04:56:59Z UNHEALTHY boot=45075419-233c-4754-9ae9-e1831c41f2a1 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T04:57:01Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:02:01Z CELL_REPLACED prev_boot=45075419-233c-4754-9ae9-e1831c41f2a1 boot=09fad857-7a34-4fb8-954e-60d6c23f9edb
+2026-12-30T05:02:01Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:02:03Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:06:57Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:06:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:11:52Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:11:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:16:47Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:16:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:21:50Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:21:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:26:51Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:26:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:31:48Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:31:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:36:48Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:36:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:41:50Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:41:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:46:52Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:46:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:51:47Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:51:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T05:56:51Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T05:56:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:01:49Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:01:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:06:48Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:06:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:11:48Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:11:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:16:46Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:16:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:21:48Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:21:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:26:52Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:26:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:31:52Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:31:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:36:54Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:36:55Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:41:50Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:41:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:46:59Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:47:01Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:51:50Z UNHEALTHY boot=09fad857-7a34-4fb8-954e-60d6c23f9edb starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:51:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T06:56:51Z CELL_REPLACED prev_boot=09fad857-7a34-4fb8-954e-60d6c23f9edb boot=545646c5-66ff-4189-84dc-e63f5225b3a8
+2026-12-30T06:56:51Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T06:56:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:01:47Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:01:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:06:47Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:06:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:11:50Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:11:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:16:50Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:16:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:21:48Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:21:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:26:52Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:26:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:32:10Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:32:11Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:36:58Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:36:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:41:53Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:41:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:47:37Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:47:39Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:51:58Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:52:00Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T07:56:52Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T07:56:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:01:56Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:01:58Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:07:06Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:07:07Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:12:01Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:12:03Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:17:17Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:17:19Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:21:55Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:21:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:27:13Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:27:14Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:31:58Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:32:00Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:37:17Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:37:19Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:42:01Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:42:03Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:46:54Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:46:55Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:52:00Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:52:02Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T08:56:54Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T08:56:56Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:01:47Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:01:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:06:50Z UNHEALTHY boot=545646c5-66ff-4189-84dc-e63f5225b3a8 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:06:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:11:46Z CELL_REPLACED prev_boot=545646c5-66ff-4189-84dc-e63f5225b3a8 boot=78ec3776-6094-40d4-90ac-ab5d99086ced
+2026-12-30T09:11:46Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:11:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:16:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:16:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:21:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:21:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:26:49Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:26:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:31:48Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:31:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:36:45Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:36:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:41:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:41:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:46:45Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:46:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:51:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:51:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T09:56:50Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T09:56:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:01:46Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:01:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:06:45Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:06:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:11:49Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:11:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:16:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:16:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:21:50Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:21:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:26:48Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:26:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:31:51Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:31:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:36:51Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:36:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:41:51Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:41:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:46:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:46:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:51:56Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:51:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T10:56:47Z UNHEALTHY boot=78ec3776-6094-40d4-90ac-ab5d99086ced starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T10:56:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:01:45Z CELL_REPLACED prev_boot=78ec3776-6094-40d4-90ac-ab5d99086ced boot=dbb6f583-a1a8-48be-8418-418f877aad64
+2026-12-30T11:01:45Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:01:46Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:06:45Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:06:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:11:46Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:11:47Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:16:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:16:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:21:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:21:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:26:47Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:26:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:31:46Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:31:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:36:47Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:36:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:41:46Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:41:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:46:47Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:46:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:51:46Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:51:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T11:56:48Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T11:56:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:01:54Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:01:56Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:06:50Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:06:52Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:11:55Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:11:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:17:12Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:17:14Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:21:52Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:21:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:26:48Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:26:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:31:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:31:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:36:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:36:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:41:47Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:41:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:46:52Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:46:54Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:51:57Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:51:59Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T12:56:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T12:56:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:01:49Z UNHEALTHY boot=dbb6f583-a1a8-48be-8418-418f877aad64 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:01:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:07:01Z CELL_REPLACED prev_boot=dbb6f583-a1a8-48be-8418-418f877aad64 boot=49e6145d-7bd8-45e2-8511-58bf89a24f20
+2026-12-30T13:07:01Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:07:02Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:12:12Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:12:13Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:16:49Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:16:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:21:48Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:21:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:26:51Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:26:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:31:48Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:31:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:36:51Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:36:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:41:47Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:41:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:46:55Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:46:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:51:46Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:51:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T13:56:50Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T13:56:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:02:19Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:02:21Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:07:04Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:07:06Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:11:55Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:11:57Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:16:55Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:16:56Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:21:52Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:21:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:26:47Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:26:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:31:49Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:31:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:36:49Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:36:51Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:41:47Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:41:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:46:48Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:46:50Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:51:51Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:51:53Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T14:56:47Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T14:56:49Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T15:01:46Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=True
+2026-12-30T15:01:48Z BLOCKED reconcile_mismatch exit75 no_start_no_orders
+2026-12-30T15:06:41Z UNHEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T15:06:43Z RECONCILE_OK
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T15:06:46Z SKIP already_running
+2026-12-30T15:06:47Z RECOVERED {"pid": 29410, "ts": 1798643207.0981498, "held": {"V2U": 0}, "blocked": false, "processed": 6} pos_qty 0 regime RANGE
+2026-12-30T15:11:47Z HEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 no_action
+2026-12-30T15:16:52Z HEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 no_action
+2026-12-30T15:21:49Z HEALTHY boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 no_action
+2026-12-30T15:26:49Z CELL_REPLACED prev_boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 boot=fa304951-de8f-45f0-b548-b184dcd141ed
+2026-12-30T15:26:49Z UNHEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T15:26:51Z RECONCILE_OK
+2026-12-30T15:26:51Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T15:26:51Z CELL_REPLACED prev_boot=49e6145d-7bd8-45e2-8511-58bf89a24f20 boot=fa304951-de8f-45f0-b548-b184dcd141ed last_seen=2026-12-30T13:12:25Z
+2026-12-30T15:26:51Z GAP from=2026-12-30T13:12:25Z to=2026-12-30T15:26:51Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=2835 
+component collector count=1 pids=2891 
+component V36 count=1 pids=2892 
+component V361 count=1 pids=2893 
+component V362 count=1 pids=2894 
+component V37A count=1 pids=2895 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  22h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  22h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  22h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  23h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T15:26:54Z restore_done boot=fa304951-de8f-45f0-b548-b184dcd141ed case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T15:27:00Z RECOVERED {"pid": 3034, "ts": 1798644419.8444028, "held": {"V2U": 0}, "blocked": false, "processed": 6} pos_qty 0 regime DOWNTREND
+2026-12-30T15:31:50Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T15:36:48Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T15:41:51Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T15:46:50Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T15:51:54Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T15:56:53Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:01:54Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:06:49Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:11:48Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:16:53Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:21:49Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:27:05Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:31:50Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:36:51Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:41:47Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:46:47Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:51:46Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T16:56:49Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T17:01:49Z HEALTHY boot=fa304951-de8f-45f0-b548-b184dcd141ed no_action
+2026-12-30T17:06:47Z CELL_REPLACED prev_boot=fa304951-de8f-45f0-b548-b184dcd141ed boot=eb470543-01ca-4bfa-bda1-1d1fded68031
+2026-12-30T17:06:47Z UNHEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T17:06:49Z RECONCILE_OK
+2026-12-30T17:06:49Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T17:06:49Z CELL_REPLACED prev_boot=fa304951-de8f-45f0-b548-b184dcd141ed boot=eb470543-01ca-4bfa-bda1-1d1fded68031 last_seen=2026-12-30T15:26:51Z
+2026-12-30T17:06:49Z GAP from=2026-12-30T15:26:51Z to=2026-12-30T17:06:49Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=1959 
+component collector count=1 pids=2003 
+component V36 count=1 pids=2004 
+component V361 count=1 pids=2005 
+component V362 count=1 pids=2006 
+component V37A count=1 pids=2007 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  21h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  21h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  21h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  21h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T17:06:51Z restore_done boot=eb470543-01ca-4bfa-bda1-1d1fded68031 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T17:06:57Z RECOVERED {"pid": 2125, "ts": 1798650417.4256542, "held": {"V2U": 0}, "blocked": false, "processed": 8} pos_qty 0 regime DOWNTREND
+2026-12-30T17:11:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:16:48Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:21:49Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:26:52Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:31:49Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:36:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:41:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:46:52Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:51:52Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T17:56:50Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:01:58Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:06:52Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:11:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:16:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:21:51Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:26:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:31:53Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:36:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:41:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:46:47Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:51:52Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T18:56:45Z HEALTHY boot=eb470543-01ca-4bfa-bda1-1d1fded68031 no_action
+2026-12-30T19:01:56Z CELL_REPLACED prev_boot=eb470543-01ca-4bfa-bda1-1d1fded68031 boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59
+2026-12-30T19:01:56Z UNHEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T19:01:59Z RECONCILE_OK
+2026-12-30T19:01:59Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T19:01:59Z CELL_REPLACED prev_boot=eb470543-01ca-4bfa-bda1-1d1fded68031 boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 last_seen=2026-12-30T17:06:49Z
+2026-12-30T19:01:59Z GAP from=2026-12-30T17:06:49Z to=2026-12-30T19:01:59Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=1939 
+component collector count=1 pids=1974 
+component V36 count=1 pids=1978 
+component V361 count=1 pids=1979 
+component V362 count=1 pids=1980 
+component V37A count=1 pids=1981 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  19h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  19h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  19h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  19h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T19:02:01Z restore_done boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T19:02:07Z RECOVERED {"pid": 2102, "ts": 1798657327.2194765, "held": {"V2U": 0}, "blocked": false, "processed": 8} pos_qty 0 regime DOWNTREND
+2026-12-30T19:07:01Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:11:48Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:16:50Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:21:56Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:26:50Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:31:48Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:36:46Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:41:53Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:46:53Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:51:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T19:56:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:01:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:06:48Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:11:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:16:49Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:21:48Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:26:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:31:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:36:49Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:41:48Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:46:52Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:51:50Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T20:56:47Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T21:01:50Z HEALTHY boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 no_action
+2026-12-30T21:06:49Z CELL_REPLACED prev_boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 boot=3813722f-969b-41a4-bda6-1bf45a5940ed
+2026-12-30T21:06:49Z UNHEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T21:06:51Z RECONCILE_OK
+2026-12-30T21:06:51Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T21:06:51Z CELL_REPLACED prev_boot=a2e7b959-2fb8-4cf5-9020-8fcb3a5a4c59 boot=3813722f-969b-41a4-bda6-1bf45a5940ed last_seen=2026-12-30T19:01:59Z
+2026-12-30T21:06:51Z GAP from=2026-12-30T19:01:59Z to=2026-12-30T21:06:51Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=1961 
+component collector count=1 pids=1999 
+component V36 count=1 pids=2000 
+component V361 count=1 pids=2001 
+component V362 count=1 pids=2002 
+component V37A count=1 pids=2003 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  17h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  17h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  17h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  17h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T21:06:53Z restore_done boot=3813722f-969b-41a4-bda6-1bf45a5940ed case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T21:06:58Z RECOVERED {"pid": 2121, "ts": 1798664817.7177916, "held": {"V2U": 0}, "blocked": false, "processed": 10} pos_qty None regime None
+2026-12-30T21:11:45Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:16:49Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:21:48Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:26:49Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:31:55Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:36:51Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:41:48Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:46:52Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:51:45Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T21:56:46Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:01:45Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:06:46Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:11:45Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:16:46Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:21:47Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:26:47Z HEALTHY boot=3813722f-969b-41a4-bda6-1bf45a5940ed no_action
+2026-12-30T22:31:55Z CELL_REPLACED prev_boot=3813722f-969b-41a4-bda6-1bf45a5940ed boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c
+2026-12-30T22:31:55Z UNHEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T22:31:57Z RECONCILE_OK
+2026-12-30T22:31:57Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T22:31:57Z CELL_REPLACED prev_boot=3813722f-969b-41a4-bda6-1bf45a5940ed boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c last_seen=2026-12-30T21:06:51Z
+2026-12-30T22:31:57Z GAP from=2026-12-30T21:06:51Z to=2026-12-30T22:31:57Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=1878 
+component collector count=1 pids=1916 
+component V36 count=1 pids=1917 
+component V361 count=1 pids=1918 
+component V362 count=1 pids=1919 
+component V37A count=1 pids=1920 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  15h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  15h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  15h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  15h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T22:31:59Z restore_done boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T22:32:04Z RECOVERED {"pid": 2040, "ts": 1798669923.686696, "held": {"V2U": 0}, "blocked": false, "processed": 10} pos_qty 0 regime RANGE
+2026-12-30T22:36:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T22:41:47Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T22:46:47Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T22:51:50Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T22:56:50Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:01:46Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:06:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:11:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:16:48Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:21:48Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:26:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:31:47Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:36:47Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:41:47Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:46:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:51:49Z HEALTHY boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c no_action
+2026-12-30T23:56:49Z CELL_REPLACED prev_boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c boot=3c468ae0-7344-42cb-90b3-24cc95a29029
+2026-12-30T23:56:49Z UNHEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-30T23:56:52Z RECONCILE_OK
+2026-12-30T23:56:52Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-30T23:56:52Z CELL_REPLACED prev_boot=9a3d4a40-b1e4-41c3-9b04-84d2c3a5ae2c boot=3c468ae0-7344-42cb-90b3-24cc95a29029 last_seen=2026-12-30T22:31:57Z
+2026-12-30T23:56:52Z GAP from=2026-12-30T22:31:57Z to=2026-12-30T23:56:52Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=2684 
+component collector count=1 pids=2723 
+component V36 count=1 pids=2725 
+component V361 count=1 pids=2726 
+component V362 count=1 pids=2727 
+component V37A count=1 pids=2728 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  14h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  14h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  14h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  14h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-30T23:56:54Z restore_done boot=3c468ae0-7344-42cb-90b3-24cc95a29029 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-30T23:57:00Z RECOVERED {"pid": 2860, "ts": 1798675020.3448832, "held": {"V2U": 0}, "blocked": false, "processed": 10} pos_qty 0 regime DOWNTREND
+2026-12-31T00:01:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:06:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:11:50Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:16:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:21:49Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:26:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:31:47Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:36:44Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:41:46Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:46:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:51:46Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T00:56:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T01:01:45Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T01:06:49Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T01:11:48Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T01:16:49Z HEALTHY boot=3c468ae0-7344-42cb-90b3-24cc95a29029 no_action
+2026-12-31T01:21:48Z CELL_REPLACED prev_boot=3c468ae0-7344-42cb-90b3-24cc95a29029 boot=653facde-4431-4828-9dbb-1b637d24c570
+2026-12-31T01:21:48Z UNHEALTHY boot=653facde-4431-4828-9dbb-1b637d24c570 starting_recovery
+RECONCILE broker=0 runner_held=0 local_open=0 unfinished=[] blocked=False
+2026-12-31T01:21:49Z RECONCILE_OK
+2026-12-31T01:21:49Z collector_missing restoring_experiment
+desired_state: {"desired":"running","components":["supervisor","collector","V36","V361","V362","V37A"],
+ "funds":{"V36":20000,"V361":20000,"V362":20000,"V37A":18000},
+ "fee_buy_usd":2.1,"fee_sell_usd":2.1,"safety_gate":"BLOCKED","broker_orders":"FORBIDDEN",
+ "watchdog_interval_min":15}
+2026-12-31T01:21:49Z CELL_REPLACED prev_boot=3c468ae0-7344-42cb-90b3-24cc95a29029 boot=653facde-4431-4828-9dbb-1b637d24c570 last_seen=2026-12-30T23:56:52Z
+2026-12-31T01:21:49Z GAP from=2026-12-30T23:56:52Z to=2026-12-31T01:21:49Z data_not_backfilled
+component supervisor count=0 pids=
+component collector count=0 pids=
+component V36 count=0 pids=
+component V361 count=0 pids=
+component V362 count=0 pids=
+component V37A count=0 pids=
+reconcile_case=A_supervisor_missing_systemd_will_start_supervisor
+SHA256 verified: 9/9 unit sources OK
+installed nvda-experiment.service
+installed nvda-preopen-0920.service
+installed nvda-preopen-0929.timer
+installed nvda-preopen-0920.timer
+installed nvda-preopen-0915.timer
+installed nvda-preopen-0915.service
+installed nvda-preopen-0925.timer
+installed nvda-preopen-0929.service
+installed nvda-preopen-0925.service
+Created symlink /etc/systemd/system/default.target.wants/nvda-experiment.service → /etc/systemd/system/nvda-experiment.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0915.timer → /etc/systemd/system/nvda-preopen-0915.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0920.timer → /etc/systemd/system/nvda-preopen-0920.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0925.timer → /etc/systemd/system/nvda-preopen-0925.timer.
+Created symlink /etc/systemd/system/default.target.wants/nvda-preopen-0929.timer → /etc/systemd/system/nvda-preopen-0929.timer.
+started nvda-experiment.service (systemd->supervisor->collector+workers)
+waiting supervisor reconcile missing= collector V36 V361 V362 V37A
+component supervisor count=1 pids=2806 
+component collector count=1 pids=2844 
+component V36 count=1 pids=2845 
+component V361 count=1 pids=2846 
+component V362 count=1 pids=2847 
+component V37A count=1 pids=2848 
+NEXT                        LEFT LAST PASSED UNIT                    ACTIVATES
+Thu 2026-12-31 14:15:00 UTC  12h -         - nvda-preopen-0915.timer nvda-preopen-0915.service
+Thu 2026-12-31 14:20:00 UTC  12h -         - nvda-preopen-0920.timer nvda-preopen-0920.service
+Thu 2026-12-31 14:25:00 UTC  13h -         - nvda-preopen-0925.timer nvda-preopen-0925.service
+Thu 2026-12-31 14:29:00 UTC  13h -         - nvda-preopen-0929.timer nvda-preopen-0929.service
+
+4 timers listed.
+Pass --all to see loaded but inactive timers, too.
+2026-12-31T01:21:51Z restore_done boot=653facde-4431-4828-9dbb-1b637d24c570 case=A_supervisor_missing_systemd_will_start_supervisor
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-executor.service → /etc/systemd/system/nvda-v2u-executor.service.
+Created symlink /etc/systemd/system/default.target.wants/nvda-v2u-runner.service → /etc/systemd/system/nvda-v2u-runner.service.
+2026-12-31T01:21:57Z RECOVERED {"pid": 2966, "ts": 1798680116.7798808, "held": {"V2U": 0}, "blocked": false, "processed": 10} pos_qty 0 regime RANGE
+2026-12-31T01:26:50Z HEALTHY boot=653facde-4431-4828-9dbb-1b637d24c570 no_action
+2026-12-31T01:31:47Z HEALTHY boot=653facde-4431-4828-9dbb-1b637d24c570 no_action
+2026-12-31T01:36:50Z HEALTHY boot=653facde-4431-4828-9dbb-1b637d24c570 no_action
+2026-12-31T01:41:47Z HEALTHY boot=653facde-4431-4828-9dbb-1b637d24c570 no_action
