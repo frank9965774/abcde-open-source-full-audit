@@ -277,3 +277,16 @@
   BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED；
   NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND43_DEVELOPMENT_REPORT_20261231.md。
+- 第43轮独立审计 PASS（第43轮范围，开发 7e26649）：
+  无 P0/P1/P2；第42轮 P3x3 关闭，第42轮审计新增
+  P3-a/P3-c 已修复、P3-b 披露改准+明文接受残余。
+  探针 41 项修复前 22/41、30/41，修复后 41/41；
+  全量 tests+validation 970 passed 669.51s exit0；
+  manifest55 独立复算 f77b7b1c… 逐字节一致 drift={}；
+  四脏文件 sha256 未动。新增 P3x1 披露级 fail-closed
+  （零行时敌意 get fetched 未标 fetched_malformed）。
+  整合指令下复核不重复：探针 7/7、定向 30 passed、
+  manifest 重算一致。holdout 1/13 只计数未看未 fetch；
+  滑点 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；
+  真实环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND43_AUDIT_REPORT_20261231.md。
