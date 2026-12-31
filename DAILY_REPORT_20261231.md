@@ -142,3 +142,34 @@
   0/100；真实环境五项 NOT VERIFIED；十二层 PASS6/
   PARTIAL6/FAIL0；NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND39_AUDIT_REPORT_20261231.md。
+- 第40轮开发（待独立审计，不自称 PASS；基线 f245a79
+  第39轮审计 PASS）：修复第39轮审计新增 P3x2。探针
+  24 项修复前 10/24 符合预期（敌意 ts_ms property/
+  get/__str__ 非结构化崩溃、不一致重读放行、Mapping
+  合法条目误拒），修复后 24/24。P3-a 标签/字段单次
+  读取纯 str 快照、ts 双读与 OHLCV 双算一致性、
+  敌意标签 fail-closed；P3-b Mapping 条目正常接受
+  走同一检查（holdout 内容仍拒），guard_records(None)
+  拒绝锁定。+12 测试，全量 tests+validation 940
+  passed 657.11s exit0。重冻结 55 manifest 5e273d9e…
+  drift={}。holdout 1/13 只计数未看；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND40_DEVELOPMENT_REPORT_20261231.md。
+- 第40轮独立审计 PASS（开发 d670b20，第40轮范围）：
+  无 P0/P1/P2，第39轮审计新增 P3x2 关闭。修复前
+  worktree@f245a79 自写探针 59 项 31/59 符合预期
+  （敌意 property/get/__str__ 非结构化崩溃、不一致
+  重读放行、Mapping 合法条目误拒、day_row Mapping
+  键冒充标签误计）；修复后 59/59 + 补充 13 项
+  （结构化拒绝、双读一致、Mapping 内 holdout 内容
+  仍拒、容器仍拒）。隔离 worktree 全量
+  tests+validation 940 passed 654.84s exit0。
+  manifest55 独立重算 5e273d9e… drift={}，旧 SHA
+  零残留；三脏文件未动。新增 P3x2（敌意
+  __bool__/__iter__ 崩溃残余 fail-closed；双读
+  TOCTOU/AttributeError 披露残余）。holdout 1/13
+  只计数未看；滑点 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED；
+  十二层 PASS6/PARTIAL6/FAIL0；NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND40_AUDIT_REPORT_20261231.md。
