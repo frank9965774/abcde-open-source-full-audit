@@ -290,3 +290,14 @@
   滑点 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；
   真实环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND43_AUDIT_REPORT_20261231.md。
+- 第44轮开发（待独立审计，不自称 PASS；基线 HEAD
+  97fcb15 第43轮审计 PASS 970 manifest55 f77b7b1c）：
+  修第43轮审计 P3 披露级——build_table 入口预检
+  fetched，零行敌意 fetched 亦标 fetched_malformed，
+  计数不变、正常摘要不变；探针 6/10→10/10。策略
+  样本外预注册（不调参、不删失败样本）。+10 测试
+  定向 40 passed；全量 980 passed 692.67s exit0；
+  manifest 不变 f77b7b1c drift={}。holdout 1/13 只计数
+  未看未 fetch；滑点 n=0；P8 0/100；真实环境五项
+  NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND44_DEVELOPMENT_REPORT_20261231.md。
