@@ -341,3 +341,54 @@
   均 fail-closed）。holdout 1/13 只计数；滑点 n=0；
   P8 0/100；真实环境 NOT VERIFIED；NOT DEPLOYABLE。
   报告 NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_REPORT_20261231.md。
+- 第45轮审计交叉复核 + 第44轮 P3-a 关闭（开发 f593bc3，
+  并发审计 ae25903 PASS 已落盘，本条不覆盖）：交叉复核
+  PASS（第45轮范围）无 P0/P1/P2 无新增 P3；自写探针
+  36 项修复前 27/36、修复后 36/36；P3-a 规则明文定版
+  （真实 str 戳键、非真实 str 键含 int 或第 4097 键整份
+  malformed 计数=fetched=None、int 不兼容不忽略、恰好
+  4096 接受）逻辑零改动 +15 回归测试，定向 79 passed，
+  隔离全量 1039 passed 803.67s exit0；manifest55
+  f77b7b1c drift={}。holdout 1/13 只计数；滑点 n=0；
+  P8 0/100；真实环境 NOT VERIFIED；NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND45_AUDIT_CROSSCHECK_P3A_REPORT_20261231.md。
+- 第46轮开发（待独立审计，不自称 PASS；基线 HEAD
+  03f62e9 第45轮审计 PASS 1039 manifest55 f77b7b1c）：
+  修第45轮审计新 P3x2——`_must_propagate` 只按真实类型
+  判定、不运行调用方代码：`type.__mro__` 描述符身份扫描
+  （伪装/敌意 `__class__`、敌意 metaclass 不运行，伪装
+  三件套结构化、真三件套伪装 dict 仍传播），组内容经
+  `BaseExceptionGroup.exceptions` 描述符读存储元组
+  （子类 `.exceptions` 抛错/谎报不运行不是权威），
+  迭代遍历+visited（3000 深嵌套不爆栈、DAG 不指数）。
+  探针 22/46→46/46；+26 测试定向 105 passed；全量
+  1065 passed 666.04s exit0（首跑 76% 被 runtime 重启
+  中断后完整重跑）；manifest55 f77b7b1c drift={}；
+  L1-L12 PASS6/PARTIAL6/FAIL0 不变。holdout 1/13 只
+  计数 OOS 未评估；滑点双池 n=0；P8 0/100；真实环境
+  NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND46_DEVELOPMENT_REPORT_20261231.md。
+- 第46轮独立审计 PASS（第46轮范围，开发 3fe0610，基线
+  03f62e9）：无 P0/P1/P2；第45轮审计 P3×2 关闭（伪装/
+  敌意 `__class__`、敌意 metaclass/`__getattribute__` 不
+  运行，伪装三件套结构化、真三件套原样传播同一对象，
+  组 `.exceptions` 抛错/谎报不运行存储决定，5000 深嵌套/
+  DAG40 不爆栈不指数）；自写探针 62 项修复前 33/62 修复
+  后 62/62；定向 105 passed，隔离全量 1065 passed
+  969.90s exit0；manifest55 f77b7b1c 逐字节一致 drift={}；
+  L1-L12 PASS6/PARTIAL6/FAIL0 不变；新增 P3×1
+  （`_PROPAGATE_EXCEPTIONS` 常量仅 docstring 引用，维护性
+  零行为影响）；holdout 1/13 只计数；滑点双池 n=0；P8
+  0/100；真实环境 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND46_AUDIT_REPORT_20261231.md。
+- 第46轮审计交叉复核（开发 3fe0610；并发审计 3cffe46
+  PASS 已落盘不覆盖）：交叉复核 PASS（第46轮范围）
+  与 3cffe46 一致，无 P0/P1/P2；第45轮 P3×2 关闭，
+  自写探针 55 项 pre 28/55 → post 55/55，定向 105，
+  隔离全量 1065 passed 969.82s exit0，manifest55
+  f77b7b1c drift={}。并发审计新 P3×1
+  （_PROPAGATE_EXCEPTIONS 仅 docstring 引用、身份
+  扫描硬编码，零行为）复核属实，无再新增 P3。
+  holdout 1/13 只计数；滑点双池 n=0；P8 0/100；
+  真实环境 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND46_AUDIT_CROSSCHECK_REPORT_20261231.md。
