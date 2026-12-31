@@ -309,3 +309,9 @@
   滑点 n=0；P8 0/100；真实环境 NOT VERIFIED；
   NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND44_AUDIT_REPORT_20261231.md。
+- 第44轮交叉审计补充（不重复提交审计）：探针28项修复前
+  15/28、修复后27/28；全量980 passed 802.05s exit0；
+  manifest55 f77b7b1c复算一致。额外P3记入队列待第45轮：
+  入口预检不捕获自定义BaseException子类（fail-closed）。
+  holdout fetch实跑 today_et=20261230 written=[] 仍1/13
+  未看表现；滑点n=0；P8 0/100；NOT DEPLOYABLE。
