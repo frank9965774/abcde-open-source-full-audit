@@ -32,3 +32,31 @@
   NOT DEPLOYABLE，无下单，隔离完整。
 - 报告 NVDA_ADAPTIVE_KDJ_ROUND55_DEVELOPMENT_REPORT_20270101.md
   / NVDA_ADAPTIVE_KDJ_ROUND55_AUDIT_REPORT_20270101.md。
+- 第56轮开发（基线 b070648，待独立审计不自称 PASS）：
+  P2 near-dup 性能修复（滞后差分可证筛选+缓存+早退，
+  正弦 13 天空闲 3.3–3.5s→0.467s、3 核负载中位
+  1.511s，冻结 90%/300 根/5s 上限不变）；P3-1 动态
+  导入扩展（变量/星号解包、for/match、容器别名/嵌套/
+  负索引/切片、get/pop、常量名 getattr 等，探针 68
+  例全过，闭包 14 文件 banned=[] dynamic={}，
+  out-of-scope 具名）；P3-2 负斜率镜像（含平坦段镜像）
+  claim 前 REFUSED，39/390 拒 40/390 过，无误拒；
+  多重集较短日分母更正、变换+重排残余具名。
+- RF_low 机制（旧 20 天探索非 OOS）：方向优势样本内
+  存在但特征桶非单调、raw 确认无增益、延迟恶化源于
+  TP 出场翻转、盈亏平衡滑点延迟0 3.716bp/延迟1
+  1.593bp；延迟 pooled +568.03/-129.86/-511.09/
+  -333.19/-494.05 保留。无稳定优势，建议淘汰或冻结
+  证伪决策，不擅自改预注册。
+- 定向 76、回归 274、全量 tests+validation 1419
+  passed 773.89s exit0；results56 0be8ae4f 逐字节
+  重跑；manifest55 f77b7b1c drift={}；真实 CLAIM/
+  results 不存在 NO_CLAIM；holdout 2/13 只计数未看
+  表现；P8 BLOCKED_HUMAN 0/100；滑点 n=0；官方 NYSE
+  日历核对 NOT VERIFIED；NOT DEPLOYABLE，无下单，
+  隔离完整。Raw 待主协调。
+- 报告 NVDA_ADAPTIVE_KDJ_ROUND56_DEVELOPMENT_REPORT_20270101.md
+  / NVDA_ADAPTIVE_KDJ_ROUND56_P2_P3_RF_MECHANISM_REPORT_20270101.md。
+- Round56审计/交叉PASS conditional(53ee0cc/fcaa594/21cf5b5)新P3x2,Raw200x4,NOT DEPLOYABLE,Round57修P3。
+- Round57开发(待独立审计不自称PASS): 修Round56新P3x2——near-dup ratio符号翻转/窄幅及锚点簇镜像(分位锚点)/截断偏移互换;动态导入24类拼写覆盖列明余具名out-of-scope闭包14干净;sine标签更正+性能断言放宽;定向77全量1496 passed 797.99s manifest55 f77b7b1c drift={} holdout2/13 P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND57_DEVELOPMENT_REPORT_20270101.md
+- Round57审计PASS conditional(开发03eba00审计6d72094): 无P0/P1/P2,P3-A三残余确认关闭,P3-B 24类覆盖列明闭包14干净;新P3x1动态导入未具名残余(__call__/operator.call等,实际闭包干净)+锚点投毒已披露P3;定向77回归280全量1496 passed 784.62s manifest55 f77b7b1c drift={} holdout2/13 P8 0/100滑点n=0 NOT DEPLOYABLE。报告NVDA_ADAPTIVE_KDJ_ROUND57_AUDIT_REPORT_20270101.md
