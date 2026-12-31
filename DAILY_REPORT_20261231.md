@@ -28,3 +28,117 @@
   盲标待frank转发未伪造；真实环境五项NOT VERIFIED；
   NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND34_DEVELOPMENT_REPORT_20261231.md。
+- 第35轮独立审计 PASS（开发 c462210，第34轮范围）：
+  无 P0/P1/P2，P3-a..P3-f 全 CLOSED（自写探针 51/51，
+  pre-fix @58ec5f2 复现 34 项）；新 P3x3 披露类下轮修；
+  隔离 worktree 全量 850 passed 670.13s exit0；
+  manifest55 重算 86aa6b55… drift={}；研究 603 信号
+  24/30 格净负复算一致；holdout 1/13 未看、滑点 n=0
+  INSUFFICIENT_DATA、P8 BLOCKED_HUMAN 0/100、真实环境
+  五项 NOT VERIFIED、NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND35_AUDIT_REPORT_20261231.md，
+  Raw https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND35_AUDIT_REPORT_20261231.md HTTP200。
+- 第36轮开发（待独立审计，不自称 PASS；基线 ba5699b）：
+  修复第35轮新 P3x3——forming/closed 标志严格类型
+  （仅 bool 或数值 0/1，字符串"false"等 UNKNOWN 故障）、
+  别名冲突故障不取先键（closed/is_closed、
+  forming/is_forming 新读、ts 别名同类）、负数 ts/now
+  拒绝（下界>=0，ts=0 允许）。修复前探针复现 14 项
+  缺陷。研究重跑 603 信号仅 SHA 钉变化、负结论不变。
+  +45 测试，全量 895 passed 672.56s exit0。重冻结 55
+  manifest 66dcc22d… drift={}。holdout fetch 实跑
+  1/13、written=[] 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND36_DEVELOPMENT_REPORT_20261231.md。
+- 第36轮独立审计 PASS（开发 3917c00+fd7eb72）：无
+  P0/P1/P2，第35轮新 P3x3 全 CLOSED（标志严格类型、
+  别名冲突含 is_forming/ts 别名、负 ts/now 下界）。
+  自写探针 150/150，修复前 worktree@ba5699b 64/150
+  复现原缺陷。研究 603 信号 24/30 格净负复算一致。
+  隔离 worktree 全量复跑 895 passed 835.19s exit0。
+  manifest55 重算 66dcc22d… drift={}。新 P3 披露
+  1 项（仓内 holdout manifest 陈旧 0/13 vs 权威
+  1/13）。holdout 1/13 只计数未看；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND36_AUDIT_REPORT_20261231.md，
+  Raw https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND36_AUDIT_REPORT_20261231.md HTTP200。
+- 第37轮开发（待独立审计，不自称 PASS；基线 dc331f7）：
+  修复第36轮审计新 P3-a——仓内 legacy holdout manifest
+  陈旧 0/13 vs 权威数据家 1/13，替换为
+  STALE_LEGACY_POINTER 指针存根（无当前状态键、原快照
+  legacy_snapshot 留痕 aaa52866…、不复制权威数据进仓），
+  _migrate_legacy 跳过存根永不进数据家、真实 legacy
+  迁移不变。修复前探针 MISREAD_REPRODUCED。+9 测试，
+  全量 tests+validation 904 passed 833.60s exit0。
+  重冻结 55 manifest e8401cb0… drift={}。holdout fetch
+  实跑 1/13、written=[] 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND37_DEVELOPMENT_REPORT_20261231.md。
+- 第37轮独立审计 PASS（开发 add1b2a+f78eda2，第37轮
+  范围）：无 P0/P1/P2，第36轮新 P3-a CLOSED（存根无
+  当前状态键、原快照留痕、确切识别跳过迁移、真实
+  legacy 照迁）。修复前 worktree@dc331f7 复现误读；
+  自写探针 74 项全如预期。隔离 worktree 全量
+  904 passed 861.95s exit0。manifest55 重算
+  e8401cb0… drift={}。无新增 P3。holdout 1/13 只计数
+  未看；滑点 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN
+  0/100；真实环境五项 NOT VERIFIED；NOT DEPLOYABLE。
+  报告 NVDA_ADAPTIVE_KDJ_ROUND37_AUDIT_REPORT_20261231.md。
+- 第38轮开发（待独立审计，不自称 PASS；基线 bc2bfa7）：
+  holdout fetch 实跑 1/13、written=[] 未看表现
+  （20261230 当前 ET 日 390 bars 当日不积累，次 ET 日
+  预期 2/13）。探针证明 generator bars 绕过
+  holdout_guard 内容哈希守卫（ts 扫描耗尽迭代器后
+  哈希为空），连同 is_complete_day 畸形 rows 崩溃、
+  day_row generator/畸形标签崩溃一并修复（物化一次、
+  结构化 fail-closed）。+10 测试，全量
+  tests+validation 914 passed 664.11s exit0。重冻结
+  55 manifest ce78ff46… drift={}。滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND38_DEVELOPMENT_REPORT_20261231.md。
+- 第38轮独立审计 PASS（开发 8369e53+9bd35bf，第38轮
+  范围）：无 P0/P1/P2。修复前 worktree@bc2bfa7 自写
+  探针 113 项复现 generator 等 8 种容器形态绕过内容
+  哈希守卫、is_complete_day 畸形崩溃、day_row
+  generator 崩溃；修复后 120 项探针容器等价全部拒绝、
+  畸形结构化 fail-closed。隔离 worktree 全量
+  tests+validation 914 passed 659.09s exit0。
+  manifest55 独立重算 ce78ff46… drift={}。新增 P3x2
+  （哈希顺序敏感逆序放行、条目级畸形非结构化崩溃
+  fail-closed）。holdout 1/13 只计数未看；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND38_AUDIT_REPORT_20261231.md。
+- 第39轮开发（待独立审计，不自称 PASS；基线 60cf4b0
+  第38轮审计 PASS）：修复第38轮审计新增 P3x2。探针
+  复现逆序/置换 bars 放行内容哈希守卫、条目级畸形
+  非结构化崩溃。P3-a 内容哈希改顺序无关多重集摘要
+  （排序打包记录、重复保留无抵消、两侧共用函数，
+  SIGPURIFY 协议哈希未动）；P3-b 条目级畸形与中途
+  抛错 iterable 结构化 ValueError 拒绝。+14 测试，
+  全量 tests+validation 928 passed 656.76s exit0。
+  重冻结 55 manifest 0dc82ab1… drift={}。holdout
+  1/13 written=[] 未看表现；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND39_DEVELOPMENT_REPORT_20261231.md。
+- 第39轮独立审计 PASS（开发 ecb526f，第39轮范围）：
+  无 P0/P1/P2，第38轮审计新增 P3x2 关闭。修复前
+  worktree@60cf4b0 自写探针 152 项复现 23/24 排列
+  放行与条目畸形非结构化崩溃/静默放行；修复后探针
+  155+11 项全过（全排列拒绝、多重集无抵消、文件侧
+  打乱 CSV 同哈希、条目畸形结构化拒绝、中途抛错不
+  部分放行、容器等价不回归）。隔离 worktree 全量
+  tests+validation 928 passed 657.62s exit0。
+  manifest55 独立重算 0dc82ab1… drift={}，旧 SHA
+  零残留；三脏文件未动。新增 P3x2（敌意属性/get/
+  __str__ 非结构化崩溃残余 fail-closed；非 dict
+  Mapping 误拒收紧）。holdout 1/13 只计数未看；
+  滑点 n=0 INSUFFICIENT_DATA；P8 BLOCKED_HUMAN
+  0/100；真实环境五项 NOT VERIFIED；十二层 PASS6/
+  PARTIAL6/FAIL0；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND39_AUDIT_REPORT_20261231.md。
