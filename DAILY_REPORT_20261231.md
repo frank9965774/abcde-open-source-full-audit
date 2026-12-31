@@ -214,3 +214,45 @@
   环境五项 NOT VERIFIED；十二层 PASS6/PARTIAL6/
   FAIL0；NOT DEPLOYABLE。报告
   NVDA_ADAPTIVE_KDJ_ROUND41_AUDIT_REPORT_20261231.md。
+- 第42轮开发（待独立审计，不自称 PASS；基线 HEAD
+  ae6c043 第41轮审计 PASS）：修复第41轮审计新增
+  P3x3。P3-a guard_rows 对 LenStr/BoolStr 等敌意 str
+  子类 day 先纯化再判真值、按字符判定（cutoff 前
+  放行、后带日期拒绝、空串跳过），build_table 的
+  today_et 回显纯化为 exact plain str；P3-b 已定义
+  volume property/描述符/slots 抛 AttributeError
+  改为结构化拒绝（真无定义/None/False 仍 0.0，
+  __getattr__-only 残余披露）；P3-c registry/matrix
+  第40轮历史 manifest SHA 恢复并测试锁定，后续同步
+  不得改写历史条目。探针 21 项修复前 6/21、修复后
+  21/21；+10 测试，定向 32 passed，全量
+  tests+validation 960 passed 660.99s exit0（BODY 写
+  tests -q，沿用历轮口径）。重冻结 55 manifest
+  2c14d983… drift={}，当前条目同步、历史条目未动；
+  三脏文件 sha256 未动；并发 round41 复审计在隔离
+  worktree 未碰主区代码。holdout 1/13 只计数未看
+  未 fetch；滑点 n=0 INSUFFICIENT_DATA；P8
+  BLOCKED_HUMAN 0/100；真实环境五项 NOT VERIFIED；
+  NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND42_DEVELOPMENT_REPORT_20261231.md。
+- 第42轮独立审计 PASS（开发 c6aca57，第42轮范围）：
+  无 P0/P1/P2；第41轮审计新增 P3x3 全关闭（guard_rows
+  敌意 str 子类 day 按字符判定 + build_table today_et
+  回显纯化、已定义 volume AttributeError 结构化拒绝
+  且真无定义/None/False 摘要不变、registry/matrix
+  第40轮历史 SHA 恢复并测试锁定，历史真实性对照
+  git d670b20 核实）。自写探针 46 项修复前 25/46、
+  修复后 46/46；全量 tests+validation 隔离 worktree
+  独立重跑 960 passed 653.39s exit0（BODY 写 tests
+  -q，历轮口径）；manifest55 独立复算 2c14d983…
+  逐字节一致 drift={}，旧 SHA 残留仅测试两行历史
+  锁定常量；三脏文件 sha256 未动。新增 P3x3：
+  __class__ 伪装 str 非结构化 TypeError（fail-closed）、
+  volume/ts_ms AttributeError 被 __getattr__ 兜底供给
+  不拒绝（披露偏窄）、build_table fetched 敌意
+  get/__eq__ 非结构化崩溃（既有 fail-closed）。
+  holdout 1/13 只计数未看未 fetch；滑点 n=0
+  INSUFFICIENT_DATA；P8 BLOCKED_HUMAN 0/100；真实
+  环境五项 NOT VERIFIED；十二层 PASS6/PARTIAL6/
+  FAIL0；NOT DEPLOYABLE。报告
+  NVDA_ADAPTIVE_KDJ_ROUND42_AUDIT_REPORT_20261231.md。
