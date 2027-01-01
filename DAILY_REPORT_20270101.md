@@ -86,3 +86,7 @@
 - Round65开发(基线946793c/预注册ecb3208,待独立审计不自称PASS): 修Round64新P3x5——evaluate畸形runs具名FAIL+min_runs冻结下限10钳制明示/classify -W/-X跳值+xargs --process-slot-var+pythonw命名规整/chunked _collect全Exception捕获+collect_error不误标timeout/round62 seconds_raw未舍入判定+share明示缺失与round63缺raw不称unrounded/cpu_share负delta unproven+share>1多线程披露;定向104(修复前75 failed)回归221全量1904 passed in 881.13s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND65_DEVELOPMENT_REPORT_20270101.md
 
 - Round65独立审计 PASS conditional(开发e7edb54/预注册ecb3208/基线946793c): 无P0/P1/P2,新P3x5具名(超大int溢出崩/round62 _set_summary无畸形校验/classify -X -m pytest假阳性/clk_tck falsy回退/min_runs回显不可序列化);P3x5真修复探针主123基线35->123全过;定向104/回归234/全量1904 passed in 871.55s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND65_AUDIT_REPORT_20270101.md
+
+- Round66开发(基线f3e0095/预注册9699847,待独立审计不自称PASS): 修Round65新P3x5——超大int溢出具名FAIL/None/round62 _set_summary校验对齐round63/classify -X -m pytest假阳性修复/clk_tck falsy不回退/回显JSON安全字符串化;定向86(修复前61 failed)回归320全量1990 passed in 877.50s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND66_DEVELOPMENT_REPORT_20270101.md
+
+- Round66独立审计 PASS conditional(开发6f8cc19/预注册9699847/基线f3e0095): 无P0/P1/P2,新P3x2具名(evaluate回显NaN非严格JSON/classify check-hash非法值假阳性保守);P3x5真修复探针82项基线30->79(余归新P3);定向86/全量1990 passed in 870.73s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND66_AUDIT_REPORT_20270101.md
