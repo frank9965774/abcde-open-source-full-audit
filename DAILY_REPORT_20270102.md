@@ -180,3 +180,5 @@ NVDA_ADAPTIVE_KDJ_ROUND74_AUDIT_REPORT_20270102.md。
 状态不变：holdout 3/13 count-only；P8 0/100
 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。Raw 待协调者上传。
+
+- Round74 Raw回填: 开发/审计报告+日报 Raw HTTP200逐字节一致(990eaf9b/b46c9e7a/feb939e0); 审计PASS conditional 04019db; 新P3x1 AUD74-P3-1下轮处置; normalization冻结残余待协调者决定; NOT DEPLOYABLE。
