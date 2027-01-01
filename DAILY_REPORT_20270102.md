@@ -94,3 +94,50 @@ BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。报告
 NVDA_ADAPTIVE_KDJ_ROUND72_AUDIT_REPORT_20270102.md，
 Raw 待协调者上传。
+
+## Round73 开发（2027-01-02，待独立审计，不自称 PASS）
+
+处置 Round72 审计 hunt 新 P3x2：AUD72-P3-1 bars
+其余入口（aggregate/detect_gaps/quality_report/
+on_tick）改真实类型校验——子类接受、__class__/duck
+伪装拒绝、敌意 property/repr 不运行、静态消息具名
+ValueError，on_tick 保留 invalid 计数、状态不变
+可重试，数值参数钉死精确值；AUD72-P3-2 chunked
+argv 身份钉死——每元素归一一次精确 str 快照，
+检出与执行共用，EvilStr exact-arg 检出、PathLike
+__fspath__ TOCTOU 钉死首次值，fake exe stdout
+伪造被 structured plugin 挡下，不可归一元素不误检
+且 subprocess 既有异常保留。定向 66 项基线
+23F/43P、修复后 66 passed；回归 577；全量
+tests+validation 2468 passed in 1111.43s exit=0
+单进程。manifest55 f77b7b1c drift={}，密钥/隔离
+扫描干净，脏文件未碰未提交。报告
+NVDA_ADAPTIVE_KDJ_ROUND73_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only（未读内容、未看
+表现、未调参）；P8 0/100 BLOCKED_HUMAN；真实滑点
+n=0 INSUFFICIENT_DATA NOT VERIFIED；
+L1/L4/L5/L6/L8/L11 PARTIAL；**NOT DEPLOYABLE**。
+不上传 GitHub（协调者负责 Raw）。
+
+## Round73 独立审计（2027-01-02，PASS conditional）
+
+无 P0/P1/P2；Round72 hunt P3x2（AUD72-P3-1/2）逐项
+真修复验证：bars 其余入口真实类型校验、子类接受、
+__class__/duck 伪装拒绝、敌意 property/repr 不运行、
+on_tick invalid 计数状态不变可重试、数值参数钉死；
+chunked argv 精确 str 快照钉死检出=执行，EvilStr
+exact-arg 与 PathLike TOCTOU 关闭，fake exe 伪造被
+structured 挡下。审计探针 92 项基线 46/92→修复
+81/92，11 失败全归新 P3x1（AUD73-P3-1：ReconnectPolicy/
+load_history_csv/Tick 与 OHLCV validate 比较/
+builder_stats __bool__ 未命名入口同根残余，下轮处置；
+normalization 在冻结清单内须协调者决定）。定向基线
+23F/43P、修复 66 passed、回归 577、全量审计复跑
+2468 passed in 1225.08s exit=0 单进程；manifest55
+f77b7b1c drift={}，脏文件 4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND73_AUDIT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。Raw 待协调者上传。
