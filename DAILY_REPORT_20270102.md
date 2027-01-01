@@ -182,3 +182,38 @@ BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。Raw 待协调者上传。
 
 - Round74 Raw回填: 开发/审计报告+日报 Raw HTTP200逐字节一致(990eaf9b/b46c9e7a/feb939e0); 审计PASS conditional 04019db; 新P3x1 AUD74-P3-1下轮处置; normalization冻结残余待协调者决定; NOT DEPLOYABLE。
+
+## Round75 开发（2027-01-02）待独立审计
+
+处置 Round74 审计新 P3x1（AUD74-P3-1）：bars on_tick
+重复价比较/EvilInt ts bucket/正 EvilFloat 合并存储/
+aggregate+detect_gaps 子类算术/ReconnectPolicy 篡改
+next_delay 钉死+重校验；interfaces Order
+filled_qty/ts/symbol 构造校验、add_fill 篡改
+filled_qty/fee/side 拒绝、submit 已 FILLED 拒绝、
+cancel 非 str 静态拒绝、Bar tz/source 精确 str。
+normalization.py 冻结 manifest55 内未动，残余披露
+待协调者决定。定向 101 基线 81F/20P、修复
+101 passed；回归 795；全量单进程 2634 passed in
+890.52s exit=0；manifest55 f77b7b1c drift={}，脏文件
+4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND75_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。Raw 待协调者上传。
+
+Round75 独立审计 PASS conditional（2027-01-02）：
+无 P0/P1/P2，AUD74-P3-1（a-b）全处置验证，hunt
+新 P3x1 组 AUD75-P3-1 下轮处置（邻近未命名入口/
+构造后篡改，内部不可达）。审计探针 68 项基线
+14/68→修复 52/68（修复面 49 全过）；定向基线
+81F/20P 复现、修复 101 passed；回归 795；全量
+单进程 2634 passed in 895.87s EXIT=0；manifest55
+f77b7b1c drift={}，脏文件 4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND75_AUDIT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。normalization 冻结残余待协调者
+决定。Raw 待协调者上传。
