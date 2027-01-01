@@ -150,4 +150,4 @@ load3/load4 超限。**C-P3-1 OPEN，PERFORMANCE FAIL**
 未关闭：C-P3-1（§4）、预注册墙钟 NOT VERIFIED、
 动态四式 ACCEPTED、parse 伪造 summary 残余、
 Round66 P3x2 主线处置未核验。
-Raw: https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND64_INTEGRATION_VERIFICATION_REPORT_20270101.md https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND64_INTEGRATION_AUDIT_REPORT_20270101.md （HTTP200 逐字节 SHA 核验见交付记录；upload.py 为 ABCDE zip 专用脚本，本轮按同一 custom.github surrogate 机制 PUT contents 上传）
+Raw: https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND64_INTEGRATION_VERIFICATION_REPORT_20270101.md https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND64_INTEGRATION_AUDIT_REPORT_20270101.md （HTTP200 逐字节 SHA 核验见交付记录；DAILY 上传曾以本分支旧基线版覆盖 GitHub 日报、已立即以主区最新版+本轮行恢复并复核 HTTP200；upload.py 为 ABCDE zip 专用脚本，本轮按同一 custom.github surrogate 机制 PUT contents 上传）
