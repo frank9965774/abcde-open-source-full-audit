@@ -90,7 +90,4 @@
 - Round66开发(基线f3e0095/预注册9699847,待独立审计不自称PASS): 修Round65新P3x5——超大int溢出具名FAIL/None/round62 _set_summary校验对齐round63/classify -X -m pytest假阳性修复/clk_tck falsy不回退/回显JSON安全字符串化;定向86(修复前61 failed)回归320全量1990 passed in 877.50s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND66_DEVELOPMENT_REPORT_20270101.md
 
 - Round66独立审计 PASS conditional(开发6f8cc19/预注册9699847/基线f3e0095): 无P0/P1/P2,新P3x2具名(evaluate回显NaN非严格JSON/classify check-hash非法值假阳性保守);P3x5真修复探针82项基线30->79(余归新P3);定向86/全量1990 passed in 870.73s exit0,manifest55 f77b7b1c drift={},holdout2/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND66_AUDIT_REPORT_20270101.md
-
-- Round67开发(基线2deea1b/预注册9e17418,待独立审计不自称PASS): 修Round66新P3x2——evaluate回显NaN/inf严格JSON具名字符串化allow_nan=False不崩(round62/63 runs回显同根一并修)/classify check-hash非法值fail-closed other合法值空格与=仍pytest(-W/-X开放不误杀);定向53(修复前29 failed)回归359全量2043 passed in 898.47s exit0,manifest55 f77b7b1c drift={},holdout3/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND67_DEVELOPMENT_REPORT_20270101.md
-
-- Round67独立审计 PASS conditional(开发41dbf0b/预注册9e17418/基线2deea1b): 无P0/P1/P2,新P3x1具名(classify check-hash=合法值真实CPython报错退出却判pytest保守多计);P3x2真修复探针106项基线56->102(余4归新P3);定向53/全量2043 passed in 957.98s exit0,manifest55 f77b7b1c drift={},holdout3/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE Raw待主协调。报告NVDA_ADAPTIVE_KDJ_ROUND67_AUDIT_REPORT_20270101.md
+- Round64整合核验(基线2deea1b/预注册e7b9b88/代码471eed2/perf dc996b1): continuation六P3中五项关闭、C-P3-1扩展形状perf FAIL OPEN(modal/flat/unequal超限small/sine全PASS attempt1中断保留),Round63四P3全关闭;探针12/21->21/21定向19回归467全量2009 passed manifest55 drift={} holdout3/13只计数P8 0/100滑点n=0 NOT DEPLOYABLE。报告NVDA_ADAPTIVE_KDJ_ROUND64_INTEGRATION_VERIFICATION_REPORT_20270101.md
