@@ -264,3 +264,5 @@ NVDA_ADAPTIVE_KDJ_ROUND76_AUDIT_REPORT_20270102.md。
 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。normalization 冻结残余待协调者
 决定。Raw 待协调者上传。
+
+Round76 Raw backfill: dev/audit/daily Raw HTTP200 byte-identical (ed3a1dce/6b424665, daily final re-uploaded and re-verified); audit PASS conditional 30d3ff2, new P3x1 AUD76-P3-1 next round, holdout 3/13 count-only, P8 0/100, slippage n=0, NOT DEPLOYABLE.
