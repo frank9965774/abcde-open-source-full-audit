@@ -219,3 +219,48 @@ BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 决定。Raw 待协调者上传。
 
 Round75 Raw backfill: dev/audit/daily Raw HTTP200 byte-identical (6f11e990/98f03fcc/0cfaf6a7 pre-backfill daily); audit PASS conditional, AUD75-P3-1 next round, holdout 3/13 count-only, NOT DEPLOYABLE.
+
+## Round76 开发（2027-01-02）待独立审计
+
+处置 Round75 审计新 P3x1（AUD75-P3-1）：bars 篡改
+_last_ts/_last_price 重校验钉死失效关闭、stats
+计数器钉死 bump、on_reconnect attempt 精确 int；
+interfaces Order/Fill id 类字段非 str 构造拒绝、
+Fill ts 校验、submit CANCELLED/REJECTED 新入簿
+拒绝（幂等 prev 保留、PARTIALLY_FILLED 允许）、
+Order status 身份校验、add_fill slippage 篡改拒绝
++既有 fee 写回精确、fills 非 str OrderNotFoundError、
+prev 篡改逐字段比较、Bar received_ts 合法范围
+精确 int、add_fill 未知 order_id 具名异常。
+normalization.py 冻结 manifest55 内未动，残余披露
+待协调者决定。定向 122 基线 101F/21P、修复
+122 passed；回归 917；全量单进程 2756 passed in
+885.16s exit=0（首次全量约 78% 被服务重启中断，
+核实无损后完整重跑）；manifest55 f77b7b1c
+drift={}，脏文件 4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND76_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。Raw 待协调者上传。
+
+## Round76 独立审计（2027-01-02）PASS conditional
+
+无 P0/P1/P2，AUD75-P3-1 a-b 全处置验证；hunt
+新 P3x1 AUD76-P3-1 下轮处置（Tick/OHLCV 子类
+validate 覆写绕过、events EvilList、dup 计数器
+部分 bump、同 order.id 静默覆盖、add_fill 篡改
+ts/fee/既有 slippage/order_id、duck order/fill、
+_by_client 篡改；进程内内部不可达）。审计探针
+48 项基线 12/48→修复 34/48（修复面 21/21、
+正常 3/3）；定向基线 101F/21P 复现、修复 122
+passed；回归 917；全量单进程 2756 passed in
+892.67s（与探针并发）；manifest55 f77b7b1c
+drift={} 独立复算，既有测试零变更，脏文件 4 个
+sha256 未碰，密钥/隔离扫描干净。报告
+NVDA_ADAPTIVE_KDJ_ROUND76_AUDIT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。normalization 冻结残余待协调者
+决定。Raw 待协调者上传。
