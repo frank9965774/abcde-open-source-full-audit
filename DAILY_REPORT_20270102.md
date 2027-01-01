@@ -141,3 +141,42 @@ NVDA_ADAPTIVE_KDJ_ROUND73_AUDIT_REPORT_20270102.md。
 状态不变：holdout 3/13 count-only；P8 0/100
 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。Raw 待协调者上传。
+
+## Round74 开发（2027-01-02，待独立审计）
+
+处置 Round73 审计新 P3x1（AUD73-P3-1）：ReconnectPolicy
+参数/reason/ts、Tick 与 OHLCV validate 比较、quality
+builder_stats __bool__、load_history_csv path 格式化
+全部同步真实类型校验+静态消息+数值钉死，EvilFloat
+负 base_s/tick price 与 EvilInt 负 max_attempts 被
+拒绝，on_tick invalid 计数保留；interfaces.py 同类
+isinstance 残余一并处置（钉死存储、身份判定、静态
+消息）。normalization.py 在冻结 manifest55 内未动，
+残余披露待协调者决定。定向 65 基线 55F/10P、修复
+65 passed；回归 694；全量单进程 2533 passed in
+882.16s exit=0；manifest55 f77b7b1c drift={}，脏文件
+4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND74_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。Raw 待协调者上传。
+
+## Round74 独立审计（2027-01-02）PASS conditional
+
+无 P0/P1/P2。AUD73-P3-1（a-d）+ interfaces 同类面
+全处置验证（真实类型校验+静态消息+数值钉死，
+EvilFloat 负 base_s/tick price 与 EvilInt 负
+max_attempts 拒绝，on_tick invalid 计数保留，
+语义变更披露属实）；normalization.py 冻结
+manifest55 内未动、残余待协调者决定。hunt 新
+P3x1 组 AUD74-P3-1 下轮处置（邻近入口/篡改面）。
+审计探针 94 项基线 30/94 → 修复 78/94；定向
+55F/10P → 65 passed；回归 694；全量审计复跑
+2533 passed 903.66s 单进程。manifest55 f77b7b1c
+drift={}，脏文件 4 个未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND74_AUDIT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。Raw 待协调者上传。
