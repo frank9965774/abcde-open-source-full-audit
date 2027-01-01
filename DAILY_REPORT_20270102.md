@@ -45,3 +45,52 @@ manifest55 f77b7b1c drift={}，脏文件 5 个未碰。
 报告 NVDA_ADAPTIVE_KDJ_ROUND71_AUDIT_REPORT_20270102.md。
 holdout 3/13 count-only、P8 0/100、滑点 n=0，
 **NOT DEPLOYABLE**，Raw 待协调者上传。
+
+## Round72 开发（待独立审计，不自称 PASS）
+
+处置 Round71 审计 hunt 新 P3x2 组（基线 19372f2，
+预注册 bdd0225，ENG f58f9dd）：
+
+- AUD71-P3-1：builder._cur 整体替换为非 OHLCV 时两条
+  完成路径（下一分钟 tick 与 flush）具名 ValueError，
+  不再 AttributeError；真实类型校验，OHLCV 子类接受、
+  __class__ 伪装与 duck 伪装拒绝、敌意对象代码不运行、
+  状态全不变可重试。
+- AUD71-P3-2：pytest 多段版本别名 pytest3.13.1/
+  pytest-3.13.1 检出（正则扩 (?:\.\d+)*）；bytes 型
+  argv0 与 exact-arg 经 os.fsdecode 归一检出，fake exe
+  stdout 伪造 counts 被 structured plugin 挡下；
+  不可归一元素不误检、subprocess 既有异常传播。
+
+测试：定向 57 项基线 40F/17P 复现、修复后 57 passed；
+相关回归 511 passed；全量 tests+validation 2402 passed
+in 1123.67s exit=0 单进程。manifest55 f77b7b1c
+drift={}，密钥/隔离扫描干净，脏文件未碰未提交。报告
+NVDA_ADAPTIVE_KDJ_ROUND72_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only（未读内容、未看表现、
+未调参、本轮未 fetch）；P8 0/100 BLOCKED_HUMAN；真实
+滑点 n=0 INSUFFICIENT_DATA NOT VERIFIED；
+L1/L4/L5/L6/L8/L11 PARTIAL；**NOT DEPLOYABLE**。
+不上传 GitHub（协调者负责 Raw）。
+
+## Round72 独立审计 PASS conditional（2027-01-02）
+
+无 P0/P1/P2；Round71 hunt P3x2 全处置验证：_cur 非
+OHLCV 具名 ValueError 两完成路径一致（真实类型校验、
+子类接受、__class__/duck 伪装拒绝、敌意代码不运行、
+状态不变可重试）；pytest 多段版本别名与 bytes argv0/
+exact-arg fsdecode 归一检出，fake exe stdout 伪造被
+structured plugin 挡下。审计自写探针 127 项基线
+51/127 → 修复 122/127；定向基线 40F/17P 复现、回归
+511、全量审计复跑 2402 passed in 1145.38s exit=0
+单进程；manifest55 f77b7b1c drift={}，脏文件未碰。
+hunt 新 P3x2 下轮处置：AUD72-P3-1 bars 其余入口
+isinstance+repr 校验可被 __class__ 伪装骗过；
+AUD72-P3-2 敌意 argv 身份未钉死（PathLike TOCTOU/
+EvilStr __eq__）stdout 可伪造，内部均不可达。
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。报告
+NVDA_ADAPTIVE_KDJ_ROUND72_AUDIT_REPORT_20270102.md，
+Raw 待协调者上传。
