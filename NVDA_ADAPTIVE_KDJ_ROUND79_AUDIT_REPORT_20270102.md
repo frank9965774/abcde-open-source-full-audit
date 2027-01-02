@@ -247,5 +247,4 @@ OverflowError 非具名异常（内部 timeout 900/1800）。
 重跑定向（两线）+ 全量单进程 + manifest 复算
 再定版。AUD79-P3-1 后续轮次排期。
 
-Raw：RAW_TBD（上传后实测 HTTP200 逐字节一致
-回填）。
+Raw（实测 HTTP200 逐字节一致）：https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND79_AUDIT_REPORT_20270102.md
