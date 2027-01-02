@@ -504,3 +504,24 @@ ACCEPTED 实测属实；定向基线 56F/26P 自复现、
 Round82；astuple/add_fill-skip/normalization
 OPEN，holdout 3/13 count-only，P8 0/100，
 **NOT DEPLOYABLE**，Raw 待协调者。
+
+Round81 Raw 回填：开发/残余/审计/daily Raw HTTP200 逐字节一致，审计 PASS conditional 2b6daa0，新 P3 AUD81-P3-1 登记 Round82 候选，**NOT DEPLOYABLE**。
+
+Round82 开发：AUD81-P3-1 三项处置（classify counts
+exact 钉死 structured_invalid、repr Enum 静态
+<Class.member>+pinned 类名敌意元类不运行、缺字段
+eq 自反性；Enum repr 格式变更披露），定向 27
+基线 25F/2P→27 passed，回归 1785，全量 3350
+passed 895.46s EXIT=0，manifest55 drift={}，
+待独立审计不自称 PASS，astuple/add_fill-skip/
+normalization OPEN，holdout 3/13 count-only，
+P8 0/100，**NOT DEPLOYABLE**，Raw 待协调者。
+
+Round82 独立审计 PASS conditional：AUD81-P3-1
+三项验证（counts 钉死/repr 敌意安全/eq 自反性），
+探针 18/51->51/51，定向基线 25F/2P 自复现，
+全量审计复跑 3350 passed 895.62s EXIT=0，
+manifest55 drift={}，无 P0/P1/P2、无新 P3，
+astuple/add_fill-skip/normalization OPEN，
+holdout 3/13 count-only，P8 0/100，
+**NOT DEPLOYABLE**，Raw 待协调者。
