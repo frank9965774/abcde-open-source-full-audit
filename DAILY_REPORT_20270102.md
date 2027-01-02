@@ -616,3 +616,5 @@ Round85开发(2027-01-02): 基线a735fe9,预注册c6ef680,ENG0413f30,待独立�
 Round85独立审计(2027-01-02): PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审计确认CLOSED,探针基线20/73->HEAD69/73,性能240复算全过最差2.992568s,normalization OPEN零修改,定向48F/16P->64回归1040全量3540 passed 921.31s EXIT=0,manifest55 drift={}脏文件未碰,新P3 AUD85-P3-1/2,holdout3/13 count-only,NOT DEPLOYABLE。
 
 Round85整合(2027-01-02): 主线a735fe9未并发,merge --no-ff fbb765c=7b62e81,审计PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审计确认CLOSED,生产逐字节一致,定向64回归抽跑1117 passed EXIT=0,性能240全过最差2.992568s,manifest55 f77b7b1c drift={},normalization OPEN等frank四项审批,新P3 AUD85-P3-1/2登记Round86候选,holdout3/13 count-only,NOT DEPLOYABLE。
+
+Round85 Raw回填: 开发/审计/整合/残余/性能240/daily Raw HTTP200 逐字节一致（f818ba1e/d6e56086/9fbf0fb6/da6b0e61/d10b40d3/376a3984），merge 7b62e81，审计 PASS conditional fbb765c，新 P3 AUD85-P3-1/2，holdout 3/13 count-only，**NOT DEPLOYABLE**。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND85_INTEGRATION_REPORT_20270102.md
