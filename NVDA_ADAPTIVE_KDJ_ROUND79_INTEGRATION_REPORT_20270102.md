@@ -105,7 +105,15 @@ e0a81d13…。整合全程未覆盖，收尾复核一致。
 
 ## Raw（GitHub frank9965774/abcde-open-source-full-audit）
 
-整合报告、daily、改名开发报告、AUD78 开发报告
-（区分名）上传后 Raw 实测 HTTP200 逐字节一致，
-链接与 sha 见回填提交。审计报告 Raw 此前已上传，
-整合后复测。token 不进文件与日志。
+全部 Raw 实测 HTTP200 逐字节一致（token 不进文件
+与日志）：
+- 整合报告 sha256 463e38d1（回填后以最终版为准）：
+  https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND79_INTEGRATION_REPORT_20270102.md
+- daily：https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/DAILY_REPORT_20270102.md
+- 改名开发报告 sha256 fd2c60f8：
+  https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND79_TEST_RUNNER_DEVELOPMENT_REPORT_20270102.md
+- AUD78 开发报告（区分名）sha256 dd1c880c：
+  https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND79_AUD78_DEVELOPMENT_REPORT_20270102.md
+- 审计报告 sha256 55157e8d：
+  https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND79_AUDIT_REPORT_20270102.md
+- 原名开发报告 Raw（test-runner 版）保留未覆盖。
