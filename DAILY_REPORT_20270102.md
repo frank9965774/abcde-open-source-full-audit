@@ -608,3 +608,5 @@ Round84 并发链审计补充：e983db3 链独立审计 PASS conditional
 （CORE 59/59、HUNT 18/18、定向 45、全量 tests 2848、manifest55
 drift={}），__dict__ pinned 仅隔离验证；主线 AUD84-P3-1 仍 OPEN
 Round85 候选，holdout 3/13 count-only，**NOT DEPLOYABLE**。
+
+Round84 并发审计补充 Raw: 补充报告+daily HTTP200 逐字节一致（49e31d2a/c4aaafc1），主线 AUD84-P3-1 仍 OPEN，holdout 3/13 count-only，NOT DEPLOYABLE。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND84_CONCURRENT_AUDIT_SUPPLEMENT_20270102.md
