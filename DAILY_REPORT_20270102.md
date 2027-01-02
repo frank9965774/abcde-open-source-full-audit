@@ -451,3 +451,32 @@ Round79 整合 Raw 回填：整合报告/daily/改名开发
 报告/AUD78 报告区分名/审计报告 Raw HTTP200 逐字节
 一致，merge 07e3d5a，Round80 已登记待派发，
 **NOT DEPLOYABLE**。
+
+## Round80 开发（2027-01-02）
+
+AUD79-P3-1 开发侧处置（分支 round80-p3-hardening-
+20270102，基线 cf9cb12，预注册先行）：nonce/text/
+exit_code 类型钉死具名 fail-closed，timeout 上限
+86400s。定向 76（基线 52F/24P），全量
+tests+validation 单进程 3241 passed 1096.33s
+EXIT=0，manifest55 drift={}，dirty SHA 未碰。
+AUD78 审计备料 + 残余对账 + nonce 威胁模型交付；
+独立审计待执行，不自称 PASS，不 merge 主线。
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；**NOT DEPLOYABLE**。
+
+Round80 Raw 回填：开发报告/preflight/残余/威胁
+模型 Raw HTTP200 逐字节一致，开发提交 5d17259
+待独立审计，**NOT DEPLOYABLE**。
+
+## Round80 独立审计（2027-01-02）
+
+PASS conditional，无 P0/P1/P2。AUD79-P3-1 关闭
+确认（探针核心27/73→73/73）；AUD78线审计闭环
+（核心9/48→48/48，区分名报告）；新P3
+AUD80-P3-1 + AUD79M-P3-1 候选下轮处置；定向
+198、回归1224、全量3241 passed EXIT=0
+attempt2（attempt1中断披露）。残余标记与威胁
+模型审查通过。状态不变：holdout 3/13
+count-only；P8 0/100；**NOT DEPLOYABLE**。
+不 merge 主线，Raw 待回填。
