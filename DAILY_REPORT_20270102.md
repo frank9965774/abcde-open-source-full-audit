@@ -525,3 +525,29 @@ manifest55 drift={}，无 P0/P1/P2、无新 P3，
 astuple/add_fill-skip/normalization OPEN，
 holdout 3/13 count-only，P8 0/100，
 **NOT DEPLOYABLE**，Raw 待协调者。
+
+Round82 Raw backfill: 开发/残余/审计/daily Raw HTTP200 逐字节一致（fb3ea952/b54766b6/20280697/13d6c233），审计 PASS conditional a1fa28a，holdout 3/13 count-only，NOT DEPLOYABLE。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND82_AUDIT_REPORT_20270102.md
+
+Round83 开发：残余 (1) astuple/asdict 敌意
+property 处置（五类 __getattribute__ 字段
+__dict__ 快照、计数 0、缺失 AttributeError
+fail-closed；字段名外部访问遮蔽子类 property
+语义变更披露；Bar 实 11 字段更正；子类
+__getattr__ 缺字段伪造新 ACCEPTED 钉住），
+定向 63 基线 25F/38P→63 passed，回归 495，
+全量 tests 2803 passed 284.73s EXIT=0，
+manifest55 drift={}，待独立审计不自称 PASS，
+add_fill-skip/normalization OPEN，holdout 3/13
+count-only，P8 0/100，**NOT DEPLOYABLE**，
+Raw 待协调者。
+
+Round83 独立审计 PASS conditional：无 P0/P1/P2，
+astuple/asdict 敌意 property 审计确认关闭（五类
+__getattribute__ 字段快照、计数 0、缺失
+fail-closed；遮蔽/Bar 11 字段/__getattr__ 残余
+披露属实），探针 CORE 34/34 HUNT 22，定向基线
+25F/38P 自复现、全量 tests 2803 passed 288.67s
+EXIT=0，manifest55 drift={}，新 P3 AUD83-P3-1
+（敌意元类 __mro__），add_fill-skip/normalization
+OPEN，holdout 3/13 count-only，P8 0/100，滑点
+n=0，**NOT DEPLOYABLE**，Raw 待协调者。
