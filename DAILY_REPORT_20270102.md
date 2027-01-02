@@ -647,3 +647,5 @@ Round89整合+Raw回填(2027-01-02): 审计PASS conditional 7b12d48(基线5f140a
 Round90开发(2027-01-02): SEC89-P2-1注入链修复+SEC89-P3-1报告转义,开发侧CLOSED待独立审计;基线7b12d48预注册77cc989 ENG 8e11502,定向19F/2P->21,合法差分14行一致,全量3763 passed 1298.06s EXIT=0,manifest55 drift={},perf240 NOT RERUN,holdout3/13 count-only NOT DEPLOYABLE Raw待协调者。
 
 Round90独立审计(2027-01-02): PASS conditional,P0/P1/P2=0,SEC89-P2-1+SEC89-P3-1确认CLOSED,新增P3x2 OPEN(敏感名覆盖不全/报告trade字段未转义);审计子Agent红队后工具禁用中断,协调者续跑定向19F/2P->40/差分14行/全量3763 passed EXIT=0/manifest drift={};Agent服从性NOT VERIFIED,holdout3/13 count-only,NOT DEPLOYABLE,Raw待协调者。
+
+Round90 Raw回填: 开发/审计/残余/daily Raw HTTP200逐字节一致(5879ac59/41ba8065/2f04922b),审计PASS conditional新P3x2 OPEN,holdout3/13 count-only,**NOT DEPLOYABLE**。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND90_AUDIT_REPORT_20270102.md
