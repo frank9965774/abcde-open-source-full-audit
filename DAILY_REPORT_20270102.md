@@ -610,3 +610,9 @@ drift={}），__dict__ pinned 仅隔离验证；主线 AUD84-P3-1 仍 OPEN
 Round85 候选，holdout 3/13 count-only，**NOT DEPLOYABLE**。
 
 Round84 并发审计补充 Raw: 补充报告+daily HTTP200 逐字节一致（49e31d2a/c4aaafc1），主线 AUD84-P3-1 仍 OPEN，holdout 3/13 count-only，NOT DEPLOYABLE。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND84_CONCURRENT_AUDIT_SUPPLEMENT_20270102.md
+
+Round85开发(2027-01-02): 基线a735fe9,预注册c6ef680,ENG0413f30,待独立审计不自称PASS。AUD84-P3-1敌意元类__dict__ pinned计数0;AUD84-P3-2引用订单全不变量mode=LIVE拒绝;性能240重跑PASS最差load4 small 2.993s;normalization OPEN零修改;定向64基线48F/16P,全量3540 passed EXIT=0,manifest55 drift={},holdout3/13 count-only,NOT DEPLOYABLE。
+
+Round85独立审计(2027-01-02): PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审计确认CLOSED,探针基线20/73->HEAD69/73,性能240复算全过最差2.992568s,normalization OPEN零修改,定向48F/16P->64回归1040全量3540 passed 921.31s EXIT=0,manifest55 drift={}脏文件未碰,新P3 AUD85-P3-1/2,holdout3/13 count-only,NOT DEPLOYABLE。
+
+Round85整合(2027-01-02): 主线a735fe9未并发,merge --no-ff fbb765c=7b62e81,审计PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审计确认CLOSED,生产逐字节一致,定向64回归抽跑1117 passed EXIT=0,性能240全过最差2.992568s,manifest55 f77b7b1c drift={},normalization OPEN等frank四项审批,新P3 AUD85-P3-1/2登记Round86候选,holdout3/13 count-only,NOT DEPLOYABLE。
