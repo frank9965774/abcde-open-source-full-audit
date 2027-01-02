@@ -551,3 +551,53 @@ EXIT=0，manifest55 drift={}，新 P3 AUD83-P3-1
 （敌意元类 __mro__），add_fill-skip/normalization
 OPEN，holdout 3/13 count-only，P8 0/100，滑点
 n=0，**NOT DEPLOYABLE**，Raw 待协调者。
+
+Round83 Raw backfill: 开发/残余/审计/daily Raw HTTP200 逐字节一致（f3341492/8c5db7bc/ba4e520f/5461cd08），审计 PASS conditional 4d10a27，新 P3 AUD83-P3-1，holdout 3/13 count-only，NOT DEPLOYABLE。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND83_AUDIT_REPORT_20270102.md
+
+Round84 开发：AUD83-P3-1 敌意元类 __mro__
+property 处置（bars/interfaces 两处 _instance_dict
+改 pinned type.__dict__["__mro__"].__get__，同函数
+__dict__ 敌意面探针实测后一并 pinned；五类构造/
+字段/astuple/asdict/内部路径敌意计数 0、真实值，
+缺失字段 AttributeError fail-closed，子类
+__getattribute__/__getattr__ ACCEPTED 钉住），
+定向 45 基线 36F/9P→45 passed，回归 504，全量
+tests 2848 passed 393.92s EXIT=0，manifest55
+drift={}，待独立审计不自称 PASS，add_fill-skip/
+normalization OPEN，holdout 3/13 count-only，
+P8 0/100，**NOT DEPLOYABLE**，Raw 待协调者。
+
+Round84 开发：AUD83-P3-1 敌意元类 __mro__ pinned
+处置计数 0、add_fill/fills 全量校验统一（他单篡改
+fail-closed、重复全簿有效才幂等、2 处 skip 断言
+收紧披露）、normalization 冻结 OPEN 零修改决策
+文档本轮不解冻、Round83 残余 ACCEPTED 逐项实测
+钉住；定向 63（基线 41F/22P）、回归 913、全量
+tests+validation 3476 passed 923.62s EXIT=0，
+manifest55 drift={}，R82/83 Raw 6 文件 HTTP200
+逐字节一致，240 NOT RERUN，holdout 3/13
+count-only，P8 0/100，**NOT DEPLOYABLE**，待独立
+审计、Raw 待协调者。
+
+Round84 独立审计 PASS conditional：AUD83-P3-1
+敌意元类 __mro__ 与 add_fill/fills 全簿一致审计
+确认关闭，normalization 冻结 OPEN 不解冻；新 P3
+AUD84-P3-1/AUD84-P3-2 登记下轮候选；定向
+41F/22P->63、回归 976、全量单进程 3476 passed
+EXIT=0、manifest55 drift={}、240 NOT RERUN、
+holdout 3/13 count-only、P8 0/100、滑点 n=0、
+**NOT DEPLOYABLE**，Raw 待协调者。
+
+Round84 整合：并发主线 e983db3（仅 AUD83-P3-1
+双描述符、待审计）与已审计线 e0cda6e（审计
+PASS conditional、无 P0/P1/P2、新 P3
+AUD84-P3-1/2）merge 双亲保留；冲突 9 文件
+已审计版原名、并发副本存 experiments/round84/
+concurrent_mainline_e983db3/、status/queue/daily
+union；并发 __dict__ pinned 未审计不关闭
+AUD84-P3-1，Round85 候选登记（AUD84-P3-1/2、
+normalization 人工审批、ACCEPTED/NOT VERIFIED）；
+整合代码与已审计版逐字节一致，定向 63、回归
+990 passed EXIT=0，全量引用 3476x2，
+manifest55 drift={}，holdout 3/13 count-only，
+P8 0/100，滑点 n=0，**NOT DEPLOYABLE**。
