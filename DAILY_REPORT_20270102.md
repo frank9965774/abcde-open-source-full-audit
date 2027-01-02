@@ -480,3 +480,9 @@ attempt2（attempt1中断披露）。残余标记与威胁
 模型审查通过。状态不变：holdout 3/13
 count-only；P8 0/100；**NOT DEPLOYABLE**。
 不 merge 主线，Raw 待回填。
+
+Round80 审计 Raw 回填：两份审计报告+daily Raw
+HTTP200 逐字节一致（4eb556a1/c2d8f96e/d6a52657），
+审计 PASS conditional a31e6fe，**NOT DEPLOYABLE**。
+
+Round80 整合：merge a82b867 入主线 ba83045（并发同名未审计实现保留），整合定向 275 passed EXIT=0，AUD78 审计闭环，**NOT DEPLOYABLE**。Round81 候选已登记。
