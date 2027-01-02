@@ -46,12 +46,11 @@ OUT OF SCOPE=本轮范围外。没复现不自动 CLOSED。
    **ACCEPTED**（Round79 审计补记）。改恒等式须
    重新预注册规格，不在本轮。
 5. AUD78-P3-1（property data-descriptor 敌意
-   getter/setter 等）：**OPEN（开发处置已在主线
-   8b41a9b，待独立审计闭环）**。证据索引见
-   ROUND80_PREFLIGHT_AND_PRESERVATION_MANIFEST.md
-   附录；审计报告将用区分名 NVDA_ADAPTIVE_KDJ_
-   ROUND79_AUD78P31_AUDIT_REPORT_20270102.md。
-   开发侧不宣称闭环。
+   getter/setter 等）：**CLOSED（整合时更新）**。
+   独立审计 PASS conditional，探针核心 9/48→48/48，
+   报告 NVDA_ADAPTIVE_KDJ_ROUND79_AUD78P31_AUDIT_
+   REPORT_20270102.md 已落盘，Raw HTTP200 逐字节
+   一致 SHA256 c2d8f96e…456cb，审计提交 a31e6fe。
 6. normalization.py 同类 isinstance 残余在冻结
    manifest55 内：**OPEN**。本轮未触碰未重冻结，
    待协调者决定（改 normalization 须重冻结
@@ -64,10 +63,11 @@ OUT OF SCOPE=本轮范围外。没复现不自动 CLOSED。
    真实 pytest internal error 未触发）。
 9. OOM 真实 SIGKILL：**NOT VERIFIED**（自杀
    SIGKILL 分类实测；真实内存 OOM 未验）。
-10. AUD78 线审计新增残余：**NOT VERIFIED**（审计
-    尚未执行，无新增残余清单可对账；AUD78 开发
-    报告自述 normalization 冻结 + validation 未跑
-    见第 5/6 项与 preflight 附录）。
+10. AUD78 线审计新增残余：**OPEN（整合时更新）**。
+    审计已执行，新增 AUD79M-P3-1 候选（依审计探针
+    实测：eq/repr 敌意 property、fills 他单 skip、
+    同分钟 completed junk、外部属性访问），下轮处置；
+    validation 未跑已由审计全量 3241 补齐。
 11. AUD79M 候选 18 项 hunt：**NOT VERIFIED**。
     本轮开工在仓内全文检索 AUD79M 无命中、未收到
     18 项条目清单，不虚构条目逐项标记；协调者/
@@ -83,8 +83,8 @@ OUT OF SCOPE=本轮范围外。没复现不自动 CLOSED。
     API 返回 "passed"（float exit_code 等值匹配，
     内部 exit_code 为子进程 int/TIMEOUT 哨兵不可
     达）；parse(None) 抛 AttributeError（内部 out
-    恒为 str）。**OPEN** 候选，供下轮 hunt/审计
-    定级，本轮预注册范围外未改。
+    恒为 str）。**OPEN**，审计定级 AUD80-P3-1
+    （含 classify_failure(False,...) 扩展），下轮处置。
 
 ## 状态不变
 
