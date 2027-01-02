@@ -110,7 +110,19 @@ RETIRED_AS_DIRECTION_PREDICTOR、RF_low 冻结失败基线、rv20
   开发/审计登记一致）；Round90 未提交改动未碰未提交。
 - holdout 3/13 count-only 未读内容。
 
-## Raw 回填
+## Raw 回填（已实测）
 
-待上传后回填（frank9965774/abcde-open-source-full-audit，
-十项逐文件 curl Raw HTTP200 逐字节 SHA256 核对）。
+十项已上传 frank9965774/abcde-open-source-full-audit，
+逐文件 curl Raw HTTP200、逐字节 SHA256 与本地一致
+（整合报告与日报为本节回填后重传复核版）：
+
+- 开发 e4fd7347 https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND89_DEVELOPMENT_REPORT_20270102.md
+- 审计 92c8acac https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND89_AUDIT_REPORT_20270102.md
+- 整合（本文件，回填后重传复核） https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_INTEGRATION_REPORT.md
+- 安全设计 992fbe24 https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_SECURITY_DESIGN_REVIEW.md
+- 红队 0c4145bf https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_REDTEAM_REPORT.md
+- 残余 c22fa14e https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_RESIDUAL_REGISTER.md
+- 性能 JSON 3043a2a5 https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_PERF240_ATTEMPT2.json
+- P8 隔离 f1c3146e https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_P8_ISOLATION_ENFORCEMENT.md
+- 券商架构 27ead407 https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/ROUND89_BROKER_SAFETY_ARCH_OFFLINE.md
+- 日报 8dfc41ea https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/DAILY_REPORT_20270102.md
