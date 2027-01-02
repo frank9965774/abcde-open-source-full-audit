@@ -446,3 +446,8 @@ P8 0/100 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。整合报告
 NVDA_ADAPTIVE_KDJ_ROUND79_INTEGRATION_REPORT_
 20270102.md。
+
+Round79 整合 Raw 回填：整合报告/daily/改名开发
+报告/AUD78 报告区分名/审计报告 Raw HTTP200 逐字节
+一致，merge 07e3d5a，Round80 已登记待派发，
+**NOT DEPLOYABLE**。
