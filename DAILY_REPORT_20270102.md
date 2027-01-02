@@ -355,3 +355,94 @@ NVDA_ADAPTIVE_KDJ_ROUND78_AUDIT_REPORT_20270102.md。
 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。normalization 冻结残余待协调者
 决定。Raw 待协调者上传。
+
+## Round79 开发（2027-01-02，待独立审计）
+
+处置 AUD78-P3-1 四组：(a) property 数据描述符敌意
+getter/setter 改实例 __dict__ 快照/直写（基类 getset
+描述符绕过，合法底层值正常、缺失/非法失效关闭）；
+(b) SimExecution/BarBuilder/Reconnect 内部状态
+__dict__ 快照 + 显式基类 helper 调用，_check_lock
+覆写后 EvilLock 不运行，敌意 __setattr__ 构造成功；
+(c) fills() 返回 fill 全字段重校验失效关闭、重复
+fill prev order_id 不存在/他单拒绝；(d) Bar
+confirmable/stale 全快照重校验、quality
+builder_stats 精确计数拷贝、completed/events 预置
+junk 校验失效关闭。基线 d1c5d68，预注册 6e51dbb，
+ENG 3a72de1。定向 122 基线 99F/23P → 122 passed；
+回归 1249 passed；全量 tests 2478 passed in
+506.15s EXIT=0 单进程（validation 未跑 NOT
+VERIFIED）。既有 test_round75/77/78 共 4 处
+fills-count 断言因语义收紧冲突更新（报告披露）。
+manifest55 f77b7b1c drift={}，脏文件 4 个 sha256
+未碰，密钥/隔离扫描干净。normalization 冻结残余
+待协调者。holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**，待独立审计不自称 PASS。
+Raw 待协调者上传。报告
+NVDA_ADAPTIVE_KDJ_ROUND79_DEVELOPMENT_REPORT_20270102.md。
+## Round79 开发（test-runner hardening，2027-01-02）
+
+分支 round79-test-runner-hardening-20270102（基线
+d1c5d68，预注册 cace733，开发 235ca34），处置
+Round71 超集残余：stdout 永不权威（env/shell/改名
+exe 伪造 fail-closed）、-m pytest.__main__ 结构化、
+具名 InvalidTestCommandError、计数状态机恒等式
+（skipped-only 非 passed、error 有界 gap 恒等式、
+exit2 身份、exit3/4 证据保留）。定向 77 基线
+43F/34P → 77 passed；回归 1087；全量
+tests+validation 单进程 3043 passed in 1097.73s
+EXIT=0（attempt1 runtime 中断保留）；perf240 PASS
+最差 load4 small 4.0988s，concurrent
+active_not_full_core。manifest55 f77b7b1c drift={}，
+dirty SHA 未碰。报告
+NVDA_ADAPTIVE_KDJ_ROUND79_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。待独立审计，审计报告 Raw
+待审计后补传。
+
+## Round79 test-runner 独立审计（2027-01-02）
+
+PASS conditional（无 P0/P1/P2）：A/B 处置验证
+（stdout 永不权威、-m pytest.__main__ 结构化、
+具名异常、状态机恒等式、error 有界、skipped-only
+非 passed、exit3/4 证据保留），C feed/D bar 无
+回退，历史断言更新全收紧。审计探针 99 基线
+52/99 -> 93/99（fix 61/61），定向 77、回归
+1087、全量 tests+validation 3043 passed
+1445.59s EXIT=0 单进程，perf240 复算 PASS 最差
+4.0988s、抽查 36 runs PASS 最差 4.0120s，
+manifest55 drift={}。新 P3 AUD79-P3-1（非 ASCII
+nonce 崩溃等内部不可达项）下轮处置；进程内
+nonce 伪造残余实测确认。并发主线 AUD78 线
+8b41a9b 同名 test_round79.py/开发报告 add/add
+冲突，整合待协调者改名去重后重跑，审计不自行
+merge。状态不变：holdout 3/13 count-only；P8
+0/100 BLOCKED_HUMAN；**NOT DEPLOYABLE**。报告
+NVDA_ADAPTIVE_KDJ_ROUND79_AUDIT_REPORT_20270102.md
+Raw 待上传实测。
+
+## Round79 双线整合（2027-01-02）
+
+test-runner 线审计 PASS conditional（6164db6，无
+P0/P1/P2，新 P3 AUD79-P3-1）合并入主线 8b41a9b
+（AUD78-P3-1 线待独立审计），merge commit 保留提交
+图。冲突 5 处：同名 test_round79.py/开发报告
+add/add，test-runner 线改名
+tests/test_round79_test_runner.py 与
+NVDA_ADAPTIVE_KDJ_ROUND79_TEST_RUNNER_DEVELOPMENT_
+REPORT_20270102.md（旧 Raw 保留，改名版重新上传
+HTTP200 逐字节一致），主线保留原名；status/queue/
+daily 双线条目 union 全保留。定向 199 passed（122+
+77），回归 548 passed，全量 tests+validation 单进程
+3165 passed 1081.53s EXIT=0（attempt1 runtime 中断
+披露），perf240 复算 PASS 最差 4.0988s，manifest55
+drift={}，dirty SHA 未碰。AUD79-P3-1 与残余
+register 登记 Round80 候选（queue 已登记，待派发，
+未执行开发）。状态不变：holdout 3/13 count-only；
+P8 0/100 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。整合报告
+NVDA_ADAPTIVE_KDJ_ROUND79_INTEGRATION_REPORT_
+20270102.md。
