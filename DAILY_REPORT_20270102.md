@@ -486,3 +486,21 @@ HTTP200 逐字节一致（4eb556a1/c2d8f96e/d6a52657），
 审计 PASS conditional a31e6fe，**NOT DEPLOYABLE**。
 
 Round80 整合：merge a82b867 入主线 ba83045（并发同名未审计实现保留），整合定向 275 passed EXIT=0，AUD78 审计闭环，**NOT DEPLOYABLE**。Round81 候选已登记。
+
+Round81 开发：AUD80-P3-1 + AUD79M-P3-1 处置
+（eq/repr 快照、fills 全量 fail-closed、同分钟
+completed 校验；外部属性 ACCEPTED），定向 82
+基线 56F/26P→82 passed，全量 3323 passed
+885.56s EXIT=0，待独立审计不自称 PASS，
+normalization OPEN，holdout 3/13 count-only，
+P8 0/100，**NOT DEPLOYABLE**，Raw 待协调者。
+
+Round81 独立审计 PASS conditional：无 P0/P1/P2，
+AUD80-P3-1 + AUD79M-P3-1(1)(2)(3) 处置验证
+（探针 CORE 32/102→102/102），外部属性
+ACCEPTED 实测属实；定向基线 56F/26P 自复现、
+修复 82、回归 1147、全量 3323 passed
+1110.13s EXIT=0。新 P3 AUD81-P3-1 登记
+Round82；astuple/add_fill-skip/normalization
+OPEN，holdout 3/13 count-only，P8 0/100，
+**NOT DEPLOYABLE**，Raw 待协调者。
