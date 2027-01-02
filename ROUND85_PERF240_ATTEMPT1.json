@@ -1,0 +1,7120 @@
+{
+ "kind": "round68_formal_supplement_perf_evidence",
+ "label": "round85",
+ "baseline": "f8e7a3e",
+ "harness_pid": 40005,
+ "harness_cmdline": "experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+ "binding_rule": "every valid run < 5.0s raw unrounded; no median binding, no environment exemption, any exceedance FAILs shape/condition",
+ "frozen": {
+  "match_fraction": 0.9,
+  "min_overlap": 300,
+  "ratio_window": 0.0002,
+  "affine_tol_cents": 2,
+  "limit_s": 5.0
+ },
+ "shapes": [
+  "flat13",
+  "modal13",
+  "sine13",
+  "small13",
+  "truncated13",
+  "unequal13"
+ ],
+ "shape_constructions": "small/sine Round58 sets; modal 70% day-level modal close +30% scattered; flat 85% flat +15% scattered; unequal alternating sine/small 300..390 bars; truncated sine 300+7i bars; all 13 independent days",
+ "nproc": 4,
+ "clk_tck": 100,
+ "cpu_quota_note": "cell ~1.5 CPU quota disclosed, not an exemption",
+ "runs_per_condition_per_shape": 10,
+ "conditions": [
+  {
+   "condition": "idle",
+   "burner_cores": 0,
+   "idle_definition": "no harness burner / no harness-spawned pytest; machine loadavg and process snapshot recorded as-is",
+   "burners_before": [],
+   "concurrent_before": null,
+   "environment_before": {
+    "loadavg": [
+     0.87,
+     0.75,
+     1.09
+    ],
+    "mem_available_mb": 296.4,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     }
+    ],
+    "burner_cores": 0,
+    "epoch": 1798881360.7
+   },
+   "sets": {
+    "small13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.484,
+       "seconds_raw": 0.4835397209990333,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 28,
+       "cpu_ticks_after": 76,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 296.4,
+       "mem_available_mb_after": 296.8
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.474,
+       "seconds_raw": 0.4743627590014512,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 76,
+       "cpu_ticks_after": 124,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 296.8,
+       "mem_available_mb_after": 296.8
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.481,
+       "seconds_raw": 0.4813079410014325,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 124,
+       "cpu_ticks_after": 172,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 296.8,
+       "mem_available_mb_after": 305.2
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.471,
+       "seconds_raw": 0.47111858000062057,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 172,
+       "cpu_ticks_after": 219,
+       "cpu_tick_delta": 47,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 305.2,
+       "mem_available_mb_after": 305.7
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.472,
+       "seconds_raw": 0.4722432579983433,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 219,
+       "cpu_ticks_after": 266,
+       "cpu_tick_delta": 47,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 305.7,
+       "mem_available_mb_after": 306.3
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.48,
+       "seconds_raw": 0.48016769099922385,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 266,
+       "cpu_ticks_after": 314,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 306.3,
+       "mem_available_mb_after": 306.2
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.473,
+       "seconds_raw": 0.473212822998903,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 314,
+       "cpu_ticks_after": 361,
+       "cpu_tick_delta": 47,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "mem_available_mb_before": 306.2,
+       "mem_available_mb_after": 306.2
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.512,
+       "seconds_raw": 0.5121929010001622,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 361,
+       "cpu_ticks_after": 413,
+       "cpu_tick_delta": 52,
+       "loadavg_before": [
+        0.87,
+        0.75,
+        1.09
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 306.2,
+       "mem_available_mb_after": 289.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.489,
+       "seconds_raw": 0.4890797139996721,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 413,
+       "cpu_ticks_after": 462,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 289.0,
+       "mem_available_mb_after": 293.7
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.494,
+       "seconds_raw": 0.49396602799970424,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 462,
+       "cpu_ticks_after": 511,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 293.7,
+       "mem_available_mb_after": 284.3
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.5121929010001622,
+     "median_s_disclosure": 0.481,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "sine13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.537,
+       "seconds_raw": 0.5369349310003599,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 511,
+       "cpu_ticks_after": 564,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 284.3,
+       "mem_available_mb_after": 298.7
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.526,
+       "seconds_raw": 0.5262538120005047,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 564,
+       "cpu_ticks_after": 617,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 298.7,
+       "mem_available_mb_after": 298.3
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.559,
+       "seconds_raw": 0.5592965490013739,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 617,
+       "cpu_ticks_after": 672,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 298.3,
+       "mem_available_mb_after": 279.5
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.536,
+       "seconds_raw": 0.5360084109997842,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 672,
+       "cpu_ticks_after": 726,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 279.5,
+       "mem_available_mb_after": 286.8
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.514,
+       "seconds_raw": 0.5136769379987527,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 726,
+       "cpu_ticks_after": 777,
+       "cpu_tick_delta": 51,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 286.8,
+       "mem_available_mb_after": 286.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.538,
+       "seconds_raw": 0.5376711260014417,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 777,
+       "cpu_ticks_after": 831,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 286.7,
+       "mem_available_mb_after": 259.8
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.525,
+       "seconds_raw": 0.5245726590001141,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 831,
+       "cpu_ticks_after": 883,
+       "cpu_tick_delta": 52,
+       "loadavg_before": [
+        0.96,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 259.8,
+       "mem_available_mb_after": 275.8
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.535,
+       "seconds_raw": 0.535100307999528,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 883,
+       "cpu_ticks_after": 938,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 275.8,
+       "mem_available_mb_after": 273.9
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.536,
+       "seconds_raw": 0.5364662979991408,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 938,
+       "cpu_ticks_after": 991,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 273.9,
+       "mem_available_mb_after": 276.1
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.537,
+       "seconds_raw": 0.5371063879993017,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 991,
+       "cpu_ticks_after": 1045,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.1,
+       "mem_available_mb_after": 276.2
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.5592965490013739,
+     "median_s_disclosure": 0.536,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "modal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.184,
+       "seconds_raw": 0.18393119699976523,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1045,
+       "cpu_ticks_after": 1064,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.2,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.178,
+       "seconds_raw": 0.17845061200023338,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1064,
+       "cpu_ticks_after": 1081,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.177,
+       "seconds_raw": 0.17725052000059804,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1081,
+       "cpu_ticks_after": 1099,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.7
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.172,
+       "seconds_raw": 0.17237511399980576,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1099,
+       "cpu_ticks_after": 1116,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.7,
+       "mem_available_mb_after": 276.7
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.173,
+       "seconds_raw": 0.17300629100100196,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1116,
+       "cpu_ticks_after": 1134,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.7,
+       "mem_available_mb_after": 276.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.173,
+       "seconds_raw": 0.1731613939991803,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1134,
+       "cpu_ticks_after": 1151,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.7,
+       "mem_available_mb_after": 276.7
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.173,
+       "seconds_raw": 0.17288210500009882,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1151,
+       "cpu_ticks_after": 1168,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.7,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.172,
+       "seconds_raw": 0.17231296099998872,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1168,
+       "cpu_ticks_after": 1185,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.3
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.173,
+       "seconds_raw": 0.172556927000187,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1185,
+       "cpu_ticks_after": 1203,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.3,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.174,
+       "seconds_raw": 0.17358781499933684,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1203,
+       "cpu_ticks_after": 1220,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.4
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.18393119699976523,
+     "median_s_disclosure": 0.173,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "flat13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.229,
+       "seconds_raw": 0.22941544500099553,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1220,
+       "cpu_ticks_after": 1243,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.223,
+       "seconds_raw": 0.22293833500043547,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1243,
+       "cpu_ticks_after": 1265,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.224,
+       "seconds_raw": 0.22392115000002377,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1265,
+       "cpu_ticks_after": 1288,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 276.2
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.222,
+       "seconds_raw": 0.2223975540000538,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1288,
+       "cpu_ticks_after": 1310,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.2,
+       "mem_available_mb_after": 276.4
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.235,
+       "seconds_raw": 0.2351012469989655,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1310,
+       "cpu_ticks_after": 1332,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 276.4,
+       "mem_available_mb_after": 281.4
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.222,
+       "seconds_raw": 0.2215857449991745,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1332,
+       "cpu_ticks_after": 1355,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "mem_available_mb_before": 281.4,
+       "mem_available_mb_after": 281.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.223,
+       "seconds_raw": 0.22286095799972827,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1355,
+       "cpu_ticks_after": 1377,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.1
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 281.4,
+       "mem_available_mb_after": 282.3
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.225,
+       "seconds_raw": 0.22465410900076677,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1377,
+       "cpu_ticks_after": 1399,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 282.3,
+       "mem_available_mb_after": 282.2
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.222,
+       "seconds_raw": 0.22246274099961738,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1399,
+       "cpu_ticks_after": 1422,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 282.2,
+       "mem_available_mb_after": 282.2
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.222,
+       "seconds_raw": 0.22192563499993412,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1422,
+       "cpu_ticks_after": 1444,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 282.2,
+       "mem_available_mb_after": 279.8
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.2351012469989655,
+     "median_s_disclosure": 0.223,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "unequal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.313,
+       "seconds_raw": 0.3125960839988693,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1444,
+       "cpu_ticks_after": 1475,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 279.8,
+       "mem_available_mb_after": 280.1
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.33,
+       "seconds_raw": 0.3303317000008974,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1475,
+       "cpu_ticks_after": 1508,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.1,
+       "mem_available_mb_after": 280.2
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.322,
+       "seconds_raw": 0.3224767720003001,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1508,
+       "cpu_ticks_after": 1541,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.2,
+       "mem_available_mb_after": 280.2
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.324,
+       "seconds_raw": 0.3242726680000487,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1541,
+       "cpu_ticks_after": 1573,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.2,
+       "mem_available_mb_after": 280.4
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.324,
+       "seconds_raw": 0.3242981860003056,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1573,
+       "cpu_ticks_after": 1605,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.4,
+       "mem_available_mb_after": 280.6
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.321,
+       "seconds_raw": 0.3214982040008181,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1605,
+       "cpu_ticks_after": 1638,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.6,
+       "mem_available_mb_after": 280.6
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.322,
+       "seconds_raw": 0.3219091099999787,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1638,
+       "cpu_ticks_after": 1671,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.6,
+       "mem_available_mb_after": 280.4
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.323,
+       "seconds_raw": 0.32302560599964636,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1671,
+       "cpu_ticks_after": 1703,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.4,
+       "mem_available_mb_after": 280.8
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.321,
+       "seconds_raw": 0.3212087899992184,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1703,
+       "cpu_ticks_after": 1735,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.8,
+       "mem_available_mb_after": 280.8
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.322,
+       "seconds_raw": 0.32215345799886563,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1735,
+       "cpu_ticks_after": 1767,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.8,
+       "mem_available_mb_after": 280.8
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.3303317000008974,
+     "median_s_disclosure": 0.322,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "truncated13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.255,
+       "seconds_raw": 0.25486544799969124,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1767,
+       "cpu_ticks_after": 1793,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 280.8,
+       "mem_available_mb_after": 281.2
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.269,
+       "seconds_raw": 0.2694090029999643,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1793,
+       "cpu_ticks_after": 1820,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 281.2,
+       "mem_available_mb_after": 281.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.256,
+       "seconds_raw": 0.2560848180000903,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1820,
+       "cpu_ticks_after": 1846,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "mem_available_mb_before": 281.1,
+       "mem_available_mb_after": 281.2
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.26,
+       "seconds_raw": 0.2599688669997704,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1846,
+       "cpu_ticks_after": 1872,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.78,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 281.2,
+       "mem_available_mb_after": 281.1
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.271,
+       "seconds_raw": 0.2713358050004899,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1872,
+       "cpu_ticks_after": 1899,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 281.1,
+       "mem_available_mb_after": 281.4
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.266,
+       "seconds_raw": 0.2658870779996505,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1899,
+       "cpu_ticks_after": 1925,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 281.4,
+       "mem_available_mb_after": 281.5
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.271,
+       "seconds_raw": 0.27067277999958606,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1925,
+       "cpu_ticks_after": 1952,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 281.5,
+       "mem_available_mb_after": 283.0
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.26,
+       "seconds_raw": 0.2598095680004917,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1952,
+       "cpu_ticks_after": 1978,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 283.0,
+       "mem_available_mb_after": 283.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.26,
+       "seconds_raw": 0.2603225980001298,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 1978,
+       "cpu_ticks_after": 2004,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 283.0,
+       "mem_available_mb_after": 283.2
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.26,
+       "seconds_raw": 0.26025642800050264,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2004,
+       "cpu_ticks_after": 2031,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 283.2,
+       "mem_available_mb_after": 283.2
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.2713358050004899,
+     "median_s_disclosure": 0.26,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    }
+   },
+   "condition_wall_s": 20.058,
+   "burners_after": [],
+   "environment_after": {
+    "loadavg": [
+     0.97,
+     0.79,
+     1.09
+    ],
+    "mem_available_mb": 283.2,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     }
+    ],
+    "burner_cores": 0,
+    "epoch": 1798881380.8
+   }
+  },
+  {
+   "condition": "load3",
+   "burner_cores": 3,
+   "idle_definition": null,
+   "burners_before": [
+    {
+     "pid": 40050,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 51
+    },
+    {
+     "pid": 40051,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 51
+    },
+    {
+     "pid": 40052,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 51
+    }
+   ],
+   "concurrent_before": null,
+   "environment_before": {
+    "loadavg": [
+     0.97,
+     0.79,
+     1.09
+    ],
+    "mem_available_mb": 282.9,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40050,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40051,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40052,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 3,
+    "epoch": 1798881381.8
+   },
+   "sets": {
+    "small13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.708,
+       "seconds_raw": 1.7082025279996742,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2032,
+       "cpu_ticks_after": 2094,
+       "cpu_tick_delta": 62,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "mem_available_mb_before": 282.9,
+       "mem_available_mb_after": 272.5
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.491,
+       "seconds_raw": 1.4906443180007045,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2094,
+       "cpu_ticks_after": 2149,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        0.97,
+        0.79,
+        1.09
+       ],
+       "loadavg_after": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "mem_available_mb_before": 272.5,
+       "mem_available_mb_after": 256.9
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.319,
+       "seconds_raw": 1.3185828539990325,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2149,
+       "cpu_ticks_after": 2199,
+       "cpu_tick_delta": 50,
+       "loadavg_before": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "loadavg_after": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "mem_available_mb_before": 256.9,
+       "mem_available_mb_after": 256.8
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.395,
+       "seconds_raw": 1.3951091069993709,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2199,
+       "cpu_ticks_after": 2247,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "loadavg_after": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "mem_available_mb_before": 256.8,
+       "mem_available_mb_after": 259.6
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.494,
+       "seconds_raw": 1.4937019370008784,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2247,
+       "cpu_ticks_after": 2300,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        1.21,
+        0.84,
+        1.11
+       ],
+       "loadavg_after": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "mem_available_mb_before": 259.6,
+       "mem_available_mb_after": 261.1
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 1.595,
+       "seconds_raw": 1.5950676669999666,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2300,
+       "cpu_ticks_after": 2356,
+       "cpu_tick_delta": 56,
+       "loadavg_before": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "loadavg_after": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "mem_available_mb_before": 261.1,
+       "mem_available_mb_after": 254.0
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.43,
+       "seconds_raw": 1.4296496429997205,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2357,
+       "cpu_ticks_after": 2410,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "loadavg_after": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "mem_available_mb_before": 254.0,
+       "mem_available_mb_after": 253.5
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.283,
+       "seconds_raw": 1.2829542769995896,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2410,
+       "cpu_ticks_after": 2459,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "loadavg_after": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "mem_available_mb_before": 253.5,
+       "mem_available_mb_after": 253.6
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 1.292,
+       "seconds_raw": 1.2915204619985161,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2459,
+       "cpu_ticks_after": 2507,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        1.44,
+        0.89,
+        1.12
+       ],
+       "loadavg_after": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "mem_available_mb_before": 253.6,
+       "mem_available_mb_after": 253.7
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 1.59,
+       "seconds_raw": 1.590406602001167,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2507,
+       "cpu_ticks_after": 2564,
+       "cpu_tick_delta": 57,
+       "loadavg_before": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "loadavg_after": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "mem_available_mb_before": 253.7,
+       "mem_available_mb_after": 265.3
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.7082025279996742,
+     "median_s_disclosure": 1.46,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "sine13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.63,
+       "seconds_raw": 1.629952848999892,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2564,
+       "cpu_ticks_after": 2621,
+       "cpu_tick_delta": 57,
+       "loadavg_before": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "loadavg_after": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "mem_available_mb_before": 265.3,
+       "mem_available_mb_after": 264.8
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.498,
+       "seconds_raw": 1.4984167620004882,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2621,
+       "cpu_ticks_after": 2676,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        1.64,
+        0.95,
+        1.14
+       ],
+       "loadavg_after": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "mem_available_mb_before": 264.8,
+       "mem_available_mb_after": 265.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.516,
+       "seconds_raw": 1.5158479520014225,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2676,
+       "cpu_ticks_after": 2732,
+       "cpu_tick_delta": 56,
+       "loadavg_before": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "loadavg_after": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "mem_available_mb_before": 265.1,
+       "mem_available_mb_after": 264.7
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.593,
+       "seconds_raw": 1.5931848410000384,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2732,
+       "cpu_ticks_after": 2792,
+       "cpu_tick_delta": 60,
+       "loadavg_before": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "loadavg_after": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "mem_available_mb_before": 264.7,
+       "mem_available_mb_after": 252.3
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.801,
+       "seconds_raw": 1.80112440800076,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2792,
+       "cpu_ticks_after": 2855,
+       "cpu_tick_delta": 63,
+       "loadavg_before": [
+        1.99,
+        1.03,
+        1.17
+       ],
+       "loadavg_after": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "mem_available_mb_before": 252.3,
+       "mem_available_mb_after": 258.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 2.0,
+       "seconds_raw": 1.999528502999965,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2855,
+       "cpu_ticks_after": 2920,
+       "cpu_tick_delta": 65,
+       "loadavg_before": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "loadavg_after": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "mem_available_mb_before": 258.7,
+       "mem_available_mb_after": 245.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.511,
+       "seconds_raw": 1.5108990950011503,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2920,
+       "cpu_ticks_after": 2975,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "loadavg_after": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "mem_available_mb_before": 245.4,
+       "mem_available_mb_after": 245.1
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.523,
+       "seconds_raw": 1.5229641509995417,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 2975,
+       "cpu_ticks_after": 3034,
+       "cpu_tick_delta": 59,
+       "loadavg_before": [
+        2.39,
+        1.13,
+        1.2
+       ],
+       "loadavg_after": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "mem_available_mb_before": 245.1,
+       "mem_available_mb_after": 242.6
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 1.53,
+       "seconds_raw": 1.5299264490004134,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3034,
+       "cpu_ticks_after": 3092,
+       "cpu_tick_delta": 58,
+       "loadavg_before": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "loadavg_after": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "mem_available_mb_before": 242.6,
+       "mem_available_mb_after": 216.0
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 1.607,
+       "seconds_raw": 1.6070873749995371,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3093,
+       "cpu_ticks_after": 3151,
+       "cpu_tick_delta": 58,
+       "loadavg_before": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "loadavg_after": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "mem_available_mb_before": 216.0,
+       "mem_available_mb_after": 248.6
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.999528502999965,
+     "median_s_disclosure": 1.562,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "modal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.421,
+       "seconds_raw": 0.42100965099962195,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3151,
+       "cpu_ticks_after": 3169,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "loadavg_after": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "mem_available_mb_before": 248.6,
+       "mem_available_mb_after": 248.5
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.717,
+       "seconds_raw": 0.7173521040003834,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3169,
+       "cpu_ticks_after": 3189,
+       "cpu_tick_delta": 20,
+       "loadavg_before": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "loadavg_after": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "mem_available_mb_before": 248.5,
+       "mem_available_mb_after": 244.8
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.661,
+       "seconds_raw": 0.66115001199978,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3189,
+       "cpu_ticks_after": 3211,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        2.52,
+        1.18,
+        1.21
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 244.8,
+       "mem_available_mb_after": 242.8
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.802,
+       "seconds_raw": 0.8015866050009208,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3211,
+       "cpu_ticks_after": 3234,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 242.8,
+       "mem_available_mb_after": 229.2
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.43,
+       "seconds_raw": 0.43010318800043024,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3234,
+       "cpu_ticks_after": 3252,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 229.2,
+       "mem_available_mb_after": 229.3
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.776,
+       "seconds_raw": 0.7759011289999762,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3252,
+       "cpu_ticks_after": 3280,
+       "cpu_tick_delta": 28,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 229.3,
+       "mem_available_mb_after": 229.0
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.593,
+       "seconds_raw": 0.5933026829989103,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3280,
+       "cpu_ticks_after": 3303,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 229.0,
+       "mem_available_mb_after": 229.0
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.506,
+       "seconds_raw": 0.5060630610005319,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3303,
+       "cpu_ticks_after": 3321,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 229.0,
+       "mem_available_mb_after": 229.1
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.514,
+       "seconds_raw": 0.5139094770001975,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3321,
+       "cpu_ticks_after": 3340,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 229.1,
+       "mem_available_mb_after": 233.2
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.602,
+       "seconds_raw": 0.6022139560009236,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3340,
+       "cpu_ticks_after": 3362,
+       "cpu_tick_delta": 22,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "mem_available_mb_before": 233.2,
+       "mem_available_mb_after": 233.1
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.8015866050009208,
+     "median_s_disclosure": 0.598,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "flat13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.884,
+       "seconds_raw": 0.8835241390006559,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3362,
+       "cpu_ticks_after": 3392,
+       "cpu_tick_delta": 30,
+       "loadavg_before": [
+        2.72,
+        1.24,
+        1.23
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 233.1,
+       "mem_available_mb_after": 233.6
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.008,
+       "seconds_raw": 1.0083370369993645,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3392,
+       "cpu_ticks_after": 3429,
+       "cpu_tick_delta": 37,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 233.6,
+       "mem_available_mb_after": 240.0
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.987,
+       "seconds_raw": 0.9866217880007753,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3429,
+       "cpu_ticks_after": 3465,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 240.0,
+       "mem_available_mb_after": 240.3
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.884,
+       "seconds_raw": 0.8843102690007072,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3465,
+       "cpu_ticks_after": 3493,
+       "cpu_tick_delta": 28,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 240.3,
+       "mem_available_mb_after": 234.0
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.629,
+       "seconds_raw": 0.6289607649996469,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3494,
+       "cpu_ticks_after": 3517,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 234.0,
+       "mem_available_mb_after": 234.2
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.896,
+       "seconds_raw": 0.8955555150005239,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3517,
+       "cpu_ticks_after": 3549,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "mem_available_mb_before": 234.2,
+       "mem_available_mb_after": 234.5
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.89,
+       "seconds_raw": 0.8903186159986944,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3549,
+       "cpu_ticks_after": 3580,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        2.82,
+        1.29,
+        1.25
+       ],
+       "loadavg_after": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "mem_available_mb_before": 234.5,
+       "mem_available_mb_after": 225.1
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.996,
+       "seconds_raw": 0.9958589510006277,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3580,
+       "cpu_ticks_after": 3616,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "loadavg_after": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "mem_available_mb_before": 225.1,
+       "mem_available_mb_after": 225.1
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.996,
+       "seconds_raw": 0.9955377189999126,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3616,
+       "cpu_ticks_after": 3651,
+       "cpu_tick_delta": 35,
+       "loadavg_before": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "loadavg_after": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "mem_available_mb_before": 225.1,
+       "mem_available_mb_after": 225.6
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.713,
+       "seconds_raw": 0.7130481949989189,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3651,
+       "cpu_ticks_after": 3678,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "loadavg_after": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "mem_available_mb_before": 225.6,
+       "mem_available_mb_after": 225.2
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.0083370369993645,
+     "median_s_disclosure": 0.893,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "unequal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.214,
+       "seconds_raw": 1.2143678890006413,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3678,
+       "cpu_ticks_after": 3723,
+       "cpu_tick_delta": 45,
+       "loadavg_before": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "loadavg_after": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "mem_available_mb_before": 225.2,
+       "mem_available_mb_after": 226.8
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.894,
+       "seconds_raw": 0.8935905059988727,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3724,
+       "cpu_ticks_after": 3756,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.92,
+        1.33,
+        1.26
+       ],
+       "loadavg_after": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "mem_available_mb_before": 226.8,
+       "mem_available_mb_after": 229.0
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.898,
+       "seconds_raw": 0.8983634390006046,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3756,
+       "cpu_ticks_after": 3789,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "loadavg_after": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "mem_available_mb_before": 229.0,
+       "mem_available_mb_after": 221.2
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.898,
+       "seconds_raw": 0.8980496679996577,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3789,
+       "cpu_ticks_after": 3821,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "loadavg_after": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "mem_available_mb_before": 221.2,
+       "mem_available_mb_after": 220.8
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.986,
+       "seconds_raw": 0.9859438309995312,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3821,
+       "cpu_ticks_after": 3857,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "loadavg_after": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "mem_available_mb_before": 220.8,
+       "mem_available_mb_after": 220.6
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.897,
+       "seconds_raw": 0.8974908500003949,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3857,
+       "cpu_ticks_after": 3891,
+       "cpu_tick_delta": 34,
+       "loadavg_before": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "loadavg_after": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "mem_available_mb_before": 220.6,
+       "mem_available_mb_after": 221.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.019,
+       "seconds_raw": 1.0188787070001126,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3891,
+       "cpu_ticks_after": 3924,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        3.01,
+        1.38,
+        1.28
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 221.4,
+       "mem_available_mb_after": 224.3
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.182,
+       "seconds_raw": 1.1818064529998082,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3924,
+       "cpu_ticks_after": 3959,
+       "cpu_tick_delta": 35,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 224.3,
+       "mem_available_mb_after": 231.7
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.896,
+       "seconds_raw": 0.8961209739991318,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3959,
+       "cpu_ticks_after": 3991,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 231.7,
+       "mem_available_mb_after": 231.4
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.902,
+       "seconds_raw": 0.902140046000568,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 3991,
+       "cpu_ticks_after": 4023,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 231.4,
+       "mem_available_mb_after": 231.0
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.2143678890006413,
+     "median_s_disclosure": 0.9,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "truncated13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.702,
+       "seconds_raw": 0.7018718229992373,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4023,
+       "cpu_ticks_after": 4049,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 231.0,
+       "mem_available_mb_after": 231.0
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.697,
+       "seconds_raw": 0.6967799319991173,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4049,
+       "cpu_ticks_after": 4074,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "mem_available_mb_before": 231.0,
+       "mem_available_mb_after": 231.0
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.619,
+       "seconds_raw": 0.6194214500010276,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4074,
+       "cpu_ticks_after": 4100,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        3.41,
+        1.49,
+        1.32
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 231.0,
+       "mem_available_mb_after": 231.3
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.777,
+       "seconds_raw": 0.7771001490000344,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4100,
+       "cpu_ticks_after": 4129,
+       "cpu_tick_delta": 29,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 231.3,
+       "mem_available_mb_after": 248.4
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.715,
+       "seconds_raw": 0.7151000339999882,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4129,
+       "cpu_ticks_after": 4156,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 248.4,
+       "mem_available_mb_after": 250.6
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.696,
+       "seconds_raw": 0.6959521699991456,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4156,
+       "cpu_ticks_after": 4181,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 250.6,
+       "mem_available_mb_after": 250.5
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.985,
+       "seconds_raw": 0.9846802049996768,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4181,
+       "cpu_ticks_after": 4216,
+       "cpu_tick_delta": 35,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 250.5,
+       "mem_available_mb_after": 239.1
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.109,
+       "seconds_raw": 1.1090655900006823,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4216,
+       "cpu_ticks_after": 4255,
+       "cpu_tick_delta": 39,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "mem_available_mb_before": 239.1,
+       "mem_available_mb_after": 245.2
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.792,
+       "seconds_raw": 0.7915017710001848,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4255,
+       "cpu_ticks_after": 4285,
+       "cpu_tick_delta": 30,
+       "loadavg_before": [
+        3.45,
+        1.53,
+        1.33
+       ],
+       "loadavg_after": [
+        3.58,
+        1.59,
+        1.35
+       ],
+       "mem_available_mb_before": 245.2,
+       "mem_available_mb_after": 221.9
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.726,
+       "seconds_raw": 0.7256280639994657,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4285,
+       "cpu_ticks_after": 4312,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        3.58,
+        1.59,
+        1.35
+       ],
+       "loadavg_after": [
+        3.58,
+        1.59,
+        1.35
+       ],
+       "mem_available_mb_before": 221.9,
+       "mem_available_mb_after": 209.4
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.1090655900006823,
+     "median_s_disclosure": 0.72,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    }
+   },
+   "condition_wall_s": 63.599,
+   "burners_after": [
+    {
+     "pid": 40050,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2386,
+     "cpu_tick_delta": 2335
+    },
+    {
+     "pid": 40051,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2354,
+     "cpu_tick_delta": 2303
+    },
+    {
+     "pid": 40052,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2345,
+     "cpu_tick_delta": 2294
+    }
+   ],
+   "environment_after": {
+    "loadavg": [
+     3.58,
+     1.59,
+     1.35
+    ],
+    "mem_available_mb": 209.4,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40050,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40051,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40052,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40151,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; grep -RInE 'entry_engine|entries_disabled|lb_papertrading' ~/workspace/NVDA_V2_UNIFIED --include='*.json' --include='*.py' --include='*.sh' 2>/dev/null | head -n 120; echo ---OLD---; find ~/workspace -maxdepth 3 -iname '*config*.json' | head -n 80",
+      "class": "shell",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40154,
+      "ppid": 40151,
+      "cmdline": "find /home/hatch/workspace -maxdepth 3 -iname *config*.json",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40155,
+      "ppid": 40151,
+      "cmdline": "head -n 80",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 3,
+    "epoch": 1798881445.4
+   }
+  },
+  {
+   "condition": "load4",
+   "burner_cores": 4,
+   "idle_definition": null,
+   "burners_before": [
+    {
+     "pid": 40163,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 38
+    },
+    {
+     "pid": 40164,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 38
+    },
+    {
+     "pid": 40165,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 37
+    },
+    {
+     "pid": 40166,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 34
+    }
+   ],
+   "concurrent_before": null,
+   "environment_before": {
+    "loadavg": [
+     3.58,
+     1.59,
+     1.35
+    ],
+    "mem_available_mb": 236.2,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40151,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; grep -RInE 'entry_engine|entries_disabled|lb_papertrading' ~/workspace/NVDA_V2_UNIFIED --include='*.json' --include='*.py' --include='*.sh' 2>/dev/null | head -n 120; echo ---OLD---; find ~/workspace -maxdepth 3 -iname '*config*.json' | head -n 80",
+      "class": "shell",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40154,
+      "ppid": 40151,
+      "cmdline": "find /home/hatch/workspace -maxdepth 3 -iname *config*.json",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40155,
+      "ppid": 40151,
+      "cmdline": "head -n 80",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40163,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40164,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40165,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40166,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 4,
+    "epoch": 1798881446.6
+   },
+   "sets": {
+    "small13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 2.993,
+       "seconds_raw": 2.9925675529993896,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4315,
+       "cpu_ticks_after": 4369,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        3.58,
+        1.59,
+        1.35
+       ],
+       "loadavg_after": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "mem_available_mb_before": 236.2,
+       "mem_available_mb_after": 239.4
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.924,
+       "seconds_raw": 1.9238336180005717,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4369,
+       "cpu_ticks_after": 4424,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "loadavg_after": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "mem_available_mb_before": 239.4,
+       "mem_available_mb_after": 232.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.328,
+       "seconds_raw": 1.327840317000664,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4425,
+       "cpu_ticks_after": 4473,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "loadavg_after": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "mem_available_mb_before": 232.1,
+       "mem_available_mb_after": 234.5
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.379,
+       "seconds_raw": 1.378791971001192,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4473,
+       "cpu_ticks_after": 4521,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        3.85,
+        1.68,
+        1.38
+       ],
+       "loadavg_after": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "mem_available_mb_before": 234.0,
+       "mem_available_mb_after": 238.0
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.322,
+       "seconds_raw": 1.3217480740004248,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4521,
+       "cpu_ticks_after": 4570,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "loadavg_after": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "mem_available_mb_before": 238.0,
+       "mem_available_mb_after": 247.2
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 1.386,
+       "seconds_raw": 1.38617285699911,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4570,
+       "cpu_ticks_after": 4619,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "loadavg_after": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "mem_available_mb_before": 247.2,
+       "mem_available_mb_after": 247.6
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.685,
+       "seconds_raw": 1.6849591480004165,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4619,
+       "cpu_ticks_after": 4679,
+       "cpu_tick_delta": 60,
+       "loadavg_before": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "loadavg_after": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "mem_available_mb_before": 247.6,
+       "mem_available_mb_after": 233.6
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.7,
+       "seconds_raw": 1.7003240150006604,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4679,
+       "cpu_ticks_after": 4742,
+       "cpu_tick_delta": 63,
+       "loadavg_before": [
+        4.02,
+        1.75,
+        1.41
+       ],
+       "loadavg_after": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "mem_available_mb_before": 233.6,
+       "mem_available_mb_after": 247.4
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 1.514,
+       "seconds_raw": 1.5140645450010197,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4742,
+       "cpu_ticks_after": 4797,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "loadavg_after": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "mem_available_mb_before": 247.4,
+       "mem_available_mb_after": 241.3
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 1.697,
+       "seconds_raw": 1.6970695519994479,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4797,
+       "cpu_ticks_after": 4855,
+       "cpu_tick_delta": 58,
+       "loadavg_before": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "loadavg_after": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "mem_available_mb_before": 241.3,
+       "mem_available_mb_after": 241.0
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 2.9925675529993896,
+     "median_s_disclosure": 1.6,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "sine13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.588,
+       "seconds_raw": 1.587684857999193,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4855,
+       "cpu_ticks_after": 4910,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        4.18,
+        1.82,
+        1.43
+       ],
+       "loadavg_after": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "mem_available_mb_before": 241.0,
+       "mem_available_mb_after": 232.7
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.694,
+       "seconds_raw": 1.6943388340005185,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4910,
+       "cpu_ticks_after": 4966,
+       "cpu_tick_delta": 56,
+       "loadavg_before": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "loadavg_after": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "mem_available_mb_before": 232.7,
+       "mem_available_mb_after": 256.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 2.01,
+       "seconds_raw": 2.009558816000208,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 4966,
+       "cpu_ticks_after": 5038,
+       "cpu_tick_delta": 72,
+       "loadavg_before": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "loadavg_after": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "mem_available_mb_before": 256.1,
+       "mem_available_mb_after": 271.3
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.818,
+       "seconds_raw": 1.8179978190000838,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5038,
+       "cpu_ticks_after": 5102,
+       "cpu_tick_delta": 64,
+       "loadavg_before": [
+        4.25,
+        1.87,
+        1.45
+       ],
+       "loadavg_after": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "mem_available_mb_before": 271.3,
+       "mem_available_mb_after": 265.8
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.782,
+       "seconds_raw": 1.7815987049998512,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5102,
+       "cpu_ticks_after": 5161,
+       "cpu_tick_delta": 59,
+       "loadavg_before": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "loadavg_after": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "mem_available_mb_before": 265.8,
+       "mem_available_mb_after": 242.6
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 1.719,
+       "seconds_raw": 1.719041455000479,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5161,
+       "cpu_ticks_after": 5220,
+       "cpu_tick_delta": 59,
+       "loadavg_before": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "loadavg_after": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "mem_available_mb_before": 242.6,
+       "mem_available_mb_after": 247.0
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.498,
+       "seconds_raw": 1.4979385450005793,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5220,
+       "cpu_ticks_after": 5275,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        4.31,
+        1.92,
+        1.47
+       ],
+       "loadavg_after": [
+        4.36,
+        1.98,
+        1.49
+       ],
+       "mem_available_mb_before": 247.0,
+       "mem_available_mb_after": 239.4
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.983,
+       "seconds_raw": 1.982580138999765,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5275,
+       "cpu_ticks_after": 5342,
+       "cpu_tick_delta": 67,
+       "loadavg_before": [
+        4.36,
+        1.98,
+        1.49
+       ],
+       "loadavg_after": [
+        4.36,
+        1.98,
+        1.49
+       ],
+       "mem_available_mb_before": 239.4,
+       "mem_available_mb_after": 241.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 1.892,
+       "seconds_raw": 1.891729728999053,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5343,
+       "cpu_ticks_after": 5407,
+       "cpu_tick_delta": 64,
+       "loadavg_before": [
+        4.36,
+        1.98,
+        1.49
+       ],
+       "loadavg_after": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "mem_available_mb_before": 241.0,
+       "mem_available_mb_after": 236.3
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 2.117,
+       "seconds_raw": 2.117475397000817,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5407,
+       "cpu_ticks_after": 5480,
+       "cpu_tick_delta": 73,
+       "loadavg_before": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "loadavg_after": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "mem_available_mb_before": 236.3,
+       "mem_available_mb_after": 235.1
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 2.117475397000817,
+     "median_s_disclosure": 1.8,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "modal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.818,
+       "seconds_raw": 0.8177920750003977,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5480,
+       "cpu_ticks_after": 5507,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "loadavg_after": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "mem_available_mb_before": 235.1,
+       "mem_available_mb_after": 239.1
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.266,
+       "seconds_raw": 1.2662189109996689,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5507,
+       "cpu_ticks_after": 5530,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "loadavg_after": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "mem_available_mb_before": 239.1,
+       "mem_available_mb_after": 237.9
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.011,
+       "seconds_raw": 1.0109730229996785,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5530,
+       "cpu_ticks_after": 5549,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        4.5,
+        2.04,
+        1.51
+       ],
+       "loadavg_after": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "mem_available_mb_before": 237.9,
+       "mem_available_mb_after": 238.6
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.312,
+       "seconds_raw": 1.3117542170002707,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5549,
+       "cpu_ticks_after": 5573,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "loadavg_after": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "mem_available_mb_before": 238.6,
+       "mem_available_mb_after": 294.0
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.079,
+       "seconds_raw": 1.0788990999990347,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5573,
+       "cpu_ticks_after": 5594,
+       "cpu_tick_delta": 21,
+       "loadavg_before": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "loadavg_after": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "mem_available_mb_before": 294.0,
+       "mem_available_mb_after": 289.2
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 1.091,
+       "seconds_raw": 1.091495312999541,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5594,
+       "cpu_ticks_after": 5614,
+       "cpu_tick_delta": 20,
+       "loadavg_before": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "loadavg_after": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "mem_available_mb_before": 289.2,
+       "mem_available_mb_after": 286.2
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.017,
+       "seconds_raw": 1.017206136999448,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5614,
+       "cpu_ticks_after": 5633,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        4.62,
+        2.11,
+        1.54
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 286.2,
+       "mem_available_mb_after": 266.2
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.889,
+       "seconds_raw": 0.8885055150003609,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5633,
+       "cpu_ticks_after": 5652,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 266.2,
+       "mem_available_mb_after": 244.5
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.501,
+       "seconds_raw": 0.5007831780003471,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5652,
+       "cpu_ticks_after": 5671,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 244.5,
+       "mem_available_mb_after": 238.1
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.686,
+       "seconds_raw": 0.6859947969987843,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5671,
+       "cpu_ticks_after": 5696,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 238.1,
+       "mem_available_mb_after": 246.1
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.3117542170002707,
+     "median_s_disclosure": 1.014,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "flat13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.699,
+       "seconds_raw": 0.6994552870000916,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5696,
+       "cpu_ticks_after": 5722,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 246.1,
+       "mem_available_mb_after": 229.8
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.606,
+       "seconds_raw": 0.6062520959985704,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5722,
+       "cpu_ticks_after": 5745,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 229.8,
+       "mem_available_mb_after": 240.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.609,
+       "seconds_raw": 0.6091143310004554,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5745,
+       "cpu_ticks_after": 5769,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 240.1,
+       "mem_available_mb_after": 239.6
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.907,
+       "seconds_raw": 0.906635733001167,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5769,
+       "cpu_ticks_after": 5802,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "mem_available_mb_before": 239.6,
+       "mem_available_mb_after": 239.9
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.677,
+       "seconds_raw": 0.6767915649998031,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5802,
+       "cpu_ticks_after": 5825,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        4.57,
+        2.14,
+        1.55
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 239.9,
+       "mem_available_mb_after": 240.0
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.629,
+       "seconds_raw": 0.6294885669994983,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5825,
+       "cpu_ticks_after": 5849,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 240.0,
+       "mem_available_mb_after": 224.1
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.932,
+       "seconds_raw": 0.9324202780007909,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5849,
+       "cpu_ticks_after": 5882,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 224.1,
+       "mem_available_mb_after": 231.0
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.699,
+       "seconds_raw": 0.6986673640003573,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5882,
+       "cpu_ticks_after": 5907,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 231.0,
+       "mem_available_mb_after": 235.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.781,
+       "seconds_raw": 0.7814138419998926,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5907,
+       "cpu_ticks_after": 5933,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 235.0,
+       "mem_available_mb_after": 231.5
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.809,
+       "seconds_raw": 0.8090050579994568,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5933,
+       "cpu_ticks_after": 5964,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "mem_available_mb_before": 231.5,
+       "mem_available_mb_after": 238.0
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.9324202780007909,
+     "median_s_disclosure": 0.699,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "unequal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.288,
+       "seconds_raw": 1.2881665989989415,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 5964,
+       "cpu_ticks_after": 6007,
+       "cpu_tick_delta": 43,
+       "loadavg_before": [
+        4.52,
+        2.17,
+        1.56
+       ],
+       "loadavg_after": [
+        4.48,
+        2.2,
+        1.58
+       ],
+       "mem_available_mb_before": 238.0,
+       "mem_available_mb_after": 234.0
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 2.315,
+       "seconds_raw": 2.314775405999171,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6007,
+       "cpu_ticks_after": 6051,
+       "cpu_tick_delta": 44,
+       "loadavg_before": [
+        4.48,
+        2.2,
+        1.58
+       ],
+       "loadavg_after": [
+        4.48,
+        2.2,
+        1.58
+       ],
+       "mem_available_mb_before": 234.0,
+       "mem_available_mb_after": 233.9
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.893,
+       "seconds_raw": 1.8932488690006721,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6051,
+       "cpu_ticks_after": 6087,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        4.48,
+        2.2,
+        1.58
+       ],
+       "loadavg_after": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "mem_available_mb_before": 233.9,
+       "mem_available_mb_after": 234.5
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.798,
+       "seconds_raw": 1.7979077299987694,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6087,
+       "cpu_ticks_after": 6121,
+       "cpu_tick_delta": 34,
+       "loadavg_before": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "loadavg_after": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "mem_available_mb_before": 234.5,
+       "mem_available_mb_after": 246.4
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.791,
+       "seconds_raw": 1.7913891179996426,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6122,
+       "cpu_ticks_after": 6155,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "loadavg_after": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "mem_available_mb_before": 246.4,
+       "mem_available_mb_after": 236.3
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 2.186,
+       "seconds_raw": 2.1863074129996676,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6155,
+       "cpu_ticks_after": 6196,
+       "cpu_tick_delta": 41,
+       "loadavg_before": [
+        4.52,
+        2.25,
+        1.6
+       ],
+       "loadavg_after": [
+        4.24,
+        2.23,
+        1.59
+       ],
+       "mem_available_mb_before": 236.3,
+       "mem_available_mb_after": 224.8
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 2.119,
+       "seconds_raw": 2.118755327999679,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6196,
+       "cpu_ticks_after": 6236,
+       "cpu_tick_delta": 40,
+       "loadavg_before": [
+        4.24,
+        2.23,
+        1.59
+       ],
+       "loadavg_after": [
+        4.24,
+        2.23,
+        1.59
+       ],
+       "mem_available_mb_before": 224.8,
+       "mem_available_mb_after": 226.0
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 2.088,
+       "seconds_raw": 2.0883789419985987,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6236,
+       "cpu_ticks_after": 6275,
+       "cpu_tick_delta": 39,
+       "loadavg_before": [
+        4.24,
+        2.23,
+        1.59
+       ],
+       "loadavg_after": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "mem_available_mb_before": 226.0,
+       "mem_available_mb_after": 227.7
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 2.106,
+       "seconds_raw": 2.1055607170001167,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6276,
+       "cpu_ticks_after": 6315,
+       "cpu_tick_delta": 39,
+       "loadavg_before": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "loadavg_after": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "mem_available_mb_before": 227.7,
+       "mem_available_mb_after": 274.0
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 2.077,
+       "seconds_raw": 2.0767211969996424,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6315,
+       "cpu_ticks_after": 6351,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "loadavg_after": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "mem_available_mb_before": 274.0,
+       "mem_available_mb_after": 273.1
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 2.314775405999171,
+     "median_s_disclosure": 2.083,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "truncated13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 1.604,
+       "seconds_raw": 1.60383467399879,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6352,
+       "cpu_ticks_after": 6382,
+       "cpu_tick_delta": 30,
+       "loadavg_before": [
+        3.98,
+        2.21,
+        1.59
+       ],
+       "loadavg_after": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "mem_available_mb_before": 273.1,
+       "mem_available_mb_after": 254.6
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 1.615,
+       "seconds_raw": 1.6154289930000232,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6382,
+       "cpu_ticks_after": 6413,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "loadavg_after": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "mem_available_mb_before": 254.6,
+       "mem_available_mb_after": 246.2
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 1.497,
+       "seconds_raw": 1.4968425499992009,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6413,
+       "cpu_ticks_after": 6441,
+       "cpu_tick_delta": 28,
+       "loadavg_before": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "loadavg_after": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "mem_available_mb_before": 246.2,
+       "mem_available_mb_after": 245.6
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.688,
+       "seconds_raw": 1.688370877000125,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6441,
+       "cpu_ticks_after": 6472,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        3.74,
+        2.19,
+        1.59
+       ],
+       "loadavg_after": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "mem_available_mb_before": 245.6,
+       "mem_available_mb_after": 243.7
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 1.6,
+       "seconds_raw": 1.6000961129993811,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6472,
+       "cpu_ticks_after": 6501,
+       "cpu_tick_delta": 29,
+       "loadavg_before": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "loadavg_after": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "mem_available_mb_before": 243.7,
+       "mem_available_mb_after": 259.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 1.414,
+       "seconds_raw": 1.413681980000547,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6501,
+       "cpu_ticks_after": 6528,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "loadavg_after": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "mem_available_mb_before": 259.7,
+       "mem_available_mb_after": 258.8
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 1.487,
+       "seconds_raw": 1.4870699839993904,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6528,
+       "cpu_ticks_after": 6555,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        3.44,
+        2.15,
+        1.58
+       ],
+       "loadavg_after": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 258.8,
+       "mem_available_mb_after": 258.6
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 1.515,
+       "seconds_raw": 1.5152156120002473,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6555,
+       "cpu_ticks_after": 6584,
+       "cpu_tick_delta": 29,
+       "loadavg_before": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 258.6,
+       "mem_available_mb_after": 245.9
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 1.5,
+       "seconds_raw": 1.5000349410001945,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6584,
+       "cpu_ticks_after": 6612,
+       "cpu_tick_delta": 28,
+       "loadavg_before": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 245.9,
+       "mem_available_mb_after": 245.9
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 1.496,
+       "seconds_raw": 1.4963115129994549,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6613,
+       "cpu_ticks_after": 6641,
+       "cpu_tick_delta": 28,
+       "loadavg_before": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.17,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 245.9,
+       "mem_available_mb_after": 245.9
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.688370877000125,
+     "median_s_disclosure": 1.508,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    }
+   },
+   "condition_wall_s": 87.333,
+   "burners_after": [
+    {
+     "pid": 40163,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 3213,
+     "cpu_tick_delta": 3175
+    },
+    {
+     "pid": 40164,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2426,
+     "cpu_tick_delta": 2388
+    },
+    {
+     "pid": 40165,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2267,
+     "cpu_tick_delta": 2230
+    },
+    {
+     "pid": 40166,
+     "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+     "class": "other",
+     "cpu_ticks": 2607,
+     "cpu_tick_delta": 2573
+    }
+   ],
+   "environment_after": {
+    "loadavg": [
+     3.17,
+     2.11,
+     1.57
+    ],
+    "mem_available_mb": 245.9,
+    "concurrent_pytest": [],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40163,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40164,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40165,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40166,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 4,
+    "epoch": 1798881533.9
+   }
+  },
+  {
+   "condition": "concurrent_full_pytest",
+   "burner_cores": 0,
+   "idle_definition": null,
+   "burners_before": [],
+   "concurrent_before": {
+    "pid": 40286,
+    "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider",
+    "class": "pytest",
+    "cpu_ticks": 118
+   },
+   "environment_before": {
+    "loadavg": [
+     3.07,
+     2.11,
+     1.57
+    ],
+    "mem_available_mb": 253.0,
+    "concurrent_pytest": [
+     "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider"
+    ],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40286,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider",
+      "class": "pytest",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 0,
+    "epoch": 1798881536.0
+   },
+   "sets": {
+    "small13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.703,
+       "seconds_raw": 0.7028120640006819,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6642,
+       "cpu_ticks_after": 6698,
+       "cpu_tick_delta": 56,
+       "loadavg_before": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 253.0,
+       "mem_available_mb_after": 251.2
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.627,
+       "seconds_raw": 0.6271179290015425,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6698,
+       "cpu_ticks_after": 6747,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 251.2,
+       "mem_available_mb_after": 242.1
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.694,
+       "seconds_raw": 0.693660760000057,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6747,
+       "cpu_ticks_after": 6800,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 242.1,
+       "mem_available_mb_after": 236.3
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.671,
+       "seconds_raw": 0.6712087159994553,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6800,
+       "cpu_ticks_after": 6851,
+       "cpu_tick_delta": 51,
+       "loadavg_before": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 236.3,
+       "mem_available_mb_after": 227.1
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.621,
+       "seconds_raw": 0.6207919959997525,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6851,
+       "cpu_ticks_after": 6899,
+       "cpu_tick_delta": 48,
+       "loadavg_before": [
+        3.07,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 227.1,
+       "mem_available_mb_after": 222.2
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.682,
+       "seconds_raw": 0.6815004910004063,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6899,
+       "cpu_ticks_after": 6953,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 222.2,
+       "mem_available_mb_after": 209.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.702,
+       "seconds_raw": 0.7016715629997634,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 6953,
+       "cpu_ticks_after": 7006,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 209.4,
+       "mem_available_mb_after": 209.2
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.634,
+       "seconds_raw": 0.6340337580004416,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7006,
+       "cpu_ticks_after": 7055,
+       "cpu_tick_delta": 49,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 209.2,
+       "mem_available_mb_after": 205.8
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.662,
+       "seconds_raw": 0.661891192999974,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7055,
+       "cpu_ticks_after": 7106,
+       "cpu_tick_delta": 51,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 205.8,
+       "mem_available_mb_after": 206.6
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.739,
+       "seconds_raw": 0.7387645580001845,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7106,
+       "cpu_ticks_after": 7161,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 206.6,
+       "mem_available_mb_after": 207.8
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.7387645580001845,
+     "median_s_disclosure": 0.676,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "sine13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.774,
+       "seconds_raw": 0.7740078380011255,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7161,
+       "cpu_ticks_after": 7218,
+       "cpu_tick_delta": 57,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "mem_available_mb_before": 207.6,
+       "mem_available_mb_after": 219.3
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.701,
+       "seconds_raw": 0.7005423880000308,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7218,
+       "cpu_ticks_after": 7276,
+       "cpu_tick_delta": 58,
+       "loadavg_before": [
+        2.99,
+        2.11,
+        1.57
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 219.3,
+       "mem_available_mb_after": 242.0
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.866,
+       "seconds_raw": 0.8662777679983265,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7276,
+       "cpu_ticks_after": 7329,
+       "cpu_tick_delta": 53,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 242.0,
+       "mem_available_mb_after": 208.9
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 1.045,
+       "seconds_raw": 1.045488600000681,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7329,
+       "cpu_ticks_after": 7389,
+       "cpu_tick_delta": 60,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 208.9,
+       "mem_available_mb_after": 189.9
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.655,
+       "seconds_raw": 0.6547547240006679,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7389,
+       "cpu_ticks_after": 7444,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 189.9,
+       "mem_available_mb_after": 194.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.622,
+       "seconds_raw": 0.6218196580011863,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7444,
+       "cpu_ticks_after": 7500,
+       "cpu_tick_delta": 56,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 194.7,
+       "mem_available_mb_after": 225.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.525,
+       "seconds_raw": 0.5253735909991519,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7500,
+       "cpu_ticks_after": 7552,
+       "cpu_tick_delta": 52,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 225.4,
+       "mem_available_mb_after": 224.0
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.534,
+       "seconds_raw": 0.5338419190011336,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7552,
+       "cpu_ticks_after": 7607,
+       "cpu_tick_delta": 55,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 224.0,
+       "mem_available_mb_after": 224.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.546,
+       "seconds_raw": 0.5459396250007558,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7607,
+       "cpu_ticks_after": 7661,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "mem_available_mb_before": 224.0,
+       "mem_available_mb_after": 223.9
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.565,
+       "seconds_raw": 0.56512776999989,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7661,
+       "cpu_ticks_after": 7715,
+       "cpu_tick_delta": 54,
+       "loadavg_before": [
+        2.91,
+        2.11,
+        1.58
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 223.9,
+       "mem_available_mb_after": 227.2
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 1.045488600000681,
+     "median_s_disclosure": 0.638,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "modal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.242,
+       "seconds_raw": 0.24231612499897892,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7715,
+       "cpu_ticks_after": 7733,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 227.2,
+       "mem_available_mb_after": 219.9
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.178,
+       "seconds_raw": 0.17844443299873092,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7733,
+       "cpu_ticks_after": 7751,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 219.9,
+       "mem_available_mb_after": 208.7
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.177,
+       "seconds_raw": 0.17681295399961527,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7751,
+       "cpu_ticks_after": 7768,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.7,
+       "mem_available_mb_after": 208.6
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.176,
+       "seconds_raw": 0.17626977899999474,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7768,
+       "cpu_ticks_after": 7786,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.6,
+       "mem_available_mb_after": 208.6
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.178,
+       "seconds_raw": 0.17836700600128097,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7786,
+       "cpu_ticks_after": 7804,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.6,
+       "mem_available_mb_after": 208.2
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.175,
+       "seconds_raw": 0.1748345750002045,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7804,
+       "cpu_ticks_after": 7821,
+       "cpu_tick_delta": 17,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.2,
+       "mem_available_mb_after": 208.2
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.178,
+       "seconds_raw": 0.17833590999907756,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7821,
+       "cpu_ticks_after": 7839,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.2,
+       "mem_available_mb_after": 208.2
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.189,
+       "seconds_raw": 0.1894003449997399,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7839,
+       "cpu_ticks_after": 7858,
+       "cpu_tick_delta": 19,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.2,
+       "mem_available_mb_after": 208.2
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.179,
+       "seconds_raw": 0.17875177300084033,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7858,
+       "cpu_ticks_after": 7876,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.2,
+       "mem_available_mb_after": 208.3
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.18,
+       "seconds_raw": 0.18010248000064166,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7876,
+       "cpu_ticks_after": 7894,
+       "cpu_tick_delta": 18,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.3,
+       "mem_available_mb_after": 208.3
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.24231612499897892,
+     "median_s_disclosure": 0.178,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "flat13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.23,
+       "seconds_raw": 0.23002675199859368,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7894,
+       "cpu_ticks_after": 7917,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.3,
+       "mem_available_mb_after": 208.3
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.265,
+       "seconds_raw": 0.26462967099905654,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7917,
+       "cpu_ticks_after": 7940,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 208.3,
+       "mem_available_mb_after": 218.9
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.231,
+       "seconds_raw": 0.23145381399990583,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7940,
+       "cpu_ticks_after": 7963,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 218.9,
+       "mem_available_mb_after": 218.5
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.306,
+       "seconds_raw": 0.3057754189994739,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7963,
+       "cpu_ticks_after": 7987,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 218.5,
+       "mem_available_mb_after": 214.7
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.231,
+       "seconds_raw": 0.2310587009997107,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 7987,
+       "cpu_ticks_after": 8010,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.7,
+       "mem_available_mb_after": 214.8
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.228,
+       "seconds_raw": 0.22781136800040258,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8010,
+       "cpu_ticks_after": 8033,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.8,
+       "mem_available_mb_after": 214.6
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.238,
+       "seconds_raw": 0.23805467000056524,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8033,
+       "cpu_ticks_after": 8057,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.6,
+       "mem_available_mb_after": 214.4
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.243,
+       "seconds_raw": 0.2428206519998639,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8057,
+       "cpu_ticks_after": 8082,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.4,
+       "mem_available_mb_after": 214.4
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.234,
+       "seconds_raw": 0.23426865900000848,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8082,
+       "cpu_ticks_after": 8106,
+       "cpu_tick_delta": 24,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.4,
+       "mem_available_mb_after": 214.3
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.232,
+       "seconds_raw": 0.23168038400035584,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8106,
+       "cpu_ticks_after": 8129,
+       "cpu_tick_delta": 23,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "mem_available_mb_before": 214.3,
+       "mem_available_mb_after": 214.3
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.3057754189994739,
+     "median_s_disclosure": 0.233,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "unequal13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.324,
+       "seconds_raw": 0.3237713359994814,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8129,
+       "cpu_ticks_after": 8161,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.75,
+        2.09,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 214.3,
+       "mem_available_mb_after": 214.2
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.349,
+       "seconds_raw": 0.3492567820012482,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8161,
+       "cpu_ticks_after": 8193,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 214.2,
+       "mem_available_mb_after": 214.2
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.328,
+       "seconds_raw": 0.32830404800006363,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8193,
+       "cpu_ticks_after": 8226,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 214.2,
+       "mem_available_mb_after": 215.7
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.43,
+       "seconds_raw": 0.4303956069998094,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8226,
+       "cpu_ticks_after": 8263,
+       "cpu_tick_delta": 37,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 215.7,
+       "mem_available_mb_after": 207.1
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.331,
+       "seconds_raw": 0.3311558879995573,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8263,
+       "cpu_ticks_after": 8296,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 207.1,
+       "mem_available_mb_after": 206.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.322,
+       "seconds_raw": 0.3219852050006011,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8296,
+       "cpu_ticks_after": 8328,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 206.7,
+       "mem_available_mb_after": 206.7
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.319,
+       "seconds_raw": 0.3191652929999691,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8328,
+       "cpu_ticks_after": 8360,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 206.7,
+       "mem_available_mb_after": 206.6
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.324,
+       "seconds_raw": 0.3244099740004458,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8360,
+       "cpu_ticks_after": 8392,
+       "cpu_tick_delta": 32,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 206.6,
+       "mem_available_mb_after": 206.4
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.356,
+       "seconds_raw": 0.3562307280008099,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8392,
+       "cpu_ticks_after": 8428,
+       "cpu_tick_delta": 36,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 206.4,
+       "mem_available_mb_after": 214.7
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.54,
+       "seconds_raw": 0.5399043479992542,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8428,
+       "cpu_ticks_after": 8474,
+       "cpu_tick_delta": 46,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 214.7,
+       "mem_available_mb_after": 239.7
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.5399043479992542,
+     "median_s_disclosure": 0.33,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    },
+    "truncated13": {
+     "runs": [
+      {
+       "run": 1,
+       "pid": 40005,
+       "seconds": 0.448,
+       "seconds_raw": 0.44809926499874564,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8474,
+       "cpu_ticks_after": 8509,
+       "cpu_tick_delta": 35,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 239.7,
+       "mem_available_mb_after": 220.8
+      },
+      {
+       "run": 2,
+       "pid": 40005,
+       "seconds": 0.455,
+       "seconds_raw": 0.45519891000003554,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8509,
+       "cpu_ticks_after": 8544,
+       "cpu_tick_delta": 35,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 220.8,
+       "mem_available_mb_after": 250.3
+      },
+      {
+       "run": 3,
+       "pid": 40005,
+       "seconds": 0.279,
+       "seconds_raw": 0.27915080299862893,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8544,
+       "cpu_ticks_after": 8571,
+       "cpu_tick_delta": 27,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 250.3,
+       "mem_available_mb_after": 423.3
+      },
+      {
+       "run": 4,
+       "pid": 40005,
+       "seconds": 0.307,
+       "seconds_raw": 0.3074474180011748,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8571,
+       "cpu_ticks_after": 8602,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "mem_available_mb_before": 423.3,
+       "mem_available_mb_after": 403.0
+      },
+      {
+       "run": 5,
+       "pid": 40005,
+       "seconds": 0.337,
+       "seconds_raw": 0.33748748900143255,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8602,
+       "cpu_ticks_after": 8635,
+       "cpu_tick_delta": 33,
+       "loadavg_before": [
+        2.61,
+        2.07,
+        1.57
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 403.0,
+       "mem_available_mb_after": 398.7
+      },
+      {
+       "run": 6,
+       "pid": 40005,
+       "seconds": 0.336,
+       "seconds_raw": 0.3356902320010704,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8635,
+       "cpu_ticks_after": 8666,
+       "cpu_tick_delta": 31,
+       "loadavg_before": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 398.7,
+       "mem_available_mb_after": 404.4
+      },
+      {
+       "run": 7,
+       "pid": 40005,
+       "seconds": 0.253,
+       "seconds_raw": 0.25338273199849937,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8666,
+       "cpu_ticks_after": 8692,
+       "cpu_tick_delta": 26,
+       "loadavg_before": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 404.4,
+       "mem_available_mb_after": 416.6
+      },
+      {
+       "run": 8,
+       "pid": 40005,
+       "seconds": 0.282,
+       "seconds_raw": 0.2822941909998917,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8692,
+       "cpu_ticks_after": 8717,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 416.6,
+       "mem_available_mb_after": 408.0
+      },
+      {
+       "run": 9,
+       "pid": 40005,
+       "seconds": 0.252,
+       "seconds_raw": 0.25231162599993695,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8717,
+       "cpu_ticks_after": 8742,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 408.0,
+       "mem_available_mb_after": 408.0
+      },
+      {
+       "run": 10,
+       "pid": 40005,
+       "seconds": 0.314,
+       "seconds_raw": 0.3139957349994802,
+       "exceeds_limit": false,
+       "near_dup_found": false,
+       "cpu_ticks_before": 8743,
+       "cpu_ticks_after": 8768,
+       "cpu_tick_delta": 25,
+       "loadavg_before": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "loadavg_after": [
+        2.64,
+        2.09,
+        1.58
+       ],
+       "mem_available_mb_before": 408.0,
+       "mem_available_mb_after": 402.5
+      }
+     ],
+     "n_runs": 10,
+     "max_s": 0.45519891000003554,
+     "median_s_disclosure": 0.311,
+     "median_definition": "statistics.median of unrounded seconds_raw, round 3dp disclosure; not binding",
+     "median_basis": "unrounded_seconds_raw",
+     "seconds_raw_missing_runs": 0,
+     "invalid_runs": [],
+     "exceedances_s": [],
+     "verdict": "PASS"
+    }
+   },
+   "condition_wall_s": 24.81,
+   "burners_after": [],
+   "concurrent_after": {
+    "pid": 40286,
+    "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider",
+    "class": "pytest",
+    "cpu_ticks": 584,
+    "cpu_tick_delta": 466
+   },
+   "concurrent_cpu_share_of_one_core": 0.1878,
+   "concurrent_proof_level": "active_not_full_core",
+   "concurrent_proof_note": "share = cpu_tick_delta/CLK_TCK/condition_wall_s, in units of one core; share can exceed 1 for a multithreaded process (parallel cores), which still proves >=1 full core; full_core_proven only at share>=0.9, else active_not_full_core; negative tick delta (PID reuse) is unproven",
+   "environment_after": {
+    "loadavg": [
+     2.64,
+     2.09,
+     1.58
+    ],
+    "mem_available_mb": 402.5,
+    "concurrent_pytest": [
+     "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider"
+    ],
+    "processes": [
+     {
+      "pid": 1,
+      "ppid": 0,
+      "cmdline": "/usr/lib/systemd/systemd",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 17,
+      "ppid": 1,
+      "cmdline": "/usr/lib/systemd/systemd-journald",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 706,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch daemon --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 1673,
+      "ppid": 0,
+      "cmdline": "/opt/hatch/bin/hatch-execd --runtime-cell-leader=1518",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 2601,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/supervisor.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2639,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/common_market_data/market_collector.py",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2640,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V36",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2641,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V361",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2642,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V362",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2643,
+      "ppid": 2601,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_EXPERIMENT_V1/supervisor/worker.py V37A",
+      "class": "monitor",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2760,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/executor.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 2765,
+      "ppid": 1,
+      "cmdline": "/usr/bin/python3 /home/hatch/workspace/NVDA_V2_UNIFIED/runner.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 39990,
+      "ppid": 1673,
+      "cmdline": "/bin/bash --norc --noprofile -c umask 0007; cd ~/workspace/NVDA_ADAPTIVE_KDJ_R85 && { echo \"HEAD $(git rev-parse HEAD)\"; date '+%F %T %Z'; echo \"cmd: .venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85",
+      "class": "shell",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40005,
+      "ppid": 39990,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python experiments/round68_formal_supplement/perf_formal_supplement.py --conditions idle,load3,load4,concurrent --runs 10 --out perf_round85_attempt1.json --label round85",
+      "class": "other",
+      "excluded_own_or_ancestor": true
+     },
+     {
+      "pid": 40286,
+      "ppid": 40005,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -m pytest tests validation -q -p no:cacheprovider",
+      "class": "pytest",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40652,
+      "ppid": 40286,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python /home/hatch/workspace/NVDA_ADAPTIVE_KDJ_R85/run_autonomous.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40653,
+      "ppid": 40286,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python /home/hatch/workspace/NVDA_ADAPTIVE_KDJ_R85/run_autonomous.py",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40654,
+      "ppid": 40653,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -c import time;time.sleep(1.0)",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     },
+     {
+      "pid": 40655,
+      "ppid": 40652,
+      "cmdline": "/home/hatch/workspace/NVDA_ADAPTIVE_KDJ_SYSTEM/.venv/bin/python -c import time;time.sleep(1.0)",
+      "class": "other",
+      "excluded_own_or_ancestor": false
+     }
+    ],
+    "burner_cores": 0,
+    "epoch": 1798881560.8
+   },
+   "concurrent_cpu_active_proof": {
+    "active": true,
+    "cpu_tick_delta_during_wait": 118,
+    "waited_s": 2.0
+   },
+   "concurrent_note": "self-started full pytest pid=40286; CPU-active proof {'active': True, 'cpu_tick_delta_during_wait': 118, 'waited_s': 2.0}; share/proof_level in condition record; terminated by harness after condition"
+  }
+ ],
+ "detection": {
+  "exact_copy_refused": true,
+  "39_edits_refused": true,
+  "40_edits_passes": true,
+  "prefix_trunc_320_refused": true,
+  "suffix_trunc_320_refused": true,
+  "mid_trunc_320_refused": true,
+  "unequal_390_vs_300_refused": true,
+  "negative_slope_mirror_refused": true,
+  "rescale_1bp_refused": true,
+  "independent_sine_passes": true,
+  "independent_small_step_passes": true
+ },
+ "scattered_detection": {
+  "scattered_38_refused": true,
+  "scattered_39_refused": true,
+  "scattered_40_passes": true,
+  "scattered_41_passes": true,
+  "prefix_trunc_300_refused": true,
+  "suffix_trunc_300_refused": true,
+  "mid_trunc_300_refused": true,
+  "mirror_trunc_320_refused": true
+ },
+ "overall_verdict": "PASS"
+}
