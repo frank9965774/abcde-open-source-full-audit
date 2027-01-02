@@ -601,3 +601,10 @@ normalization 人工审批、ACCEPTED/NOT VERIFIED）；
 990 passed EXIT=0，全量引用 3476x2，
 manifest55 drift={}，holdout 3/13 count-only，
 P8 0/100，滑点 n=0，**NOT DEPLOYABLE**。
+
+Round84 Raw backfill: 开发/审计/残余/解冻/整合/daily+并发区分名 Raw HTTP200 逐字节一致（ccd2931c/774ae908/92010268/1af12310/2e629104/1c845725/1cda2047/3bcf827a），merge 2b6bda0，审计 PASS conditional e0cda6e，新 P3 AUD84-P3-1/2，holdout 3/13 count-only，**NOT DEPLOYABLE**。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND84_INTEGRATION_REPORT_20270102.md
+
+Round84 并发链审计补充：e983db3 链独立审计 PASS conditional
+（CORE 59/59、HUNT 18/18、定向 45、全量 tests 2848、manifest55
+drift={}），__dict__ pinned 仅隔离验证；主线 AUD84-P3-1 仍 OPEN
+Round85 候选，holdout 3/13 count-only，**NOT DEPLOYABLE**。
