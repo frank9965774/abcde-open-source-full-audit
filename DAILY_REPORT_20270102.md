@@ -618,3 +618,9 @@ Round85独立审计(2027-01-02): PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审�
 Round85整合(2027-01-02): 主线a735fe9未并发,merge --no-ff fbb765c=7b62e81,审计PASS conditional无P0/P1/P2,AUD84-P3-1/P3-2审计确认CLOSED,生产逐字节一致,定向64回归抽跑1117 passed EXIT=0,性能240全过最差2.992568s,manifest55 f77b7b1c drift={},normalization OPEN等frank四项审批,新P3 AUD85-P3-1/2登记Round86候选,holdout3/13 count-only,NOT DEPLOYABLE。
 
 Round85 Raw回填: 开发/审计/整合/残余/性能240/daily Raw HTTP200 逐字节一致（f818ba1e/d6e56086/9fbf0fb6/da6b0e61/d10b40d3/376a3984），merge 7b62e81，审计 PASS conditional fbb765c，新 P3 AUD85-P3-1/2，holdout 3/13 count-only，**NOT DEPLOYABLE**。https://raw.githubusercontent.com/frank9965774/abcde-open-source-full-audit/main/NVDA_ADAPTIVE_KDJ_ROUND85_INTEGRATION_REPORT_20270102.md
+
+Round86开发(2027-01-02): 基线9401c98,预注册+链核验46f2c00,ENG2495d04,待独立审计不自称PASS。链核验无未审计代码差异(merge tree=已审计tree);AUD85-P3-1 submit/cancel全簿结构校验敌意key计数0;AUD85-P3-2异类descriptor AttributeError统一;性能240 attempt2全过最差2.725s(attempt1调用错误保留),submit/cancel专项5000簿idle约26ms;normalization OPEN零修改;定向61基线55F/6P,回归1101,全量3601 passed EXIT=0,manifest55 drift={},holdout3/13 count-only,NOT DEPLOYABLE。
+
+Round86独立审计(2027-01-02): PASS conditional,无P0/P1/P2;链核验复核一致(纯文档段+merge tree=已审计tree);AUD85-P3-1/P3-2审计确认CLOSED(探针基线全ACCEPTED/TypeError泄漏,HEAD 167 PASS);定向基线55F/6P,HEAD61,回归1101,全量审计自跑3601 passed EXIT=0;perf240复算240/240最差2.725s attempt1保留,load4抽查9/9;normalization OPEN零diff,manifest55 drift={},脏未碰,holdout3/13 count-only,NOT DEPLOYABLE。
+
+Round86整合(2027-01-02): 开工HEAD789001e未并发,审计PASS conditional无P0/P1/P2无新增P3,AUD85-P3-1/P3-2审计确认CLOSED;链核验纯文档段+merge tree=已审计tree;定向基线55F/6P HEAD61,回归1101,全量开发/审计各3601 passed EXIT=0;perf240 attempt1 EXIT=1保留,attempt2 240/240最差2.725s,submit/cancel专项5000簿idle约26ms;整合仅文档代码tree与已审计逐字节一致,manifest55 drift={},normalization OPEN零diff,脏未碰,holdout3/13 count-only,NOT DEPLOYABLE。Round87无新P3候选,normalization四项审批+ACCEPTED/NOT VERIFIED复核登记。
