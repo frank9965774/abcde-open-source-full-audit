@@ -309,3 +309,49 @@ NVDA_ADAPTIVE_KDJ_ROUND77_AUDIT_REPORT_20270102.md。
 BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
 **NOT DEPLOYABLE**。normalization 冻结残余待协调者
 决定。Raw 待协调者上传。
+
+Round77 Raw backfill: dev/audit/daily Raw HTTP200 byte-identical (61fa0261/e160e44b/c4de4ed1), audit PASS conditional c49d89b, AUD77-P3-1 next round, NOT DEPLOYABLE.
+
+## Round78 开发（2027-01-02）待独立审计
+
+处置 Round77 审计新 P3x1 AUD77-P3-1：builder.completed
+EvilList（真实 list 校验 + list.append 钉死）、
+aggregate EvilList 容器迭代（钉死 len/getitem）、
+Tick/Order 敌意 getter（字段快照）；Order transition
+覆写（基类调用）、_lock 敌意上下文（精确真实锁）、
+双簿分歧（失效关闭不 heal）、重复 fill id 非 Fill
+返回、既有 fill price/qty/id/ts 未重校验、fills()
+非 str order_id 静默排除、SafetyGate duck 放行、
+order.id 篡改不归一。定向 111 基线 96F/15P →
+111 passed；回归 1127 passed；全量 tests 单进程
+2356 passed in 250.31s EXIT=0（tests 口径，与历史
+tests+validation 2855 口径不同）；manifest55
+f77b7b1c drift={}，既有测试零变更，脏文件 4 个
+sha256 未碰，密钥/隔离扫描干净。报告
+NVDA_ADAPTIVE_KDJ_ROUND78_DEVELOPMENT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。normalization 冻结残余待协调者
+决定。Raw 待协调者上传。
+
+## Round78 独立审计（2027-01-02）PASS conditional
+
+处置 AUD77-P3-1 十二项（completed EvilList、
+aggregate 容器迭代、Tick/Order 敌意 getter、
+transition 覆写、_lock 敌意上下文、双簿分歧、
+重复 fill 非 Fill、既有 fill 字段重校验、fills()
+非 str、SafetyGate duck、order.id 篡改），无
+P0/P1/P2。审计探针 80 项基线 14/80 → 62/80
+（修复面 48/48）；定向 96F/15P → 111 passed；
+回归 1127；全量 tests+validation 2966 passed in
+885.70s 单进程 EXIT=0。manifest55 f77b7b1c
+drift={}，既有测试零变更，脏文件 4 个 sha256
+未碰，密钥/隔离扫描干净。新 P3x1 组 AUD78-P3-1
+下轮处置。报告
+NVDA_ADAPTIVE_KDJ_ROUND78_AUDIT_REPORT_20270102.md。
+
+状态不变：holdout 3/13 count-only；P8 0/100
+BLOCKED_HUMAN；滑点 n=0 NOT VERIFIED；
+**NOT DEPLOYABLE**。normalization 冻结残余待协调者
+决定。Raw 待协调者上传。
